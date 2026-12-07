@@ -1,0 +1,65 @@
+# Development log
+
+This log records what changed, why it changed and how it was verified. It is intentionally short;
+the commit history and tests carry the details.
+
+## 2026-12-07
+
+### Published the organization and repositories
+
+- **Why:** MORSE needed a public home and an English project description before implementation
+  could be reviewed by blind users and contributors.
+- **What:** created `morse-im`, the `.github` profile repository and the `morse` client
+  repository; published README, architecture, accessibility contract, plan, license and community
+  files.
+- **Proof:** GitHub API reports both repositories public with `main` as the default branch; the
+  profile README is served from `morse-im/.github/profile/README.md`.
+
+### Scaffolded the accessible local server
+
+- **Why:** prove the browser-shell model and the accessibility baseline before adding Telegram.
+- **What:** added `cmd/morse`, `internal/ui`, templ layout, static CSS and HTTP tests.
+- **Proof:** `CGO_ENABLED=0 go vet ./...`, `go test ./...` and `go build ./...` pass; a local
+  smoke run returned HTTP 200 for `/` and `/healthz`, with the expected landmarks and skip link.
+
+### Added CI/CD, CodeQL and releases
+
+- **Why:** keep every change verified on the latest supported toolchain and make portable builds
+  reproducible.
+- **What:** CI on Windows, Linux and macOS; CodeQL; `govulncheck`; Dependabot; GoReleaser for
+  Windows, Linux and macOS on amd64 and arm64; release documentation.
+- **Proof:** CI and CodeQL are green; `govulncheck` reports no vulnerabilities after moving to Go
+  1.27.4; a local GoReleaser snapshot produced all six archives and `checksums.txt`.
+
+### Added the encrypted SQLite archive spike
+
+- **Why:** the local archive must be encrypted at rest without SQLCipher or cgo.
+- **What:** added `internal/store` with `gosqlite.org/vfs/crypto` (Adiantum), WAL, migrations
+  and a settings table.
+- **Proof:** `go test ./internal/store -v` passes; the test asserts the file has no plaintext
+  SQLite header, no plaintext value, reopens with the right key and rejects a wrong key.
+
+### Added the pure-Go Opus and Ogg spikes
+
+- **Why:** Telegram voice messages need Opus and an Ogg container without cgo.
+- **What:** added `internal/voice` with a 48 kHz mono encoder/decoder and an Ogg/Opus writer.
+- **Proof:** `go test ./internal/voice -v` encodes and decodes 50 frames and round-trips an
+  Ogg/Opus stream with the expected sample count.
+
+### Spiked Prism through purego
+
+- **Why:** the speech layer must work without cgo, and Prism is the only speech backend.
+- **What:** added `internal/speech`, dynamic Prism loading, backend selection, speak/stop/pause/
+  resume/rate/volume/voice operations and a Windows integration test.
+- **Proof:** `CGO_ENABLED=0 go build ./...` passes; with the Prism 0.18.4 Windows x64 library,
+  `go test ./internal/speech -run TestPrismSpeaks -v` passes and reports backend NVDA.
+
+### Credited prior art and widened CI
+
+- **Why:** respect the work MORSE learns from and keep every change verified with the best
+  available tooling.
+- **What:** added `NOTICE.md` with AyuGram Desktop and SleepyGram attribution; simplified the
+  screen-reader claim; added gofumpt, golangci-lint, actionlint, a race job, dependency review,
+  daily Dependabot and Dependabot auto-merge.
+- **Proof:** `go vet ./...`, `go test ./...`, `golangci-lint run`, `actionlint` and
+  `govulncheck ./...` pass locally.

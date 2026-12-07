@@ -1,3 +1,4 @@
+// Package ui serves the MORSE HTML interface.
 package ui
 
 import (

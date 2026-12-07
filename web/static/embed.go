@@ -1,3 +1,4 @@
+// Package static embeds the stylesheet and future browser assets.
 package static
 
 import "embed"
