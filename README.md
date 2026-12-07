@@ -1,0 +1,162 @@
+# MORSE
+
+**Message-Oriented Relay & Speech Engine** — a screen-reader-first Telegram client.
+
+MORSE is a local-first desktop client for blind and low-vision people. It is not a minimal
+demonstration: the goal is a complete Telegram client where every flow — signing in, switching
+accounts, reading a forum, sending a voice note, restoring a deleted message, changing speech
+settings — can be completed with a keyboard and a screen reader alone.
+
+Accessibility is not a feature added at the end. It is the acceptance criterion for every change.
+
+> **Status: pre-alpha.** The architecture, accessibility contract and delivery plan are written
+> down; the first runnable build does not exist yet. See [docs/PLAN.md](docs/PLAN.md).
+
+## What MORSE aims to be
+
+MORSE is built around three ideas:
+
+1. **A complete client, not a reduced one.** Private chats, groups, channels, forums and topics,
+   media, files, voice messages, reactions, replies, forwards, edits, deletions, folders, search,
+   drafts, profiles, bots, Mini Apps and Telegram Business features.
+2. **A local client.** Messages, media and session keys stay on the user's machine. There is no
+   MORSE server between the user and Telegram.
+3. **A screen-reader client.** Ordinary semantic HTML, predictable focus, meaningful live-region
+   announcements and a keyboard path for every action.
+
+The 1.0 scope also includes the privacy and preservation features people expect from a modern
+Telegram client:
+
+- **Ghost Mode** — control read receipts, online status, typing indicators, upload progress,
+  story views and "send without sound".
+- **Anti-recall** — keep locally deleted messages, deleted chats, disappearing media and bot
+  messages.
+- **Edit history** — preserve every version of an edited message.
+- **Local archive** — text and metadata kept indefinitely; media cached on demand.
+- **Notification center** — native notifications, per-chat rules, Telegram sounds, grouping and
+  optional Prism read-aloud.
+- **Multiple accounts** — up to 12 accounts, all connected at the same time.
+
+Calls, stories, payments, translation and proxies are deliberately later phases. Secret chats are
+not supported because the chosen Telegram stack (gotd/td) does not implement them.
+
+## Accessibility
+
+- **Semantic HTML first.** Real landmarks, headings, lists, buttons, links and labels. No canvas
+  controls, no clickable `div`s, no accessibility overlays.
+- **Keyboard only.** Every action has a keyboard path, visible focus, no focus traps and
+  predictable focus restoration after updates.
+- **Announcements, not surprises.** New messages, errors and connection changes are exposed through
+  live regions. Status is never communicated by color alone.
+- **Speech through Prism.** MORSE does not ship a screen reader. It uses
+  [Prism](https://github.com/ethindp/prism) to speak through the screen reader the user already
+  runs, or a system TTS engine when none is active. Prism is the only speech backend; if it is
+  unavailable, read-aloud is disabled and the rest of the client keeps working.
+- **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
+  reduced motion.
+- **Tested with real assistive technology.** NVDA and Narrator on Windows are part of the
+  definition of done, not a post-release check.
+
+## How it works
+
+MORSE is a single Go binary. It talks to Telegram directly over MTProto and serves its interface
+on `127.0.0.1`. The UI is server-rendered HTML.
+
+```text
+morse.exe
+├── Telegram client (gotgproto over gotd/td, MTProto)
+├── local HTTP server on 127.0.0.1
+├── server-rendered HTML (templ) + htmx + SSE
+├── encrypted SQLite cache and session (pure-Go VFS encryption)
+├── speech bridge (Prism through purego)
+└── shells: browser app mode + Wails v3 native window
+```
+
+Two shells share one `http.Handler`:
+
+- **browser app mode** — `morse serve` opens Edge/Chrome with `--app=http://127.0.0.1:PORT`;
+- **Wails v3** — the same local server in a native window, with tray, global hotkeys, native
+  notifications, single-instance behavior and an installer.
+
+Wails' built-in AssetServer is not used for the UI because it does not support streaming
+responses; Wails loads the real local server instead, so SSE works in both shells.
+
+The desktop design avoids cgo:
+
+- Prism is loaded dynamically through [purego](https://github.com/ebitengine/purego);
+- SQLite uses a pure-Go driver with a page-level encryption VFS (Adiantum);
+- voice messages use a pure-Go Opus codec.
+
+Mobile is planned later. Wails mobile is experimental and requires cgo, which is acceptable when
+that phase starts.
+
+## Platforms
+
+| Platform | Status | Screen reader |
+| --- | --- | --- |
+| Windows 10/11 | Primary target | NVDA, Narrator |
+| macOS | Later | VoiceOver |
+| Linux | Later | Orca (Chromium shell fallback) |
+| Android | Later | TalkBack |
+| iOS | Later | VoiceOver |
+
+The Windows build uses the Edge WebView2 runtime that ships with Windows.
+
+## Roadmap
+
+The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
+
+- **Phase 0** — feasibility spikes: Prism via purego, encrypted pure-Go SQLite, pure-Go Opus,
+  Wails + localhost + SSE + NVDA, htmx SSE, gotgproto login, Mini App window.
+- **Phase 1** — repository foundation, local server, templ layout, accessible shell, CI.
+- **Phase 2** — up to 12 accounts, encrypted sessions, account switching.
+- **Phase 3** — chats, history, sending, receiving, forums, media, search, message actions.
+- **Phase 4** — voice messages and Prism read-aloud.
+- **Phase 5** — Ghost Mode, anti-recall, edit history, local archive.
+- **Phase 6** — notifications, bots, Mini Apps, Business features.
+- **Phase 7** — 1.0 hardening, accessibility audit, signed updates, portable release.
+- **Phase 8** — macOS and Linux.
+- **Phase 9** — Android and iOS.
+
+**1.0 is done** when a blind user running NVDA or Narrator can complete the full scenario above
+without touching a mouse.
+
+## Repository layout
+
+```text
+cmd/morse/          entry point and commands
+internal/
+  app/              wiring, lifecycle, configuration, logging
+  telegram/         gotgproto and gotd, auth, updates, peers, media
+  domain/           chats, messages, peers, forums, business
+  store/            SQLite, encryption VFS, migrations, FTS, archive
+  speech/           Prism through purego, queue, voices, braille
+  ghost/            read receipts, online, typing, anti-recall
+  notify/           notification center, rules, sounds
+  ui/               HTTP handlers, view models, SSE
+web/
+  templates/        templ components
+  static/           CSS, JS and icons
+docs/               architecture, accessibility, plan and decisions
+```
+
+## Documentation
+
+- [Plan](docs/PLAN.md) — scope, phases, risks and open questions
+- [Architecture](docs/ARCHITECTURE.md) — the decisions behind the client
+- [Accessibility](docs/ACCESSIBILITY.md) — the contract every feature must meet
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+
+## Contributing
+
+Contributions are welcome, especially from blind and low-vision users and from people who test
+with screen readers. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull
+request.
+
+## License
+
+MORSE is licensed under the [GNU General Public License v3.0](LICENSE).
+
+MORSE is an independent project. It is not affiliated with, endorsed by, or sponsored by
+Telegram Messenger Inc. "Telegram" is used only to describe the service this client connects to.

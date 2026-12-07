@@ -1,0 +1,201 @@
+# Architecture
+
+This document records the decisions that shape MORSE and the reasons behind them. It is expected
+to change as implementation teaches us something new, but changes should be deliberate.
+
+## Goals
+
+1. A blind or low-vision person can complete every core task with a keyboard and a screen reader.
+2. The client is local-first: messages, media and credentials stay on the user's machine.
+3. Desktop builds avoid cgo and keep the runtime surface small.
+4. The UI remains ordinary, semantic HTML — inspectable, scriptable and understandable.
+5. The client is complete: messaging, privacy, preservation, notifications, bots and business
+   features, not a reduced demonstration.
+
+## Non-goals
+
+- A pixel-perfect visual clone of Telegram Desktop.
+- A single-page application, Electron, or a JavaScript build pipeline.
+- Shipping `api_id` / `api_hash` or proxying traffic through a project-operated server.
+- Custom-drawn controls, canvas-based UI, or accessibility overlays.
+- Secret chats. The selected Telegram stack does not implement them.
+- Claiming to be an official Telegram client.
+
+## Process model
+
+MORSE is a single Go executable. It starts a local HTTP server bound to `127.0.0.1` on a random
+free port and opens the UI in an application window. The server is an implementation detail of
+the desktop app, not a publicly reachable service.
+
+The process owns:
+
+- the Telegram connections and their encrypted sessions;
+- the local archive, message cache and media cache;
+- the rendered HTML interface;
+- the speech bridge.
+
+No project-operated backend exists. If the local process is off, nothing is listening.
+
+## Rendering
+
+The interface is server-rendered HTML.
+
+- **templ** generates typed Go functions that produce HTML. Templates are compiled, so markup
+  errors fail the build instead of appearing at runtime.
+- **htmx** handles form submissions and partial updates by swapping server-rendered fragments.
+- **SSE** streams new messages and status changes from the local server to the page.
+- **Progressive enhancement**: forms submit and pages navigate without JavaScript. htmx improves
+  the experience; it is not required to read or send a message.
+
+JavaScript is permitted for focus management, keyboard shortcuts, audio controls and small
+enhancements. Every script must preserve semantics, focus and announcements.
+
+We deliberately avoid React, Svelte, Vue, WASM in the UI and client-side routing. A chat client's
+state is already authoritative on the server; duplicating it in the browser adds cost and
+accessibility risk without adding capability.
+
+## Shells
+
+MORSE ships two shells that share one `http.Handler`.
+
+### Browser app mode
+
+`morse serve` launches Edge or another Chromium browser with
+`--app=http://127.0.0.1:PORT`. This provides a window without browser chrome, the
+WebView2/Chromium accessibility tree, and the screen reader settings the user already configured
+for their browser.
+
+### Wails v3
+
+`morse wails` starts the same local server and opens a Wails v3 window at the local URL. Wails
+provides native integration: tray icon, global hotkeys, native dialogs, notifications, single
+instance, file associations and an installer.
+
+Wails' AssetServer is deliberately not used for the UI. Its feature matrix does not support
+response-body streaming, which would break SSE. Loading the real local server keeps streaming,
+cookies, CSP, DevTools and browser fallback behavior intact. The core must not import Wails APIs;
+Wails is a shell, not a foundation.
+
+### Rejected alternatives
+
+- **Electron** — large runtime, Node dependency, no accessibility advantage over the system webview.
+- **Tauri** — same webview model but requires Rust for shell code.
+- **Fyne / Gio / custom renderers** — poor or absent screen reader support.
+- **Qt / MIQT** — cgo, a large toolchain and licensing complexity; possible fallback only.
+
+## No cgo on desktop
+
+Desktop builds are designed to avoid cgo:
+
+- **Prism** is a C library loaded at runtime through
+  [purego](https://github.com/ebitengine/purego). The Prism shared library ships next to the
+  application; no C toolchain is needed to build MORSE.
+- **SQLite** uses a pure-Go driver. Encryption at rest is provided by a page-level encryption VFS
+  (`gosqlite.org/vfs/crypto`, Adiantum by default) that encrypts the database, WAL, journals and
+  temporary files.
+- **Opus** encoding and decoding use pure-Go codecs.
+- **OS keystore** access uses platform APIs (DPAPI, Keychain, libsecret) without cgo.
+
+Mobile is out of scope for the desktop builds. Wails mobile is experimental and requires cgo; that
+is accepted when the mobile phase starts.
+
+## Telegram
+
+- **gotgproto** is the high-level wrapper: authentication, peer storage, update dispatcher,
+  message and media helpers, raw access to gotd/td.
+- **gotd/td** is used directly for features gotgproto does not cover: forums and topics, search,
+  message actions, media, bots, business methods and later calls.
+
+Users provide their own `api_id` and `api_hash` from `my.telegram.org`. They are never
+committed, never logged and never bundled in releases. Official Telegram Desktop credentials must
+not be reused in a third-party client.
+
+The login flow supports phone number, login code and 2FA password entirely from the keyboard. QR
+login, if added, is an additional option and never the only path.
+
+Each account has its own encrypted session and archive. Up to 12 accounts are supported, all
+connected at the same time.
+
+Updates flow from the gotgproto dispatcher into domain events, then into the local archive and the
+SSE stream. Reconnects, sequence gaps and duplicate updates are handled explicitly.
+
+## Storage
+
+One encrypted database per account:
+
+```text
+accounts/<account_id>/
+  morse.db          SQLite + Adiantum encryption VFS
+  session.db        Telegram session, encrypted
+  media/            media files, encrypted separately
+  logs/
+```
+
+The database schema stores accounts, peers, users, chats, forums, topics, messages, message
+versions, deleted messages and dialogs, media metadata, notifications, folders, drafts, scheduled
+messages, business settings and read/ghost state.
+
+Text and metadata are retained indefinitely by default. Media is downloaded on demand, follows
+Telegram-style auto-download rules, and is evicted by cache limits. Anti-recall and edit history
+are stored locally before the server-side deletion/edit is applied to the visible history.
+
+The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
+relies on SQLite and the operating system's disk integrity. Credentials and session material get
+an additional application-level MAC.
+
+## Speech
+
+[Prism](https://github.com/ethindp/prism) is the only speech backend. It is a platform-agnostic
+reader interface that routes speech to the screen reader already running on the system, or to a
+TTS engine when no screen reader is active. It is licensed under MPL-2.0, compatible with this
+project's GPL-3.0 license.
+
+Prism is loaded through purego. There is no Web Speech fallback: if the Prism library or a
+required backend is unavailable, read-aloud is disabled and the UI says so. The HTML interface and
+the screen reader continue to work normally.
+
+Read-aloud is an addition to the screen reader, never a replacement. Speech rate, voice,
+interruption behavior, queueing and per-chat rules belong to the user.
+
+## Accessibility architecture
+
+- Landmarks and a correct heading outline on every page.
+- A skip link to the main content.
+- Focus moves only when the user's context changes, and returns to the input after sending.
+- The conversation is a `role="log"` live region with `aria-relevant="additions"`; new messages
+  announce author and time without stealing focus.
+- Errors use an assertive live region; connection status uses a polite one.
+- No information is carried by color, icon or position alone.
+- Dialogs use native `<dialog>` or a documented focus trap with Escape handling.
+- The message list uses roving tabindex with arrow, Home and End navigation.
+
+See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the full contract and test plan.
+
+## Security and privacy
+
+- The local server binds to `127.0.0.1` only, uses a random port, a per-session token, CSRF
+  protection, `Host`/`Origin` checks and a restrictive CSP.
+- API credentials are supplied by the user and stored encrypted.
+- Message content is never logged by default; logs redact message text.
+- Dependencies are pinned and reviewed; release artifacts are built from tagged commits.
+- There is no telemetry. Crash reports, if added later, are opt-in.
+- Updates are signed and verified before installation.
+- Security reports go through GitHub private advisories, as described in
+  [SECURITY.md](../SECURITY.md).
+
+## Version policy
+
+This document intentionally does not pin versions of Go, templ, htmx, gotd/td, Prism or Wails.
+Versions change quickly. At implementation time, check the current stable release, its supported
+Go version and its migration notes instead of copying versions from documentation or memory.
+
+## Open questions
+
+- Mini Apps: dedicated Wails window versus an embedded view; accessibility limits inside
+  third-party Web Apps.
+- Telegram Business API coverage: which methods are available through MTProto.
+- Notification sounds: which Telegram APIs expose custom sounds and how to cache them.
+- FTS5 support in the selected pure-Go SQLite driver.
+- Packaging of the Prism shared library: side-by-side versus embedded and extracted at runtime.
+- Wails no-cgo audit for each native feature on each platform.
+- Whether a CLI mode (`morse read`, `morse speak`) belongs in the first release.

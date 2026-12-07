@@ -1,0 +1,118 @@
+# Plan
+
+MORSE is a full Telegram client for blind and low-vision users, not a reduced MVP. This document
+records the scope, phases and risks. It is intentionally implementation-oriented.
+
+## 1.0 scope
+
+Included:
+
+- private chats, groups, channels, forums and topics;
+- text, media, files, voice messages and video notes;
+- reactions, replies, forwards, edits, deletions, pins, folders, drafts and search;
+- Ghost Mode: read receipts, online, typing, upload progress, story views, send without sound,
+  scheduled messages and remember-ghost-read;
+- anti-recall: deleted messages, deleted chats, disappearing media, bot messages and edit history;
+- local archive: text and metadata indefinitely, media on demand with cache limits;
+- notification center, per-chat rules, Telegram sounds, grouping and optional Prism read-aloud;
+- bots, inline bots, bot keyboards, commands and Mini Apps;
+- Business features: quick replies, greeting/away, business hours, location/links, auto-answers
+  and business profile;
+- up to 12 accounts connected at the same time.
+
+Later phases:
+
+- calls, stories, payments, Stars and Premium;
+- translation and proxies;
+- macOS, Linux, Android and iOS.
+
+Not supported:
+
+- secret chats (the selected gotd/td stack does not implement them);
+- official Telegram Desktop API credentials.
+
+## Technical decisions
+
+- Go, one binary; no cgo in desktop builds.
+- Server-rendered HTML with templ, htmx and SSE.
+- Two shells: browser app mode and Wails v3. Both load the local HTTP server; Wails AssetServer
+  is not used because it cannot stream responses.
+- gotgproto for auth, peers, updates and helpers; raw gotd/td for the rest.
+- Pure-Go SQLite with a page-level encryption VFS (Adiantum); keys in the OS keystore.
+- Prism loaded through purego; no fallback speech backend.
+- Pure-Go Opus for voice messages.
+- GPL-3.0.
+- Documentation in English; UI in English and Russian.
+
+## Phases
+
+### Phase 0 — feasibility spikes
+
+1. Prism through purego: load the library, speak, stop, pause, rate, voices.
+2. Encrypted pure-Go SQLite: open, write, restart, verify WAL and temp encryption.
+3. Pure-Go Opus: record WAV, encode Ogg/Opus, play, measure CPU.
+4. Wails window loading the local server with SSE, tested with NVDA/Narrator.
+5. htmx 4 SSE: live message, announcement, focus behavior.
+6. gotgproto: login, fetch chats, send and receive a message.
+7. Mini App in a separate Wails window.
+
+### Phase 1 — foundation
+
+Repository layout, configuration, logging with rotation, migrations, local server, templ layout,
+accessible shell and CI.
+
+### Phase 2 — accounts
+
+Up to 12 accounts, encrypted sessions, login, account switching.
+
+### Phase 3 — messaging
+
+Chats, history, sending and receiving, forums, media, search, drafts, reactions, edits, deletions
+and folders.
+
+### Phase 4 — voice and speech
+
+Voice playback and recording, Ogg/Opus, Prism queue and settings, auto-read.
+
+### Phase 5 — privacy and preservation
+
+Ghost Mode, anti-recall, edit history, deleted chats, disappearing media and archive retention.
+
+### Phase 6 — notifications, bots and business
+
+Notification center, per-chat rules, sounds, grouping; bot keyboards, inline bots, commands and
+Mini Apps; Business features.
+
+### Phase 7 — 1.0 hardening
+
+Accessibility audit, performance, security, signed updates and the portable release.
+
+### Phase 8 — macOS and Linux
+
+Wails purego builds where available; Chromium shell fallback for Orca.
+
+### Phase 9 — Android and iOS
+
+Wails mobile (experimental, cgo allowed in this phase).
+
+## Acceptance
+
+A blind user with NVDA or Narrator can sign in, switch accounts, read private chats, groups,
+channels and forums, send text, media and voice messages, play voice messages, react, reply,
+forward, edit, delete, search, manage folders and notifications, enable Ghost Mode, open deleted
+and edited messages, use Prism read-aloud, open a Mini App and configure Business features —
+without touching a mouse. Every action is announced and focus is predictable.
+
+## Risks
+
+- gotgproto is beta and gotd is low-level; isolate both behind interfaces and test updates
+  carefully.
+- Prism through purego may expose ABI or callback issues; spike it first.
+- Pure-Go SQLite encryption may be slower than SQLCipher; benchmark early.
+- htmx 4 SSE is new; vendor it and keep a pinned fallback.
+- Wails plus localhost plus SSE plus screen readers must be verified on Windows before building
+  the full UI.
+- Twelve simultaneous accounts consume resources; profile and cap media work.
+- Mini Apps are third-party Web Apps with limited accessibility; document the limits.
+- Telegram rate limits and ToS must be respected; never ship official API credentials.
+- GPL-3.0 and the Apple App Store need a separate decision before iOS.

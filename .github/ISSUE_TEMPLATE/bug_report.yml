@@ -1,0 +1,59 @@
+name: Bug report
+description: Report something that is broken, especially with a screen reader
+title: "[Bug]: "
+labels: ["bug", "accessibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please do not include login codes, session
+        files or private message contents.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Press ...
+        3. Hear ...
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: input
+    id: screen-reader
+    attributes:
+      label: Screen reader and version
+      placeholder: NVDA 2026.1, Narrator, Prism
+  - type: input
+    id: browser
+    attributes:
+      label: Browser or shell and version
+      placeholder: Edge 140, Chrome 141, Wails shell
+  - type: dropdown
+    id: keyboard-only
+    attributes:
+      label: Does it reproduce with the keyboard only?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+  - type: textarea
+    id: announcement
+    attributes:
+      label: What does the screen reader announce?
+      description: Quote the announcement if possible, and say what it should announce.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
