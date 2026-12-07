@@ -148,13 +148,14 @@ go run ./cmd/morse accounts
 ```
 
 Login, chats and the account registry are implemented and unit-tested, but a live Telegram
-sign-in is still pending a real test
-credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the exact exit criteria.
+sign-in is still pending real test credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the
+exact exit criteria.
 
 ## Building
 
-MORSE uses the latest stable Go release. The module currently pins Go 1.27.4; check
-<https://go.dev/dl/> before building. No C toolchain is needed.
+MORSE uses the latest stable Go release. Verified against <https://go.dev/dl/> on 2026-12-07:
+**go1.27.4** is the newest stable release, and the module pins exactly that version in
+`go.mod`. Check the download page before building; no C toolchain is needed.
 
 ```sh
 go tool templ generate
