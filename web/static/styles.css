@@ -101,6 +101,8 @@ select:focus-visible,
 		--accent: #ffff00;
 		--focus: #00ffff;
 		--surface: #000000;
+		--muted: #e0e0e0;
+		--border: #ffffff;
 	}
 }
 
