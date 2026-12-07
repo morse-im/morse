@@ -5,14 +5,26 @@ package speech
 import (
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestPrismBundled(t *testing.T) {
 	t.Setenv("MORSE_PRISM_LIB", "")
+	path, pathErr := bundledPrismPath()
+	if pathErr != nil {
+		t.Fatal(pathErr)
+	}
+	info, statErr := os.Stat(path)
+	if statErr != nil || info.Size() == 0 {
+		t.Fatalf("bundled prism.dll is missing: %v", statErr)
+	}
 	engine, err := OpenDefault()
 	if err != nil {
+		if strings.Contains(err.Error(), "no Prism speech backend") {
+			t.Skip("the CI runner has no speech backend; the DLL extraction was verified")
+		}
 		t.Fatal(err)
 	}
 	defer engine.Close()
