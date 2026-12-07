@@ -133,6 +133,39 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 	return nil
 }
 
+// SaveSession stores the opaque Telegram session blob for an account.
+func (s *Store) SaveSession(ctx context.Context, accountID string, data []byte) error {
+	if accountID == "" {
+		return errors.New("store: session account id is required")
+	}
+	if len(data) == 0 {
+		return errors.New("store: session data is empty")
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO sessions (account_id, data, updated_at) VALUES (?, ?, datetime('now'))
+		ON CONFLICT(account_id) DO UPDATE SET
+			data = excluded.data,
+			updated_at = excluded.updated_at
+	`, accountID, data)
+	if err != nil {
+		return fmt.Errorf("store: save session %q: %w", accountID, err)
+	}
+	return nil
+}
+
+// LoadSession reads the opaque Telegram session blob for an account.
+func (s *Store) LoadSession(ctx context.Context, accountID string) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRowContext(ctx, `SELECT data FROM sessions WHERE account_id = ?`, accountID).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("store: load session %q: %w", accountID, err)
+	}
+	return data, nil
+}
+
 // Setting reads a setting.
 func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 	var value string
@@ -157,35 +190,56 @@ func (s *Store) migrate(ctx context.Context) error {
 		return fmt.Errorf("store: create migration table: %w", err)
 	}
 
-	var applied int
-	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = 1`).Scan(&applied)
+	var version int
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&version)
 	if err != nil {
 		return fmt.Errorf("store: read migration state: %w", err)
 	}
-	if applied != 0 {
-		return nil
-	}
 
+	if version < 1 {
+		err = s.applyMigration(ctx, 1, `
+			CREATE TABLE settings (
+				key   TEXT PRIMARY KEY,
+				value BLOB NOT NULL
+			)
+		`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 2 {
+		err = s.applyMigration(ctx, 2, `
+			CREATE TABLE sessions (
+				account_id TEXT PRIMARY KEY,
+				data       BLOB NOT NULL,
+				updated_at TEXT NOT NULL
+			)
+		`)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) applyMigration(ctx context.Context, version int, statement string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: begin migration: %w", err)
+		return fmt.Errorf("store: begin migration %d: %w", version, err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	_, err = tx.ExecContext(ctx, `
-		CREATE TABLE settings (
-			key   TEXT PRIMARY KEY,
-			value BLOB NOT NULL
-		);
-		INSERT INTO schema_migrations (version, applied_at)
-		VALUES (1, datetime('now'));
-	`)
+	_, err = tx.ExecContext(ctx, statement)
 	if err != nil {
-		return fmt.Errorf("store: apply migration 1: %w", err)
+		return fmt.Errorf("store: apply migration %d: %w", version, err)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`, version)
+	if err != nil {
+		return fmt.Errorf("store: record migration %d: %w", version, err)
 	}
 	err = tx.Commit()
 	if err != nil {
-		return fmt.Errorf("store: commit migration 1: %w", err)
+		return fmt.Errorf("store: commit migration %d: %w", version, err)
 	}
 	return nil
 }

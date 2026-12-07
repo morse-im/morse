@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -57,6 +58,79 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	}
 	if value != "secret-value" {
 		t.Fatalf("value = %q, want %q", value, "secret-value")
+	}
+}
+
+func TestEncryptedStoreHidesSession(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "morse.db")
+	database, err := Open(ctx, Config{Path: path, Key: testKey(0x52)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveSession(ctx, "probe-account", []byte("session-secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(raw, []byte("session-secret")) {
+		t.Fatal("database file contains plaintext session data")
+	}
+	wal, walErr := os.ReadFile(path + "-wal")
+	if walErr == nil && bytes.Contains(wal, []byte("session-secret")) {
+		t.Fatal("WAL file contains plaintext session data")
+	}
+
+	database, err = Open(ctx, Config{Path: path, Key: testKey(0x52)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+	session, err := database.LoadSession(ctx, "probe-account")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(session) != "session-secret" {
+		t.Fatalf("session = %q, want %q", session, "session-secret")
+	}
+}
+
+func TestSessionStorageRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "morse.db")
+	database, err := Open(ctx, Config{Path: path, Key: testKey(0x51)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+
+	_, err = database.LoadSession(ctx, "work")
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing session error = %v, want ErrNotFound", err)
+	}
+
+	err = database.SaveSession(ctx, "work", []byte("first-session"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveSession(ctx, "work", []byte("second-session"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := database.LoadSession(ctx, "work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "second-session" {
+		t.Fatalf("session = %q, want %q", data, "second-session")
 	}
 }
 
