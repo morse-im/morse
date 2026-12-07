@@ -83,7 +83,8 @@ accessible shell and CI. Status and evidence: [PHASE1.md](PHASE1.md).
 
 ### Phase 2 — accounts
 
-Up to 12 accounts, encrypted sessions, login, account switching.
+Up to 12 accounts, encrypted sessions, login, account switching. Core and remaining UI work:
+[PHASE2.md](PHASE2.md).
 
 ### Phase 3 — messaging
 
