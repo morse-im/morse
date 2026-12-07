@@ -19,6 +19,12 @@ the main review criterion.
 - Nothing depends on color, hover or pointer input.
 - The change is small enough to review.
 
+## Attribution
+
+MORSE's feature research builds on Telegram Desktop, AyuGram Desktop and SleepyGram. If you adapt
+code or text from another project, keep its copyright header, add the source link and update
+[NOTICE.md](NOTICE.md). Do not remove attribution to make a change look original.
+
 ## Testing
 
 Before opening a pull request, run the checks that exist at that point (the project is

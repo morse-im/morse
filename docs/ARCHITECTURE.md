@@ -21,6 +21,15 @@ to change as implementation teaches us something new, but changes should be deli
 - Secret chats. The selected Telegram stack does not implement them.
 - Claiming to be an official Telegram client.
 
+## Prior art
+
+MORSE's feature research builds on [Telegram Desktop](https://github.com/telegramdesktop/tdesktop),
+[AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) and
+[SleepyGram](https://github.com/slpkbt/SleepyGram). Ghost Mode, anti-recall, edit history and the
+local archive are ideas studied in those projects; AyuGram Desktop is the source project and
+SleepyGram is its continuation. MORSE is an independent Go implementation and does not claim
+authorship of those ideas. See [NOTICE.md](../NOTICE.md) for details.
+
 ## Process model
 
 MORSE is a single Go executable. It starts a local HTTP server bound to `127.0.0.1` on a random

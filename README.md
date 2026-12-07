@@ -57,8 +57,7 @@ not supported because the chosen Telegram stack (gotd/td) does not implement the
   unavailable, read-aloud is disabled and the rest of the client keeps working.
 - **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
   reduced motion.
-- **Tested with real assistive technology.** NVDA and Narrator on Windows are part of the
-  definition of done, not a post-release check.
+- **Tested with screen readers.** NVDA and Narrator on Windows are the primary test targets.
 
 ## How it works
 
@@ -171,10 +170,12 @@ docs/               architecture, accessibility, plan and decisions
 ## Documentation
 
 - [Plan](docs/PLAN.md) — scope, phases, risks and open questions
+- [Development log](docs/DEVLOG.md) — what changed and how it was verified
 - [Architecture](docs/ARCHITECTURE.md) — the decisions behind the client
 - [Accessibility](docs/ACCESSIBILITY.md) — the contract every feature must meet
 - [Contributing](CONTRIBUTING.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
+- [Notices and attribution](NOTICE.md)
 - [Releasing](docs/RELEASING.md)
 - [Security policy](SECURITY.md)
 
@@ -183,6 +184,14 @@ docs/               architecture, accessibility, plan and decisions
 Contributions are welcome, especially from blind and low-vision users and from people who test
 with screen readers. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull
 request.
+
+## Attribution
+
+MORSE's feature research builds on [Telegram Desktop](https://github.com/telegramdesktop/tdesktop),
+[AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) and
+[SleepyGram](https://github.com/slpkbt/SleepyGram). Ghost Mode, anti-recall, edit history and the
+local archive are ideas studied in those projects. See [NOTICE.md](NOTICE.md) for the full
+attribution and dependency licenses.
 
 ## License
 

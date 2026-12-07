@@ -31,6 +31,13 @@ Not supported:
 - secret chats (the selected gotd/td stack does not implement them);
 - official Telegram Desktop API credentials.
 
+## Prior art
+
+The feature set is informed by [Telegram Desktop](https://github.com/telegramdesktop/tdesktop),
+[AyuGram Desktop](https://github.com/AyuGram/AyuGramDesktop) and its continuation
+[SleepyGram](https://github.com/slpkbt/SleepyGram). Ghost Mode, anti-recall, local archive and
+edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md).
+
 ## Technical decisions
 
 - Go, one binary; no cgo in desktop builds.
