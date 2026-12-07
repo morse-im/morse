@@ -18,13 +18,14 @@ Tags follow Semantic Versioning: `vMAJOR.MINOR.PATCH`. Pre-release tags such as
    git push origin v0.1.0
    ```
 
-3. The **Release** workflow generates templ files, builds the binaries and publishes a GitHub
-   Release with:
+3. The **Release** workflow generates templ files, builds the binaries with `-trimpath` and
+   `-buildvcs=false`, and publishes a GitHub Release with:
 
    - Windows amd64 and arm64 zip archives;
    - Linux amd64 and arm64 tar.gz archives;
    - macOS amd64 and arm64 tar.gz archives;
    - `checksums.txt`;
+   - a source archive;
    - release notes generated from commits.
 
 4. Verify the release page and the checksums.

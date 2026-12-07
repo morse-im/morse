@@ -8,6 +8,9 @@ builds:
     binary: morse
     env:
       - CGO_ENABLED=0
+    flags:
+      - -trimpath
+      - -buildvcs=false
     goos:
       - windows
       - linux
@@ -16,7 +19,8 @@ builds:
       - amd64
       - arm64
     ldflags:
-      - -s -w -X main.version={{.Version}}
+      - -s -w -buildid= -X main.version={{.Version}}
+    mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
   - id: morse
@@ -30,8 +34,12 @@ archives:
         formats: [tar.gz]
     files:
       - LICENSE
+      - NOTICE.md
       - README.md
       - docs/*
+
+source:
+  enabled: true
 
 checksum:
   name_template: checksums.txt
@@ -47,3 +55,6 @@ changelog:
 release:
   draft: false
   prerelease: auto
+  footer: |
+    **License:** GPL-3.0. The corresponding source is this tagged repository.
+    **Attribution:** see NOTICE.md for Telegram Desktop, AyuGram Desktop, SleepyGram and dependency credits.
