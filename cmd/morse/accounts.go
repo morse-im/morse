@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"time"
 )
 
 func handleAccounts(args []string) bool {
@@ -49,7 +50,12 @@ func runAccounts(args []string) error {
 		if account.Username != "" {
 			name += " (@" + account.Username + ")"
 		}
-		fmt.Printf("%s\t%s\tlast used %s\n", account.ID, name, account.LastUsedAt)
+		lastUsed := account.LastUsedAt
+		parsed, parseErr := time.Parse(time.RFC3339Nano, account.LastUsedAt)
+		if parseErr == nil {
+			lastUsed = parsed.Local().Format("2006-01-02 15:04") //nolint:gosmopolitan // local time is what the user expects here.
+		}
+		fmt.Printf("%s\t%s\tlast used %s\n", account.ID, name, lastUsed)
 	}
 	return nil
 }
