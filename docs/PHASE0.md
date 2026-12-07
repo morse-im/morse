@@ -67,7 +67,8 @@ credentials were supplied.
 2. **Mini App scope.** Wails v3 does not expose the transparent webview needed for Telegram Mini
    Apps. Either accept an external browser or design a separate bridge window.
 3. **Manual screen-reader pass.** NVDA and Narrator must confirm the htmx live region, focus
-   return, Wails focus after Alt+Tab, and Prism output.
+   return, Wails focus after Alt+Tab, and Prism output. The exact steps are in
+   [MANUAL-TESTS.md](MANUAL-TESTS.md).
 4. **Remaining proof.** Direct temp-file encryption test, WAV/playback/CPU measurement.
 
 Phase 1 was not started while these items are open. The code and tests for the completed parts

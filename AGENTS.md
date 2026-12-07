@@ -11,8 +11,8 @@ constraints change.
   `docs/PHASE0.md`.
 - Notifications, bots, Business features, packaging and mobile are not implemented yet.
 - Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
-  `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/DEVLOG.md` and `NOTICE.md` before large
-  changes.
+  `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/DEVLOG.md`
+  and `NOTICE.md` before large changes.
 - Do not claim an unimplemented feature works.
 
 ## Hard constraints

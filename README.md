@@ -202,6 +202,7 @@ docs/               architecture, accessibility, plan and decisions
 ## Documentation
 
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
+- [Manual test runbook](docs/MANUAL-TESTS.md) - NVDA, Narrator, Prism, Wails and Telegram checks
 - [CI](docs/CI.md) - path filters, required gate and local checks
 - [Plan](docs/PLAN.md) - scope, phases, risks and open questions
 - [Development log](docs/DEVLOG.md) — what changed and how it was verified
