@@ -1,7 +1,7 @@
 # Releasing
 
-MORSE uses [GoReleaser](https://goreleaser.com/) and GitHub Actions. A release is a signed tag
-and a workflow run; no local build is required.
+MORSE uses [GoReleaser](https://goreleaser.com/) and GitHub Actions. A release is a Git tag
+plus a workflow run; no local build is required.
 
 ## Versioning
 
