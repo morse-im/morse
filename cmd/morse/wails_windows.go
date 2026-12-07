@@ -5,12 +5,13 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/morse-im/morse/internal/logging"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func runWails(addr, logDir, logLevel string, demo bool) error {
+func runWails(addr, logDir, logLevel string, demo bool, miniAppURL string) error {
 	logger, err := logging.New(logging.Config{Dir: logDir, Level: logLevel})
 	if err != nil {
 		return err
@@ -52,6 +53,13 @@ func runWails(addr, logDir, logLevel string, demo bool) error {
 	})
 
 	window = newWailsWindow(app, windowURL)
+	if miniAppURL != "" {
+		if strings.HasPrefix(miniAppURL, "/") {
+			miniAppURL = local.URL + miniAppURL
+		}
+		logger.Info().Str("url", miniAppURL).Msg("opening Mini App window")
+		newWailsMiniAppWindow(app, miniAppURL)
+	}
 	shortcut := registerWailsShortcut(app, window, logger)
 	configureWailsTray(app, window, shortcut)
 
@@ -62,6 +70,20 @@ func runWails(addr, logDir, logLevel string, demo bool) error {
 	}
 	logger.Info().Msg("Wails shell stopped")
 	return nil
+}
+
+func newWailsMiniAppWindow(app *application.App, url string) *application.WebviewWindow {
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Name:    "miniapp",
+		Title:   "MORSE Mini App",
+		URL:     url,
+		Width:   900,
+		Height:  700,
+		Windows: application.WindowsWindow{WebView2CompositionHosting: false},
+	})
+	window.Center()
+	window.Show()
+	return window
 }
 
 func newWailsWindow(app *application.App, url string) *application.WebviewWindow {

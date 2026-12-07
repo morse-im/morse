@@ -49,6 +49,7 @@ func main() {
 	logDir := flags.String("log-dir", "logs", "directory for rotating logs")
 	logLevel := flags.String("log-level", "info", "log level: trace, debug, info, warn, error")
 	demo := flags.Bool("demo", false, "open the SSE live demo in the Wails shell")
+	miniAppURL := flags.String("miniapp-url", "", "open a separate Wails window for a Mini App URL")
 	err := flags.Parse(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -56,7 +57,7 @@ func main() {
 	}
 
 	if wailsMode {
-		err = runWails(*addr, *logDir, *logLevel, *demo)
+		err = runWails(*addr, *logDir, *logLevel, *demo, *miniAppURL)
 	} else {
 		err = serve(*addr, *openWindow, *logDir, *logLevel)
 	}
