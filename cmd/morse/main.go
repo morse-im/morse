@@ -27,6 +27,9 @@ func main() {
 		fmt.Println("morse", version)
 		return
 	}
+	if handleLogin(os.Args[1:]) {
+		return
+	}
 
 	args := os.Args[1:]
 	wailsMode := false
@@ -102,6 +105,18 @@ func (s *localServer) Close() error {
 		return nil
 	}
 	return s.closeFn()
+}
+
+func handleLogin(args []string) bool {
+	if len(args) == 0 || args[0] != "login" {
+		return false
+	}
+	err := runLogin(args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "morse:", err)
+		os.Exit(1)
+	}
+	return true
 }
 
 func serve(addr string, openWindow bool, logDir, logLevel string) error {
