@@ -13,6 +13,17 @@ func testKey(fill byte) []byte {
 	return bytes.Repeat([]byte{fill}, 32)
 }
 
+func assertEncryptedWAL(t *testing.T, path, secret string) {
+	t.Helper()
+	wal, err := os.ReadFile(path + "-wal")
+	if err != nil {
+		t.Fatalf("read WAL: %v", err)
+	}
+	if bytes.Contains(wal, []byte(secret)) {
+		t.Fatal("WAL file contains plaintext data")
+	}
+}
+
 func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "morse.db")
@@ -22,10 +33,15 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = database.db.ExecContext(ctx, "PRAGMA wal_autocheckpoint=0")
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = database.SetSetting(ctx, "probe", "secret-value")
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertEncryptedWAL(t, path, "secret-value")
 	err = database.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -41,11 +57,6 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	if bytes.Contains(raw, []byte("secret-value")) {
 		t.Fatal("database file contains plaintext setting value")
 	}
-	wal, walErr := os.ReadFile(path + "-wal")
-	if walErr == nil && bytes.Contains(wal, []byte("secret-value")) {
-		t.Fatal("WAL file contains plaintext setting value")
-	}
-
 	database, err = Open(ctx, Config{Path: path, Key: key})
 	if err != nil {
 		t.Fatal(err)
@@ -68,10 +79,15 @@ func TestEncryptedStoreHidesSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = database.db.ExecContext(ctx, "PRAGMA wal_autocheckpoint=0")
+	if err != nil {
+		t.Fatal(err)
+	}
 	err = database.SaveSession(ctx, "probe-account", []byte("session-secret"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertEncryptedWAL(t, path, "session-secret")
 	err = database.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -83,10 +99,6 @@ func TestEncryptedStoreHidesSession(t *testing.T) {
 	}
 	if bytes.Contains(raw, []byte("session-secret")) {
 		t.Fatal("database file contains plaintext session data")
-	}
-	wal, walErr := os.ReadFile(path + "-wal")
-	if walErr == nil && bytes.Contains(wal, []byte("session-secret")) {
-		t.Fatal("WAL file contains plaintext session data")
 	}
 
 	database, err = Open(ctx, Config{Path: path, Key: testKey(0x52)})
