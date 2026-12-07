@@ -1,0 +1,31 @@
+package templates
+
+templ Layout(title string, content templ.Component) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } — MORSE</title>
+			<link rel="stylesheet" href="/static/styles.css"/>
+		</head>
+		<body>
+			<a class="skip-link" href="#main">Skip to main content</a>
+			<header class="site-header">
+				<p>
+					<strong>MORSE</strong>
+					<span class="tagline">Message-Oriented Relay &amp; Speech Engine</span>
+				</p>
+			</header>
+			<main id="main" tabindex="-1">
+				@content
+			</main>
+			<footer class="site-footer">
+				<p>
+					Free software under GPL-3.0.
+					<a href="https://github.com/morse-im/morse">Source code</a>.
+				</p>
+			</footer>
+		</body>
+	</html>
+}

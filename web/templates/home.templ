@@ -1,0 +1,41 @@
+package templates
+
+templ Home() {
+	@Layout("Home", homeContent())
+}
+
+templ homeContent() {
+	<h1>MORSE</h1>
+	<p class="lead">
+		A screen-reader-first Telegram client. The local server is running; the Telegram
+		integration is the next milestone.
+	</p>
+
+	<section aria-labelledby="status-heading">
+		<h2 id="status-heading">Status</h2>
+		<ul>
+			<li>Local HTTP server: running.</li>
+			<li>Accessible HTML shell: running.</li>
+			<li>Telegram client, encrypted archive and speech: in development.</li>
+		</ul>
+	</section>
+
+	<section aria-labelledby="next-heading">
+		<h2 id="next-heading">Next milestones</h2>
+		<ol>
+			<li>Feasibility spikes for Prism, encrypted SQLite, Opus and Wails.</li>
+			<li>Telegram sign-in with phone number, code and 2FA password.</li>
+			<li>Chat list, conversation view and keyboard navigation.</li>
+			<li>Voice messages and Prism read-aloud.</li>
+		</ol>
+	</section>
+
+	<section aria-labelledby="project-heading">
+		<h2 id="project-heading">Project</h2>
+		<p>
+			Read the <a href="https://github.com/morse-im/morse/blob/main/docs/PLAN.md">delivery plan</a>,
+			the <a href="https://github.com/morse-im/morse/blob/main/docs/ARCHITECTURE.md">architecture</a>
+			and the <a href="https://github.com/morse-im/morse/blob/main/docs/ACCESSIBILITY.md">accessibility contract</a>.
+		</p>
+	</section>
+}
