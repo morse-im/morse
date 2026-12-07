@@ -220,6 +220,7 @@ docs/               status, architecture, accessibility, CI and decisions
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Phase 2 status](docs/PHASE2.md) - account core and open UI work
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
+- [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure
 - [Manual test runbook](docs/MANUAL-TESTS.md) - NVDA, Narrator, Prism, Wails and Telegram checks
 - [CI](docs/CI.md) - path filters, required gate and local checks
