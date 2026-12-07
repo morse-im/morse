@@ -43,6 +43,18 @@ type Logger struct {
 	file *lumberjack.Logger
 }
 
+func probeLogFile(path string) error {
+	probe, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600) // #nosec G304 -- path is built from the configured log directory.
+	if err != nil {
+		return fmt.Errorf("logging: open log file: %w", err)
+	}
+	closeErr := probe.Close()
+	if closeErr != nil {
+		return fmt.Errorf("logging: close log file: %w", closeErr)
+	}
+	return nil
+}
+
 // New creates the log directory, opens the rotating writer and returns a
 // structured logger.
 func New(cfg Config) (*Logger, error) {
@@ -75,8 +87,13 @@ func New(cfg Config) (*Logger, error) {
 	if maxAgeDays == 0 {
 		maxAgeDays = 30
 	}
+	logPath := filepath.Join(cfg.Dir, "morse.log")
+	probeErr := probeLogFile(logPath)
+	if probeErr != nil {
+		return nil, probeErr
+	}
 	file := &lumberjack.Logger{
-		Filename:   filepath.Join(cfg.Dir, "morse.log"),
+		Filename:   logPath,
 		MaxSize:    maxSize,
 		MaxBackups: maxBackups,
 		MaxAge:     maxAgeDays,

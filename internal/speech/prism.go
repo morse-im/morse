@@ -199,10 +199,7 @@ func OpenDefault() (*Engine, error) {
 			return engine, nil
 		}
 	}
-	if lastErr != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUnavailable, lastErr)
-	}
-	return nil, ErrUnavailable
+	return nil, errors.Join(ErrUnavailable, lastErr, bundleErr)
 }
 
 func openAdjacent(dir string) (*Engine, error) {

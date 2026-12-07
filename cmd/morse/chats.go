@@ -10,7 +10,6 @@ import (
 	"syscall"
 
 	"github.com/gotd/td/tg"
-	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 )
 
@@ -38,6 +37,9 @@ func runChats(args []string) error {
 	err = rejectExtraArgs(flags)
 	if err != nil {
 		return err
+	}
+	if *limit < 1 || *limit > 100 {
+		return errors.New("chats: limit must be between 1 and 100")
 	}
 
 	credentials, err := readCredentials()
@@ -73,16 +75,12 @@ func runChats(args []string) error {
 	if runErr != nil {
 		return runErr
 	}
-	touchErr := database.TouchAccount(ctx, *accountID)
-	if touchErr != nil && !errors.Is(touchErr, store.ErrNotFound) {
-		return touchErr
-	}
-	return nil
+	return touchAccount(ctx, database, *accountID)
 }
 
 func printDialogs(self *tg.User, result tg.MessagesDialogsClass) {
 	if self != nil {
-		fmt.Printf("Signed in as %s (id %d)\n", telegram.SanitizeTerminal(displayName(&telegram.Account{User: self})), self.ID)
+		fmt.Printf("Signed in as %s (id %d)\n", telegram.SanitizeLine(displayName(&telegram.Account{User: self})), self.ID)
 	}
 	dialogs, users, chats := dialogParts(result)
 	names := make(map[peerKey]string, len(users)+len(chats))
@@ -104,7 +102,7 @@ func printDialogs(self *tg.User, result tg.MessagesDialogsClass) {
 		if !ok {
 			continue
 		}
-		title := telegram.SanitizeTerminal(peerTitle(value.Peer, names))
+		title := telegram.SanitizeLine(peerTitle(value.Peer, names))
 		if title == "" {
 			title = "Unnamed chat"
 		}

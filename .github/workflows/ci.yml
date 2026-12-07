@@ -171,6 +171,9 @@ jobs:
           (cd internal/speech/binaries && sha256sum -c SHA256SUMS)
           (cd web/static && sha256sum -c SHA256SUMS)
 
+      - name: Verify Prism package is linked
+        run: go list -deps ./cmd/morse | grep -qx 'github.com/morse-im/morse/internal/speech'
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:

@@ -8,9 +8,23 @@ import (
 	"testing"
 )
 
+const testLogLevel = "info"
+
+func TestNewRejectsUnopenableLogPath(t *testing.T) {
+	dir := t.TempDir()
+	err := os.Mkdir(filepath.Join(dir, "morse.log"), 0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = New(Config{Dir: dir, Level: testLogLevel})
+	if err == nil {
+		t.Fatal("New() succeeded with a directory at the log path")
+	}
+}
+
 func TestLoggerWritesJSONAndFiltersLevels(t *testing.T) {
 	dir := t.TempDir()
-	logger, err := New(Config{Dir: dir, Level: "info"})
+	logger, err := New(Config{Dir: dir, Level: testLogLevel})
 	if err != nil {
 		t.Fatal(err)
 	}

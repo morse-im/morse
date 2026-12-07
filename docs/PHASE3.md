@@ -8,11 +8,11 @@ receive loop are next.
 - `internal/telegram/messaging.go`:
   - `SendText(ctx, Config, peer, text)` sends Markdown-free text through gotd;
   - `History(ctx, Config, peer, limit)` reads recent messages;
-  - peer references `me`, `@username`, `user:<id>`, `chat:<id>` and `channel:<id>`;
-  - access hashes are resolved through `ContactsResolveUsername` or `ChannelsGetChannels`.
+  - peer references `me`/`self` and `@username`; numeric `user:`/`chat:`/`channel:`
+    forms are planned but not implemented yet.
 - `cmd/morse send -peer <peer> -text-file <file>` and
   `cmd/morse history -peer <peer> -limit <n>`.
-- Tests cover peer parsing, message validation, limit validation and unsupported references.
+- Tests cover required fields, limit validation and unsupported references.
 - README and `morse help` document both commands.
 
 ## Not implemented

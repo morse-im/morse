@@ -2,13 +2,23 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"time"
 
+	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 )
+
+func touchAccount(ctx context.Context, database *store.Store, accountID string) error {
+	err := database.TouchAccount(ctx, accountID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return err
+	}
+	return nil
+}
 
 func handleAccounts(args []string) bool {
 	if len(args) == 0 || args[0] != "accounts" {
@@ -52,9 +62,9 @@ func runAccounts(args []string) error {
 		return nil
 	}
 	for _, account := range accounts {
-		name := telegram.SanitizeTerminal(account.DisplayName)
+		name := telegram.SanitizeLine(account.DisplayName)
 		if account.Username != "" {
-			name += " (@" + telegram.SanitizeTerminal(account.Username) + ")"
+			name += " (@" + telegram.SanitizeLine(account.Username) + ")"
 		}
 		lastUsed := account.LastUsedAt
 		parsed, parseErr := time.Parse(time.RFC3339Nano, account.LastUsedAt)

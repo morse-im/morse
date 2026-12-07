@@ -14,11 +14,10 @@ import (
 // SendText sends one text message to a username (with or without @) or to self.
 func SendText(ctx context.Context, cfg Config, peer, text string) error {
 	peer = strings.TrimSpace(peer)
-	text = strings.TrimSpace(text)
 	if peer == "" {
 		return errors.New("telegram: peer is required")
 	}
-	if text == "" {
+	if strings.TrimSpace(text) == "" {
 		return errors.New("telegram: message text is required")
 	}
 	return Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
@@ -26,10 +25,14 @@ func SendText(ctx context.Context, cfg Config, peer, text string) error {
 		if err != nil {
 			return err
 		}
+		messageID, err := randomID()
+		if err != nil {
+			return fmt.Errorf("telegram: generate random id: %w", err)
+		}
 		_, err = client.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
 			Peer:     input,
 			Message:  text,
-			RandomID: randomID(),
+			RandomID: messageID,
 		})
 		if err != nil {
 			return fmt.Errorf("telegram: send message: %w", err)
@@ -79,12 +82,12 @@ func History(ctx context.Context, cfg Config, peer string, limit int) (string, e
 	return transcript.String(), nil
 }
 
-func randomID() int64 {
+func randomID() (int64, error) {
 	value, err := rand.Int(rand.Reader, big.NewInt(1<<62))
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	return value.Int64()
+	return value.Int64(), nil
 }
 
 func messageList(response tg.MessagesMessagesClass) []tg.MessageClass {

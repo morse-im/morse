@@ -61,8 +61,9 @@ bash scripts/check-race.sh
 ```
 
 Prerequisites: Go 1.27.4, `golangci-lint` v2.15.0, Node.js/`npx` for markdownlint, and bash.
-CI also verifies `internal/speech/binaries/SHA256SUMS` and `web/static/SHA256SUMS` before
-building, and Dependabot auto-merge skips major updates.
+The Lint job verifies `internal/speech/binaries/SHA256SUMS` and `web/static/SHA256SUMS`
+independently, and the Release workflow verifies them before building. Lint and Test run in
+parallel, so this is not a build-order guarantee. Dependabot auto-merge skips major updates.
 The canonical local commands are `bash scripts/check.sh` and `bash scripts/check-race.sh`.
 The race script uses cgo and the same checkptr exceptions as CI: modernc SQLite and the
 transpiled Opus codec. It is not `go test -race ./...`, because those exclusions matter.

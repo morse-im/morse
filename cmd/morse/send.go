@@ -6,10 +6,41 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
+	"unicode/utf8"
 
 	"github.com/morse-im/morse/internal/telegram"
 )
+
+func readMessage(text, textFile string) (string, error) {
+	if text != "" && textFile != "" {
+		return "", errors.New("use either -text or -text-file, not both")
+	}
+	message := text
+	if textFile != "" {
+		info, statErr := os.Stat(textFile)
+		if statErr != nil {
+			return "", fmt.Errorf("read -text-file: %w", statErr)
+		}
+		if info.Size() > 64*1024 {
+			return "", errors.New("-text-file is too large")
+		}
+		data, readErr := os.ReadFile(textFile) // #nosec G304 -- path is the user's explicit -text-file.
+		if readErr != nil {
+			return "", fmt.Errorf("read -text-file: %w", readErr)
+		}
+		message = string(data)
+	}
+	if strings.TrimSpace(message) == "" {
+		return "", errors.New("-text or -text-file is required")
+	}
+	if utf8.RuneCountInString(message) > 4096 {
+		return "", errors.New("message is longer than Telegram's 4096-character limit")
+	}
+	return message, nil
+}
 
 func handleSend(args []string) bool {
 	if len(args) == 0 || args[0] != "send" {
@@ -40,16 +71,9 @@ func runSend(args []string) error {
 	if *peer == "" {
 		return errors.New("-peer is required")
 	}
-	message := *text
-	if *textFile != "" {
-		data, readErr := os.ReadFile(*textFile)
-		if readErr != nil {
-			return fmt.Errorf("read -text-file: %w", readErr)
-		}
-		message = string(data)
-	}
-	if strings.TrimSpace(message) == "" {
-		return errors.New("-text or -text-file is required")
+	message, messageErr := readMessage(*text, *textFile)
+	if messageErr != nil {
+		return messageErr
 	}
 	credentials, err := readCredentials()
 	if err != nil {
@@ -60,11 +84,23 @@ func runSend(args []string) error {
 		return err
 	}
 	defer func() { _ = database.Close() }()
-	return telegram.SendText(context.Background(), telegram.Config{
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	err = telegram.SendText(ctx, telegram.Config{
 		APIID:      credentials.APIID,
 		APIHash:    credentials.APIHash,
 		AccountID:  *accountID,
 		Store:      database,
 		AppVersion: version,
 	}, *peer, message)
+	if err != nil {
+		return err
+	}
+	touchErr := touchAccount(ctx, database, *accountID)
+	if touchErr != nil {
+		return touchErr
+	}
+	fmt.Printf("Sent to %s (%d characters)\n", telegram.SanitizeLine(*peer), utf8.RuneCountInString(message))
+	return nil
 }

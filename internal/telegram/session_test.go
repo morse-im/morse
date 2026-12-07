@@ -38,4 +38,13 @@ func TestEncryptedStorageRoundTrip(t *testing.T) {
 	if string(data) != "session-blob" {
 		t.Fatalf("session = %q, want %q", data, "session-blob")
 	}
+
+	err = storage.StoreSession(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = storage.LoadSession(ctx)
+	if !errors.Is(err, session.ErrNotFound) {
+		t.Fatalf("cleared session error = %v, want session.ErrNotFound", err)
+	}
 }

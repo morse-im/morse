@@ -54,6 +54,9 @@ func runLogin(args []string) error {
 		AppVersion: version,
 	}, telegram.NewTerminalPrompter())
 	if err != nil {
+		if !existing {
+			_ = database.DeleteSession(context.WithoutCancel(ctx), *accountID)
+		}
 		return err
 	}
 
@@ -69,7 +72,7 @@ func runLogin(args []string) error {
 		}
 		return err
 	}
-	fmt.Printf("Signed in as %s (id %d, account %q)\n", telegram.SanitizeTerminal(displayName(account)), account.User.ID, *accountID)
+	fmt.Printf("Signed in as %s (id %d, account %q)\n", telegram.SanitizeLine(displayName(account)), account.User.ID, *accountID)
 	return nil
 }
 

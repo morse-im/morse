@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/morse-im/morse/internal/telegram"
 )
@@ -47,7 +49,10 @@ func runHistory(args []string) error {
 		return err
 	}
 	defer func() { _ = database.Close() }()
-	transcript, err := telegram.History(context.Background(), telegram.Config{
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	transcript, err := telegram.History(ctx, telegram.Config{
 		APIID:      credentials.APIID,
 		APIHash:    credentials.APIHash,
 		AccountID:  *accountID,
@@ -56,6 +61,10 @@ func runHistory(args []string) error {
 	}, *peer, *limit)
 	if err != nil {
 		return err
+	}
+	touchErr := touchAccount(ctx, database, *accountID)
+	if touchErr != nil {
+		return touchErr
 	}
 	fmt.Print(transcript)
 	return nil

@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"net"
@@ -56,13 +57,16 @@ func livePage(w http.ResponseWriter, r *http.Request) {
 const liveMessageCount = 3
 
 func notFound(w http.ResponseWriter, r *http.Request) {
+	var body bytes.Buffer
+	err := templates.NotFound().Render(r.Context(), &body)
+	if err != nil {
+		http.Error(w, "page not found", http.StatusNotFound)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNotFound)
-	err := templates.NotFound().Render(r.Context(), w)
-	if err != nil {
-		http.Error(w, "page not found", http.StatusNotFound)
-	}
+	_, _ = body.WriteTo(w)
 }
 
 func liveEvents(w http.ResponseWriter, r *http.Request) {

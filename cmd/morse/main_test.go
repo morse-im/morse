@@ -3,8 +3,19 @@ package main
 import (
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 )
+
+func TestSanitizedEnvDropsLowercaseMorseSecrets(t *testing.T) {
+	t.Setenv("morse_db_key", "secret")
+	for _, entry := range sanitizedEnv() {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.EqualFold(key, "morse_db_key") {
+			t.Fatal("sanitizedEnv leaked a lowercase MORSE secret")
+		}
+	}
+}
 
 func TestLocalServerServesHealth(t *testing.T) {
 	server, err := newLocalServer("127.0.0.1:0")

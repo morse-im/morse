@@ -2,6 +2,12 @@ package telegram
 
 import "testing"
 
+func TestSanitizeLine(t *testing.T) {
+	if got := SanitizeLine("a\nb\tc"); got != "a?b?c" {
+		t.Fatalf("SanitizeLine() = %q, want %q", got, "a?b?c")
+	}
+}
+
 func TestSanitizeTerminal(t *testing.T) {
 	tests := []struct {
 		name  string

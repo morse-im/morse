@@ -29,5 +29,8 @@ func (s *encryptedStorage) LoadSession(ctx context.Context) ([]byte, error) {
 }
 
 func (s *encryptedStorage) StoreSession(ctx context.Context, data []byte) error {
+	if len(data) == 0 {
+		return s.store.DeleteSession(ctx, s.accountID)
+	}
 	return s.store.SaveSession(ctx, s.accountID, data)
 }
