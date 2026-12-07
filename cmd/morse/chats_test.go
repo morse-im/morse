@@ -7,7 +7,11 @@ import (
 )
 
 func TestPeerTitle(t *testing.T) {
-	names := map[int64]string{1: "Alice", 2: "Team", 3: "Channel"}
+	names := map[peerKey]string{
+		{kind: "user", id: 1}:    "Alice",
+		{kind: "chat", id: 2}:    "Team",
+		{kind: "channel", id: 3}: "Channel",
+	}
 	tests := []struct {
 		name string
 		peer tg.PeerClass
@@ -17,6 +21,7 @@ func TestPeerTitle(t *testing.T) {
 		{name: "chat", peer: &tg.PeerChat{ChatID: 2}, want: "Team"},
 		{name: "channel", peer: &tg.PeerChannel{ChannelID: 3}, want: "Channel"},
 		{name: "unknown", peer: &tg.PeerUser{UserID: 9}, want: ""},
+		{name: "same id different namespace", peer: &tg.PeerChat{ChatID: 1}, want: ""},
 		{name: "nil", peer: nil, want: ""},
 	}
 	for _, test := range tests {

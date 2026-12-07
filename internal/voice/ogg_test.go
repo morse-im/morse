@@ -35,6 +35,22 @@ func TestOggOpusRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	totalSamples, err := reader.TotalSamples()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if totalSamples != frames*FrameSize {
+		t.Fatalf("declared samples = %d, want %d", totalSamples, frames*FrameSize)
+	}
+	assertOggSamples(t, file.Bytes(), frames*FrameSize)
+}
+
+func assertOggSamples(t *testing.T, data []byte, want int) {
+	t.Helper()
+	reader, err := ogg.NewOpusReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
 	decoder, err := NewDecoderFromHead(reader.Head)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +72,7 @@ func TestOggOpusRoundTrip(t *testing.T) {
 		}
 		total += len(samples)
 	}
-	if total != frames*FrameSize {
-		t.Fatalf("decoded %d samples, want %d", total, frames*FrameSize)
+	if total != want {
+		t.Fatalf("decoded %d samples, want %d", total, want)
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/morse-im/morse/internal/telegram"
 )
 
 func handleAccounts(args []string) bool {
@@ -24,6 +26,10 @@ func runAccounts(args []string) error {
 	flags := flag.NewFlagSet("morse accounts", flag.ExitOnError)
 	databasePath := flags.String("db", "data/morse.db", "encrypted archive path")
 	err := flags.Parse(args)
+	if err != nil {
+		return err
+	}
+	err = rejectExtraArgs(flags)
 	if err != nil {
 		return err
 	}
@@ -46,9 +52,9 @@ func runAccounts(args []string) error {
 		return nil
 	}
 	for _, account := range accounts {
-		name := account.DisplayName
+		name := telegram.SanitizeTerminal(account.DisplayName)
 		if account.Username != "" {
-			name += " (@" + account.Username + ")"
+			name += " (@" + telegram.SanitizeTerminal(account.Username) + ")"
 		}
 		lastUsed := account.LastUsedAt
 		parsed, parseErr := time.Parse(time.RFC3339Nano, account.LastUsedAt)

@@ -3,6 +3,7 @@
 package speech
 
 import (
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"os"
@@ -49,16 +50,28 @@ func bundledPrismPath() (string, error) {
 
 func installBundledFile(dir, name string, data []byte) error {
 	target := filepath.Join(dir, name)
-	info, statErr := os.Stat(target)
-	if statErr == nil && info.Size() == int64(len(data)) {
+	want := sha256.Sum256(data)
+	existing, readErr := os.ReadFile(target) // #nosec G304 -- target is a fixed cache path plus an embedded filename.
+	if readErr == nil && sha256.Sum256(existing) == want {
 		return nil
 	}
-	temp := target + ".tmp"
-	writeErr := os.WriteFile(temp, data, 0o600)
+	temp, createErr := os.CreateTemp(dir, name+".tmp-*")
+	if createErr != nil {
+		return fmt.Errorf("speech: create temporary %s: %w", name, createErr)
+	}
+	tempName := temp.Name()
+	defer func() { _ = os.Remove(tempName) }()
+	_, writeErr := temp.Write(data)
+	if writeErr == nil {
+		writeErr = temp.Sync()
+	}
+	if closeErr := temp.Close(); writeErr == nil {
+		writeErr = closeErr
+	}
 	if writeErr != nil {
 		return fmt.Errorf("speech: write %s: %w", name, writeErr)
 	}
-	renameErr := os.Rename(temp, target)
+	renameErr := os.Rename(tempName, target)
 	if renameErr != nil {
 		return fmt.Errorf("speech: install %s: %w", name, renameErr)
 	}

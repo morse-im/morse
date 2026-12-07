@@ -28,9 +28,9 @@ type Config struct {
 	Console bool
 	// MaxSizeMB is the rotation threshold. Zero means 10 MB.
 	MaxSizeMB int
-	// MaxBackups is the number of rotated files to keep. Zero keeps all.
+	// MaxBackups is the number of rotated files to keep. Zero means 5.
 	MaxBackups int
-	// MaxAgeDays removes rotated files older than this. Zero keeps them.
+	// MaxAgeDays removes rotated files older than this. Zero means 30 days.
 	MaxAgeDays int
 	// Compress gzips rotated files.
 	Compress bool
@@ -67,11 +67,19 @@ func New(cfg Config) (*Logger, error) {
 	if maxSize == 0 {
 		maxSize = 10
 	}
+	maxBackups := cfg.MaxBackups
+	if maxBackups == 0 {
+		maxBackups = 5
+	}
+	maxAgeDays := cfg.MaxAgeDays
+	if maxAgeDays == 0 {
+		maxAgeDays = 30
+	}
 	file := &lumberjack.Logger{
 		Filename:   filepath.Join(cfg.Dir, "morse.log"),
 		MaxSize:    maxSize,
-		MaxBackups: cfg.MaxBackups,
-		MaxAge:     cfg.MaxAgeDays,
+		MaxBackups: maxBackups,
+		MaxAge:     maxAgeDays,
 		Compress:   cfg.Compress,
 		LocalTime:  true,
 	}

@@ -22,6 +22,10 @@ func runLogin(args []string) error {
 	if err != nil {
 		return err
 	}
+	err = rejectExtraArgs(flags)
+	if err != nil {
+		return err
+	}
 
 	credentials, err := readCredentials()
 	if err != nil {
@@ -65,7 +69,7 @@ func runLogin(args []string) error {
 		}
 		return err
 	}
-	fmt.Printf("Signed in as %s (id %d, account %q)\n", displayName(account), account.User.ID, *accountID)
+	fmt.Printf("Signed in as %s (id %d, account %q)\n", telegram.SanitizeTerminal(displayName(account)), account.User.ID, *accountID)
 	return nil
 }
 

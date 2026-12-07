@@ -5,7 +5,8 @@ Last checked: 2026-12-07. Phase 2 is not complete as a user-facing feature yet.
 ## Implemented
 
 - The encrypted archive stores sessions per `account_id`; up to 12 local accounts are allowed.
-- Migration 3 adds the `accounts` metadata table.
+- Migration 3 adds the `accounts` metadata table; migration 4 backfills account rows from
+legacy sessions while respecting the 12-account limit.
 - `UpsertAccount` validates IDs/names and enforces the 12-account limit; existing accounts can
   still be renamed at the limit.
 - `ListAccounts` orders by most recent use; `TouchAccount` records use.

@@ -28,7 +28,12 @@ try {
         Copy-Item -LiteralPath $source -Destination (Join-Path $target $name) -Force
     }
     Set-Content (Join-Path $target "VERSION") $Version -NoNewline
-    Get-ChildItem $target -Filter *.dll | Get-FileHash -Algorithm SHA256 |
+    $unexpected = Get-ChildItem $target -Filter *.dll |
+        Where-Object { $_.Name -notin $allowed }
+    if ($unexpected) {
+        throw "unexpected DLLs in $target: $($unexpected.Name -join ', ')"
+    }
+    $allowed | ForEach-Object { Get-FileHash -LiteralPath (Join-Path $target $_) -Algorithm SHA256 } |
         ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
         Set-Content (Join-Path $target "SHA256SUMS")
     $license = Get-ChildItem $work -Recurse -Filter LICENSE |

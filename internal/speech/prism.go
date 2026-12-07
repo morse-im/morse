@@ -54,6 +54,7 @@ type Engine struct {
 	context  uintptr
 	backend  uintptr
 	name     string
+	version  string
 	features uint64
 
 	mu     sync.Mutex
@@ -145,6 +146,7 @@ func open(path, backendName string) (*Engine, error) {
 		context:  context,
 		backend:  backend,
 		name:     binding.backendName(backend),
+		version:  binding.versionString(),
 		features: binding.backendFeatures(backend),
 	}, nil
 }
@@ -236,7 +238,7 @@ func (e *Engine) BackendName() string {
 
 // Version reports the Prism library version.
 func (e *Engine) Version() string {
-	return e.api.versionString()
+	return e.version
 }
 
 // Features reports the active backend's capability bitmask.

@@ -10,8 +10,13 @@ go build -trimpath ./...
 go mod tidy
 git diff --exit-code go.mod go.sum
 
-git ls-files -z '*.go' | grep -zv '_templ.go' | xargs -0 -r go tool gofumpt -l > gofumpt.txt
-test ! -s gofumpt.txt
+gofumpt_output="$(mktemp)"
+trap 'rm -f "$gofumpt_output"' EXIT
+git ls-files -z '*.go' | grep -zv '_templ.go' | xargs -0 -r go tool gofumpt -l > "$gofumpt_output"
+test ! -s "$gofumpt_output"
+
+(cd internal/speech/binaries && sha256sum -c SHA256SUMS)
+(cd web/static && sha256sum -c SHA256SUMS)
 
 if command -v golangci-lint >/dev/null 2>&1; then
   golangci-lint run --timeout=5m

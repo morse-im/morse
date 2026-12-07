@@ -39,10 +39,6 @@ func NewTerminalPrompter() *TerminalPrompter {
 
 // Phone asks for the account phone number in international format.
 func (p *TerminalPrompter) Phone(ctx context.Context) (string, error) {
-	termErr := p.requireTerminal()
-	if termErr != nil {
-		return "", termErr
-	}
 	return p.ask(ctx, "Phone number (international format, e.g. +15551234567): ", true)
 }
 

@@ -21,7 +21,7 @@ Tags follow Semantic Versioning: `vMAJOR.MINOR.PATCH`. Pre-release tags such as
 3. The **Release** workflow generates templ files, builds the binaries with `-trimpath` and
    `-buildvcs=false`, and publishes a GitHub Release with:
 
-   - Windows amd64 and arm64 zip archives;
+   - Windows amd64 zip archive (Windows arm64 is excluded until Prism ships arm64 DLLs);
    - Linux amd64 and arm64 tar.gz archives;
    - macOS amd64 and arm64 tar.gz archives;
    - `checksums.txt`;

@@ -25,7 +25,8 @@ constraints change.
   official Windows x64 Prism 0.18.4 DLLs are embedded in the binary and extracted to a versioned
   user-cache directory. `MORSE_PRISM_LIB` overrides the bundle for development.
 - **SQLite is pure Go and encrypted** with `gosqlite.org/vfs/crypto` (Adiantum by default). The
-  key is 32 bytes for Adiantum, 64 for AES-XTS.
+  key is 32 bytes for Adiantum; AES-XTS (64 bytes) is available in the store API but the CLI
+  accepts Adiantum keys only.
 - **Voice is 48 kHz mono Opus.** `voice.OggWriter.WritePCM` requires `eos=true` on the final
   frame.
 - **The local server refuses non-loopback binds** and validates the request `Host`. A
@@ -94,8 +95,9 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 
 ## Layout
 
-- `cmd/morse/main.go` — CLI entrypoint; `serve`, `wails` and `version`, flags `-addr`,
-  `-open`, `-log-dir` and `-log-level`.
+- `cmd/morse/main.go` — CLI entrypoint; `serve`, `wails`, `login`, `chats`, `send`,
+  `history`, `accounts`, `version` and `help`; flags `-addr`, `-open`, `-log-dir`,
+  `-log-level`, `-demo`, `-miniapp-url` and `-shortcut`.
 - `cmd/morse/wails_windows.go` — Windows Wails v3 shell; loads the local server URL, adds tray and
   a global shortcut. `cmd/morse/wails_other.go` returns a clear error on other platforms.
 - `cmd/morse/login.go` — `morse login`, reads API credentials and the archive key from the
@@ -112,7 +114,8 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - `internal/logging/` — zerolog JSON logs with lumberjack rotation; use `logging.Redact` for
   values that might contain message text or secrets.
 - `.github/workflows/` — CI, CodeQL, dependency review, Dependabot auto-merge and Release.
-- `.goreleaser.yaml` — release builds for Windows, Linux and macOS on amd64 and arm64.
+- `.goreleaser.yaml` — Windows amd64 plus Linux/macOS amd64 and arm64. Windows arm64 is
+  excluded because the bundled Prism DLLs are x64.
 - `docs/` — plan, architecture, accessibility contract, development log and releasing guide.
 
 ## CI/CD

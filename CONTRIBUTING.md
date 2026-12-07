@@ -48,7 +48,8 @@ explicitly.
 
 ## Commit messages
 
-Use short imperative subjects. Explain *why* in the body when the reason is not obvious.
+Use the format from AGENTS.md: `type(scope): summary`, then a body with `Why:`, `What:` and
+`Proof:`. Explain *why* in the body when the reason is not obvious.
 
 ## Reporting bugs
 

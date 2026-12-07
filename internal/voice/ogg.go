@@ -19,6 +19,7 @@ type OggWriter struct {
 	pages   *ogg.PageWriter
 	granule uint64
 	closed  bool
+	eos     bool
 }
 
 // NewOggWriter writes the Opus headers and prepares an Ogg/Opus stream.
@@ -65,13 +66,16 @@ func NewOggWriter(w io.Writer, bitrate int) (*OggWriter, error) {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: write opus tags: %w", err)
 	}
-	return &OggWriter{encoder: encoder, pages: pages}, nil
+	return &OggWriter{encoder: encoder, pages: pages, granule: uint64(preSkip)}, nil
 }
 
 // WritePCM encodes one frame and appends it to the Ogg stream.
 func (w *OggWriter) WritePCM(pcm []int16, eos bool) error {
 	if w.closed {
 		return errors.New("voice: Ogg writer is closed")
+	}
+	if w.eos {
+		return errors.New("voice: Ogg stream already has an EOS frame")
 	}
 	packet, err := w.encoder.Encode(pcm)
 	if err != nil {
@@ -82,6 +86,9 @@ func (w *OggWriter) WritePCM(pcm []int16, eos bool) error {
 	if err != nil {
 		return fmt.Errorf("voice: write opus packet: %w", err)
 	}
+	if eos {
+		w.eos = true
+	}
 	return nil
 }
 
@@ -91,10 +98,11 @@ func (w *OggWriter) Close() error {
 		return nil
 	}
 	w.closed = true
-	return errors.Join(
-		w.pages.Flush(),
-		w.encoder.Close(),
-	)
+	errs := []error{w.pages.Flush(), w.encoder.Close()}
+	if !w.eos {
+		errs = append(errs, errors.New("voice: Ogg stream closed without an EOS frame"))
+	}
+	return errors.Join(errs...)
 }
 
 func randomSerial() uint32 {

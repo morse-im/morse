@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/morse-im/morse/internal/logging"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -38,6 +39,7 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	logger.Info().Str("version", version).Str("url", windowURL).Msg("MORSE Wails shell listening")
 
 	var window *application.WebviewWindow
+	var windowMu sync.Mutex
 	app := application.New(application.Options{
 		Name:        "MORSE",
 		Description: "Screen-reader-first Telegram client",
@@ -45,21 +47,25 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 			UniqueID: "com.morse-im.morse",
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
 				logger.Info().Int("args_count", len(data.Args)).Msg("second instance requested focus")
-				if window != nil {
-					window.Show()
-					window.Focus()
+				windowMu.Lock()
+				current := window
+				windowMu.Unlock()
+				if current != nil {
+					current.Show()
+					current.Focus()
 				}
 			},
 		},
 	})
 
-	window = newWailsWindow(app, windowURL)
+	createdWindow := newWailsWindow(app, windowURL)
+	windowMu.Lock()
+	window = createdWindow
+	windowMu.Unlock()
 	if demo {
-		window.SetTitle("MORSE — Live updates")
+		createdWindow.SetTitle("MORSE — Live updates")
 	}
-	openMiniAppWindow(app, local.URL, miniAppURL, logger)
-	registeredShortcut := registerWailsShortcut(app, window, logger, shortcut)
-	configureWailsTray(app, window, registeredShortcut)
+	configureWailsShell(app, createdWindow, local.URL, miniAppURL, shortcut, logger)
 
 	err = app.Run()
 	if err != nil {
@@ -70,12 +76,24 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	return nil
 }
 
+func configureWailsShell(app *application.App, window *application.WebviewWindow, localURL, miniAppURL, shortcut string, logger *logging.Logger) {
+	openMiniAppWindow(app, localURL, miniAppURL, logger)
+	registeredShortcut := registerWailsShortcut(app, window, logger, shortcut)
+	configureWailsTray(app, window, registeredShortcut)
+}
+
 func openMiniAppWindow(app *application.App, localURL, miniAppURL string, logger *logging.Logger) {
 	if miniAppURL == "" {
 		return
 	}
 	if strings.HasPrefix(miniAppURL, "/") {
 		miniAppURL = localURL + miniAppURL
+	} else {
+		parsed, err := url.Parse(miniAppURL)
+		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+			logger.Warn().Str("url", redactedURL(miniAppURL)).Msg("refusing non-HTTP Mini App URL")
+			return
+		}
 	}
 	logger.Info().Str("url", redactedURL(miniAppURL)).Msg("opening Mini App window")
 	newWailsMiniAppWindow(app, miniAppURL)

@@ -18,6 +18,9 @@ builds:
     goarch:
       - amd64
       - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
     ldflags:
       - -s -w -buildid= -X main.version={{.Version}}
     mod_timestamp: "{{ .CommitTimestamp }}"
@@ -37,6 +40,9 @@ archives:
       - NOTICE.md
       - README.md
       - docs/*
+      - internal/speech/binaries/LICENSE
+      - internal/speech/binaries/SHA256SUMS
+      - web/static/LICENSE.htmx
 
 source:
   enabled: true

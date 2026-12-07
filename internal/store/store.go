@@ -230,10 +230,13 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("store: read migration state: %w", err)
 	}
+	if version > 4 {
+		return fmt.Errorf("store: database schema version %d is newer than supported version 4", version)
+	}
 
 	if version < 1 {
 		err = s.applyMigration(ctx, 1, `
-			CREATE TABLE settings (
+			CREATE TABLE IF NOT EXISTS settings (
 				key   TEXT PRIMARY KEY,
 				value BLOB NOT NULL
 			)
@@ -244,7 +247,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	if version < 2 {
 		err = s.applyMigration(ctx, 2, `
-			CREATE TABLE sessions (
+			CREATE TABLE IF NOT EXISTS sessions (
 				account_id TEXT PRIMARY KEY,
 				data       BLOB NOT NULL,
 				updated_at TEXT NOT NULL

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/gotd/td/tg"
+	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 )
 
@@ -33,6 +35,10 @@ func runChats(args []string) error {
 	if err != nil {
 		return err
 	}
+	err = rejectExtraArgs(flags)
+	if err != nil {
+		return err
+	}
 
 	credentials, err := readCredentials()
 	if err != nil {
@@ -47,11 +53,7 @@ func runChats(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	touchErr := database.TouchAccount(ctx, *accountID)
-	if touchErr != nil {
-		return touchErr
-	}
-	return telegram.Run(ctx, telegram.Config{
+	runErr := telegram.Run(ctx, telegram.Config{
 		APIID:      credentials.APIID,
 		APIHash:    credentials.APIHash,
 		AccountID:  *accountID,
@@ -68,25 +70,33 @@ func runChats(args []string) error {
 		printDialogs(self, result)
 		return nil
 	})
+	if runErr != nil {
+		return runErr
+	}
+	touchErr := database.TouchAccount(ctx, *accountID)
+	if touchErr != nil && !errors.Is(touchErr, store.ErrNotFound) {
+		return touchErr
+	}
+	return nil
 }
 
 func printDialogs(self *tg.User, result tg.MessagesDialogsClass) {
 	if self != nil {
-		fmt.Printf("Signed in as %s (id %d)\n", displayName(&telegram.Account{User: self}), self.ID)
+		fmt.Printf("Signed in as %s (id %d)\n", telegram.SanitizeTerminal(displayName(&telegram.Account{User: self})), self.ID)
 	}
 	dialogs, users, chats := dialogParts(result)
-	names := make(map[int64]string, len(users)+len(chats))
+	names := make(map[peerKey]string, len(users)+len(chats))
 	for _, user := range users {
 		if value, ok := user.(*tg.User); ok {
-			names[value.ID] = userTitle(value)
+			names[peerKey{kind: "user", id: value.ID}] = userTitle(value)
 		}
 	}
 	for _, chat := range chats {
 		switch value := chat.(type) {
 		case *tg.Chat:
-			names[value.ID] = value.Title
+			names[peerKey{kind: "chat", id: value.ID}] = value.Title
 		case *tg.Channel:
-			names[value.ID] = value.Title
+			names[peerKey{kind: "channel", id: value.ID}] = value.Title
 		}
 	}
 	for _, dialog := range dialogs {
@@ -94,7 +104,7 @@ func printDialogs(self *tg.User, result tg.MessagesDialogsClass) {
 		if !ok {
 			continue
 		}
-		title := peerTitle(value.Peer, names)
+		title := telegram.SanitizeTerminal(peerTitle(value.Peer, names))
 		if title == "" {
 			title = "Unnamed chat"
 		}
@@ -113,14 +123,19 @@ func dialogParts(result tg.MessagesDialogsClass) ([]tg.DialogClass, []tg.UserCla
 	}
 }
 
-func peerTitle(peer tg.PeerClass, names map[int64]string) string {
+type peerKey struct {
+	kind string
+	id   int64
+}
+
+func peerTitle(peer tg.PeerClass, names map[peerKey]string) string {
 	switch value := peer.(type) {
 	case *tg.PeerUser:
-		return names[value.UserID]
+		return names[peerKey{kind: "user", id: value.UserID}]
 	case *tg.PeerChat:
-		return names[value.ChatID]
+		return names[peerKey{kind: "chat", id: value.ChatID}]
 	case *tg.PeerChannel:
-		return names[value.ChannelID]
+		return names[peerKey{kind: "channel", id: value.ChannelID}]
 	default:
 		return ""
 	}

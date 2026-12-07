@@ -21,7 +21,7 @@ user cache under `morse/prism/<version>` and loads `prism.dll` from there.
 
 1. Download the official Windows x64 dynamic release ZIP for the new version.
 2. Verify its SHA-256 against the release page.
-3. Run `scripts/update-prism.ps1 -Zip <path> -Version <version>`.
+3. Run `scripts/update-prism.ps1 -Zip <path> -Version <version> -Sha256 <release-zip-sha256>`.
 4. Run `go test ./internal/speech`, then the Windows smoke test with
    `MORSE_PRISM_LIB` unset. The test must report the new version.
 5. Commit the DLLs, `VERSION`, `SHA256SUMS`, `LICENSE` and any API changes
