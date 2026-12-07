@@ -62,10 +62,11 @@ The target is WCAG 2.2 AA as a floor, plus the practical behavior described belo
 
 ## Speech output
 
-- Read-aloud uses the user's active screen reader or system TTS through Prism when available.
+- Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
+- Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.
 - Speech can be interrupted and resumed; rate and voice are user settings.
 - Read-aloud never replaces or fights with the screen reader.
-- The app announces when speech is unavailable and keeps the rest of the UI usable.
+- The app announces when Prism or its backend is unavailable and keeps the rest of the UI usable.
 
 ## Anti-patterns
 

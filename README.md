@@ -146,6 +146,7 @@ docs/               architecture, accessibility, plan and decisions
 - [Architecture](docs/ARCHITECTURE.md) — the decisions behind the client
 - [Accessibility](docs/ACCESSIBILITY.md) — the contract every feature must meet
 - [Contributing](CONTRIBUTING.md)
+- [Code of conduct](CODE_OF_CONDUCT.md)
 - [Security policy](SECURITY.md)
 
 ## Contributing
