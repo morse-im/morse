@@ -29,8 +29,15 @@ func main() {
 	}
 
 	args := os.Args[1:]
-	if len(args) > 0 && args[0] == "serve" {
-		args = args[1:]
+	wailsMode := false
+	if len(args) > 0 {
+		switch args[0] {
+		case "serve":
+			args = args[1:]
+		case "wails":
+			wailsMode = true
+			args = args[1:]
+		}
 	}
 
 	flags := flag.NewFlagSet("morse", flag.ExitOnError)
@@ -44,11 +51,57 @@ func main() {
 		os.Exit(2)
 	}
 
-	err = serve(*addr, *openWindow, *logDir, *logLevel)
+	if wailsMode {
+		err = runWails(*addr, *logDir, *logLevel)
+	} else {
+		err = serve(*addr, *openWindow, *logDir, *logLevel)
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "morse:", err)
 		os.Exit(1)
 	}
+}
+
+type localServer struct {
+	server  *http.Server
+	URL     string
+	errors  <-chan error
+	closeFn func() error
+}
+
+func newLocalServer(addr string) (*localServer, error) {
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(context.Background(), "tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("listen: %w", err)
+	}
+
+	server := &http.Server{
+		Handler:           ui.New(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	serverErrors := make(chan error, 1)
+	go func() {
+		serverErrors <- server.Serve(listener)
+	}()
+
+	return &localServer{
+		server: server,
+		URL:    "http://" + listener.Addr().String(),
+		errors: serverErrors,
+		closeFn: func() error {
+			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return server.Shutdown(shutdownCtx)
+		},
+	}, nil
+}
+
+func (s *localServer) Close() error {
+	if s.closeFn == nil {
+		return nil
+	}
+	return s.closeFn()
 }
 
 func serve(addr string, openWindow bool, logDir, logLevel string) error {
@@ -66,31 +119,20 @@ func serve(addr string, openWindow bool, logDir, logLevel string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(ctx, "tcp", addr)
+	local, err := newLocalServer(addr)
 	if err != nil {
 		logger.Error().Err(err).Msg("listen failed")
-		return fmt.Errorf("listen: %w", err)
+		return err
 	}
-	defer func() { _ = listener.Close() }()
+	defer func() { _ = local.Close() }()
 
-	server, serverErrors := startServer(listener)
+	fmt.Fprintf(os.Stderr, "MORSE %s listening on %s\n", version, local.URL)
+	logger.Info().Str("version", version).Str("url", local.URL).Msg("MORSE listening")
 
-	url := "http://" + listener.Addr().String()
-	fmt.Fprintf(os.Stderr, "MORSE %s listening on %s\n", version, url)
-	logger.Info().Str("version", version).Str("url", url).Msg("MORSE listening")
-
-	if openWindow {
-		err = openAppWindow(url)
-		if err != nil {
-			logger.Warn().Err(err).Msg("could not open application window")
-			fmt.Fprintf(os.Stderr, "morse: open window: %v\n", err)
-			fmt.Fprintf(os.Stderr, "morse: open %s manually\n", url)
-		}
-	}
+	openBrowserIfRequested(openWindow, local.URL, logger)
 
 	select {
-	case err = <-serverErrors:
+	case err = <-local.errors:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Error().Err(err).Msg("server stopped")
 			return fmt.Errorf("serve: %w", err)
@@ -100,31 +142,25 @@ func serve(addr string, openWindow bool, logDir, logLevel string) error {
 		logger.Info().Msg("shutdown requested")
 	}
 
-	return stopServer(server, logger)
-}
-
-func startServer(listener net.Listener) (*http.Server, <-chan error) {
-	server := &http.Server{
-		Handler:           ui.New(),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-	serverErrors := make(chan error, 1)
-	go func() {
-		serverErrors <- server.Serve(listener)
-	}()
-	return server, serverErrors
-}
-
-func stopServer(server *http.Server, logger *logging.Logger) error {
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	err := server.Shutdown(shutdownCtx)
+	err = local.Close()
 	if err != nil {
 		logger.Error().Err(err).Msg("shutdown failed")
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	logger.Info().Msg("shutdown complete")
 	return nil
+}
+
+func openBrowserIfRequested(enabled bool, url string, logger *logging.Logger) {
+	if !enabled {
+		return
+	}
+	err := openAppWindow(url)
+	if err != nil {
+		logger.Warn().Err(err).Msg("could not open application window")
+		fmt.Fprintf(os.Stderr, "morse: open window: %v\n", err)
+		fmt.Fprintf(os.Stderr, "morse: open %s manually\n", url)
+	}
 }
 
 func openAppWindow(url string) error {

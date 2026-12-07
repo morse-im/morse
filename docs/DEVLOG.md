@@ -54,6 +54,17 @@ the commit history and tests carry the details.
 - **Proof:** `CGO_ENABLED=0 go build ./...` passes; with the Prism 0.18.4 Windows x64 library,
   `go test ./internal/speech -run TestPrismSpeaks -v` passes and reports backend NVDA.
 
+### Integrated the Windows Wails v3 shell
+
+- **Why:** the browser app mode is not a native desktop experience, and Wails' AssetServer cannot
+  stream SSE.
+- **What:** refactored the local server into a reusable component, added `morse wails`, and loaded
+  the real `http://127.0.0.1:PORT` URL in a Wails v3 window with tray, global shortcut and
+  single-instance handling.
+- **Proof:** `CGO_ENABLED=0 go build ./cmd/morse` succeeds on Windows; a smoke run logs
+  `MORSE Wails shell listening` and WebView2 initializes. The Linux cross-build uses the explicit
+  non-Windows stub and succeeds.
+
 ### Proved htmx 4 SSE with an accessible live region
 
 - **Why:** the chat view must receive messages without reloading and announce them without

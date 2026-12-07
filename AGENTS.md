@@ -54,6 +54,9 @@ go tool govulncheck ./...
 # Run the local server without opening a browser
 go run ./cmd/morse -open=false -log-dir=logs -log-level=debug
 
+# Run the native Windows shell (CGO_ENABLED=0)
+go run ./cmd/morse wails -log-dir=logs -log-level=debug
+
 # Build the binary
 go build -trimpath -o bin/morse.exe ./cmd/morse
 
@@ -76,7 +79,10 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
 
 ## Layout
 
-- `cmd/morse/main.go` — CLI entrypoint; `serve` and `version`, flags `-addr` and `-open`.
+- `cmd/morse/main.go` — CLI entrypoint; `serve`, `wails` and `version`, flags `-addr`,
+  `-open`, `-log-dir` and `-log-level`.
+- `cmd/morse/wails_windows.go` — Windows Wails v3 shell; loads the local server URL, adds tray and
+  a global shortcut. `cmd/morse/wails_other.go` returns a clear error on other platforms.
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.

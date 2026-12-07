@@ -51,6 +51,12 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
 - GPL-3.0.
 - Documentation in English; UI in English and Russian.
 
+## Phase 0 status
+
+Completed spikes: Prism through purego, encrypted pure-Go SQLite, pure-Go Opus with an Ogg
+container, Wails v3 loading the local server, htmx 4 SSE with an accessible live region.
+Remaining: gotgproto sign-in and a Mini App window.
+
 ## Phases
 
 ### Phase 0 — feasibility spikes

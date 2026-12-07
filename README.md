@@ -77,8 +77,9 @@ morse.exe
 Two shells share one `http.Handler`:
 
 - **browser app mode** — `morse serve` opens Edge/Chrome with `--app=http://127.0.0.1:PORT`;
-- **Wails v3** — the same local server in a native window, with tray, global hotkeys, native
-  notifications, single-instance behavior and an installer.
+- **Wails v3** — `morse wails` puts the same local server in a native Windows window, with tray,
+  global shortcut and single-instance behavior. The Wails shell is Windows-only for now; other
+  platforms use the browser shell.
 
 Wails' built-in AssetServer is not used for the UI because it does not support streaming
 responses; Wails loads the real local server instead, so SSE works in both shells.
@@ -114,8 +115,8 @@ go build -trimpath -o morse ./cmd/morse
 ./morse -open=false
 ```
 
-On Windows the output is `morse.exe`. Open `http://127.0.0.1:<port>` printed by the server, or
-run without `-open=false` to open an application window automatically.
+On Windows the output is `morse.exe`. Open `http://127.0.0.1:<port>` printed by the server,
+run without `-open=false` to open a browser window, or run `morse wails` for the native shell.
 
 Run the checks locally with:
 

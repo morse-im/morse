@@ -35,6 +35,8 @@ MORSE depends on the following projects. Their licenses apply to their code:
 - [gotgproto](https://github.com/celestix/gotgproto) — GPL-3.0.
 - [Prism](https://github.com/ethindp/prism) — MPL-2.0. Prism routes speech to the active screen
   reader or system TTS.
+- [Wails](https://github.com/wailsapp/wails) — MIT. The Windows shell uses Wails v3 with a real
+  local HTTP server instead of the Wails AssetServer.
 - [gosqlite](https://gosqlite.org/) and `gosqlite.org/vfs/crypto` — Apache-2.0.
 - [purego](https://github.com/ebitengine/purego) — Apache-2.0.
 - [opus-go](https://github.com/kazzmir/opus-go) — BSD-3-Clause.

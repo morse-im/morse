@@ -85,6 +85,11 @@ response-body streaming, which would break SSE. Loading the real local server ke
 cookies, CSP, DevTools and browser fallback behavior intact. The core must not import Wails APIs;
 Wails is a shell, not a foundation.
 
+The Windows shell is implemented in `cmd/morse/wails_windows.go` and is selected with
+`morse wails`. It loads the same local URL, so SSE and the browser accessibility tree are
+preserved. Other platforms currently provide the browser shell; their Wails adapters are later
+phases.
+
 ### Rejected alternatives
 
 - **Electron** — large runtime, Node dependency, no accessibility advantage over the system webview.
