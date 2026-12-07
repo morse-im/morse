@@ -5,8 +5,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 ## Current state
 
-- Phase 0: Prism, encrypted SQLite, htmx SSE and basic gotd login/chats exist. Live Telegram,
-  manual screen-reader, Opus capture/playback and the Mini App bridge remain open.
+- Phase 0: Prism, encrypted SQLite, htmx SSE and basic gotd login/chats exist. Live Telegram
+  send/receive, manual screen-reader and the Mini App bridge remain open. Phase 1 was started
+  under the user's explicit 2026-12-07 waiver; this does not sign off Phase 0.
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
 - Phase 2: account metadata storage and a local account list are in progress; tests and UI are
   still being added.
@@ -18,14 +19,14 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
       chats, send a text message and receive one. Never use the primary account.
 - [ ] Run the NVDA/Narrator checklist in [MANUAL-TESTS.md](MANUAL-TESTS.md): live announcements,
       focus retention, Wails focus after Alt+Tab, login prompts.
-- [ ] Opus: capture a WAV, encode Ogg/Opus, play it, measure CPU and verify the pure-Go path.
+- [x] Opus codec/Ogg round-trip. Capture, playback and CPU measurement move to Phase 4.
 - [ ] Mini App: resolve `initData` and the transparent webview bridge; otherwise record an explicit
       product waiver and keep the external-window fallback.
 
 ## Phase 2 — accounts
 
 - [x] Store tests for account metadata, 12-account limit and most-recent ordering.
-- [ ] `morse accounts` command tests and docs.
+- [ ] `morse accounts` command tests (the command is documented in README and PHASE2).
 - [ ] Account switcher in the UI, keyboard and screen-reader accessible.
 - [ ] Per-account settings, last-used account and explicit sign-out/removal.
 - [ ] Enforce the 12-account limit in the UI, not only the store.
@@ -34,6 +35,7 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 ## Phase 3 — messaging
 
+- [ ] First live Phase 0 proof: `morse send` one text and receive one through an update/poll path.
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
 - [ ] Conversation history, pagination, date separators and stable focus on new messages.
 - [ ] Send text, reply, forward, edit, delete and react.
@@ -73,6 +75,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 - [ ] Full accessibility audit with NVDA and Narrator.
 - [ ] Performance and memory profile with several accounts.
+- [ ] OS keystore integration; the current builds use `MORSE_DB_KEY`/`MORSE_DB_KEY_FILE`.
+- [ ] Application-level authentication/MAC for credentials and session records; the VFS provides
+      confidentiality but not authenticated encryption.
 - [ ] Security review, local token/CSRF, secret handling and dependency audit.
 - [ ] Signed updates and a reproducible portable Windows release.
 - [ ] Release notes, installer checks, rollback and support docs.
@@ -81,7 +86,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 ## Phase 8 — macOS and Linux
 
 - [ ] Wails purego build or Chromium fallback.
-- [ ] Orca and VoiceOver manual checks.
+- [ ] Bundle and test Prism shared libraries for Linux/macOS, or explicitly scope read-aloud to
+      Windows.
+- [ ] Orca and VoiceOver manual checks, including Prism output.
 - [ ] Packaging and update path.
 
 ## Phase 9 — Android and iOS

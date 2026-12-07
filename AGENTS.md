@@ -85,9 +85,9 @@ $env:MORSE_PRISM_LIB='D:/path/to/prism.dll'
 go test ./internal/speech -run TestPrismSpeaks -v
 ```
 
-The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCore.dll`,
-`SRAL.dll`, `tolk.dll` and `UniversalSpeech.dll` next to the executable, or set
-`MORSE_PRISM_LIB`.
+The official Prism DLLs and their dependencies are committed under `internal/speech/binaries/`
+and embedded into the binary. They are extracted to a versioned user cache at runtime; set
+`MORSE_PRISM_LIB` only to override the bundle during development.
 
 ## Layout
 
@@ -149,8 +149,9 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   `unsafe.Pointer`. The SAPI test proves enumeration; NVDA returns `ErrNotImplemented`.
 - `internal/voice` is fixed to 48 kHz mono and 960-sample frames. Do not silently accept other
   frame sizes.
-- `go test ./internal/speech` skips unless `MORSE_PRISM_LIB` is set. The test speaks, so it is not
-  run in CI.
+- `TestPrismBundled` runs by default with the embedded DLLs; it skips only when the host exposes
+  no speech backend. `TestPrismSpeaks` additionally requires `MORSE_PRISM_LIB` and speaks through
+  the chosen backend.
 - Never reuse Telegram Desktop's official `api_id`/`api_hash`; users supply their own from
   `my.telegram.org`.
 - No telemetry. Logs are JSON through zerolog and rotate through lumberjack; they must not

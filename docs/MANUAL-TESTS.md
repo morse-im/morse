@@ -6,7 +6,8 @@ NVDA and Narrator installed. Record the result in the pull request or in this fi
 ## 1. Prism
 
 ```powershell
-$env:MORSE_PRISM_LIB = "D:/Temp/opencode/prism-extract/dynamic/release/bin/prism.dll"
+# Optional: omit MORSE_PRISM_LIB to exercise the embedded bundle.
+$env:MORSE_PRISM_LIB = "C:\path\to\prism.dll"
 go test ./internal/speech -run TestPrism -v
 ```
 

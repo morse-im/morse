@@ -147,9 +147,9 @@ go run ./cmd/morse chats --account work --limit 50
 go run ./cmd/morse accounts
 ```
 
-Login, chats and the account registry are implemented and unit-tested, but a live Telegram
-sign-in is still pending real test credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the
-exact exit criteria.
+Login, chats and the account registry are implemented; store behavior is unit-tested and CLI
+command tests are tracked in [docs/BACKLOG.md](docs/BACKLOG.md). A live Telegram sign-in is still
+pending real test credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the exact exit criteria.
 
 ## Building
 

@@ -1,13 +1,15 @@
 # Phase 0 readiness
 
-Last checked: 2026-12-07. Phase 1 starts only when every row is **DONE** or explicitly waived in
-writing. A green unit test is not a substitute for the manual screen-reader check.
+Last checked: 2026-12-07. Phase 1 normally starts only when every row is **DONE** or explicitly
+waived in writing. On 2026-12-07 the user explicitly waived that gate so work could continue;
+this page still records the blockers and does not call Phase 0 complete. A green unit test is not
+a substitute for the manual screen-reader check.
 
 | Item | Status | Evidence | Remaining |
 | --- | --- | --- | --- |
 | Prism through purego | DONE | Bundled 0.18.4 loads and speaks; NVDA and SAPI controls tested; feature mask and voices | None |
 | Encrypted SQLite | DONE | DB and open-WAL plaintext scans, wrong-key rejection, restart, `temp_store=MEMORY` | None |
-| Pure-Go Opus | PARTIAL | Encoder/decoder round-trip, Ogg/Opus container | WAV capture, playback and CPU measurement |
+| Pure-Go Opus codec/Ogg | DONE | Encoder/decoder round-trip and Ogg/Opus container | Capture, playback and CPU measurement are Phase 4 work |
 | Wails window + SSE | PARTIAL | Shell smoke test; `morse wails -demo`; local SSE page tests | Wails window with live SSE under NVDA/Narrator |
 | htmx 4 live region | PARTIAL | Finite SSE with ids; Chromium appended 3 messages and kept focus on a link | NVDA/Narrator announcement check |
 | gotd login + chats | PARTIAL | Encrypted session login, `morse chats`, unit tests | Live sign-in with real credentials; send/receive; fetch proof |
@@ -62,15 +64,17 @@ credentials were supplied.
 ## Exit blockers
 
 1. **Live Telegram proof.** A dedicated test account and its own API ID/hash are needed for
-   login, chat list, send and receive. Never use a primary account.
+   login, chat list, send and receive. The send/receive proof will be the first Phase 3 command
+   (morse send plus a receive path); Phase 0 stays open until it runs. Never use a primary
+   account.
 2. **Mini App bridge.** A separate Wails window exists, but Telegram `initData`, the
    transparent-webview bridge and third-party accessibility limits are unresolved.
 3. **Manual screen-reader pass.** NVDA and Narrator must confirm the htmx live region, focus
    return, Wails focus after Alt+Tab, and Prism output. The exact steps are in
    [MANUAL-TESTS.md](MANUAL-TESTS.md).
-4. **Opus capture/playback.** WAV capture, audio output and CPU measurement are not implemented;
-   only codec/Ogg round-trips are proven.
+Opus capture, audio output and CPU measurement are explicitly moved to Phase 4; Phase 0 only
+proves the pure-Go codec and Ogg container.
 
 Full CI run `47804795163` ran Test on all three OSes, Race, Lint, Workflow lint, Security and
-Docs, and the gate passed. Phase 1 was not started while the remaining items are open. The code
-and tests for the completed parts are on `main`.
+Docs, and the gate passed. Phase 1 was started under the 2026-12-07 waiver while the remaining
+items stay open. The code and tests for the completed parts are on main.

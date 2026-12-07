@@ -130,7 +130,8 @@ not be reused in a third-party client.
 The login flow supports phone number, login code and 2FA password entirely from the keyboard. QR
 login, if added, is an additional option and never the only path.
 
-**Current:** one encrypted `data/morse.db` holds a `settings` table and a `sessions` table
+**Current:** one encrypted `data/morse.db` holds `settings`, `sessions` and `accounts` tables.
+`accounts` stores the local registry (user ID, display name, username, timestamps); sessions are
 keyed by validated account IDs. `morse login` and `morse chats` operate on one account per
 process. The client sets `NoUpdates: true`; it fetches dialogs on demand and does not run an
 update pipeline.
@@ -145,9 +146,10 @@ accounts/<account_id>/       planned
   media/                     encrypted media on demand
 ```
 
-**Planned schema:** accounts, peers, users, chats, forums, topics, messages, versions, deleted
-messages, media metadata, notifications, folders, drafts, scheduled messages, business settings
-and read/ghost state. The current schema contains only settings and session blobs.
+**Planned schema:** peers, users, chats, forums, topics, messages, versions, deleted messages,
+media metadata, notifications, folders, drafts, scheduled messages, business settings and
+read/ghost state. The `accounts` registry already exists; per-account archives and media
+directories do not.
 
 Text and metadata retention, media auto-download, anti-recall and edit history are product
 requirements, not current behavior.
@@ -229,6 +231,6 @@ Go version and its migration notes instead of copying versions from documentatio
 - Telegram Business API coverage: which methods are available through MTProto.
 - Notification sounds: which Telegram APIs expose custom sounds and how to cache them.
 - FTS5 support in the selected pure-Go SQLite driver.
-- Packaging of the Prism shared library: side-by-side versus embedded and extracted at runtime.
+- Bundling Prism shared libraries for macOS and Linux read-aloud.
 - Wails no-cgo audit for each native feature on each platform.
 - Whether a CLI mode (`morse read`, `morse speak`) belongs in the first release.

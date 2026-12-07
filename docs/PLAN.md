@@ -46,7 +46,8 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
   is not used because it cannot stream responses.
 - gotd/td directly for authentication, sessions, updates and raw API access. gotgproto is
   deferred: beta22 cannot inject the encrypted session storage and pins an older gotd.
-- Pure-Go SQLite with a page-level encryption VFS (Adiantum); keys in the OS keystore.
+- Pure-Go SQLite with a page-level encryption VFS (Adiantum); OS keystore integration is planned,
+  while current builds use an environment key or key file.
 - Prism loaded through purego; no fallback speech backend.
 - Pure-Go Opus for voice messages.
 - GPL-3.0.
@@ -60,8 +61,9 @@ Wails v3 loading the local server; htmx 4 SSE with an accessible live region; an
 command plus `morse chats` with the session stored in the encrypted archive.
 
 The honest exit checklist lives in [PHASE0.md](PHASE0.md). Phase 1 was explicitly allowed to
-start on 2026-12-07 while the four blockers remain tracked in [BACKLOG.md](BACKLOG.md). gotgproto was deferred because it cannot inject our
-encrypted session storage; gotd is used directly.
+start on 2026-12-07 while the remaining blockers stay tracked in [BACKLOG.md](BACKLOG.md).
+Opus capture/playback moved to Phase 4; gotgproto was deferred because it cannot inject our
+encrypted session storage, so gotd is used directly.
 
 ## Phases
 
@@ -69,7 +71,7 @@ encrypted session storage; gotd is used directly.
 
 1. Prism through purego: load the library, speak, stop, pause, rate, voices.
 2. Encrypted pure-Go SQLite: open, write, restart, verify WAL and temp encryption.
-3. Pure-Go Opus: record WAV, encode Ogg/Opus, play, measure CPU.
+3. Pure-Go Opus: encode/decode and Ogg/Opus round-trip (capture, playback and CPU are Phase 4).
 4. Wails window loading the local server with SSE, tested with NVDA/Narrator.
 5. htmx 4 SSE: live message, announcement, focus behavior.
 6. gotd: login, reuse the encrypted session, fetch chats, send and receive a message.
