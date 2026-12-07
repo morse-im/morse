@@ -195,12 +195,27 @@ func OpenDefault() (*Engine, error) {
 	default:
 		names = []string{"libprism.so", "prism.so"}
 	}
+	var lastErr error
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 		_, statErr := os.Stat(path)
 		if statErr == nil {
-			return Open(path)
+			engine, openErr := Open(path)
+			if openErr == nil {
+				return engine, nil
+			}
+			lastErr = openErr
 		}
+	}
+	if bundled, bundleErr := bundledPrismPath(); bundleErr == nil {
+		engine, openErr := Open(bundled)
+		if openErr == nil {
+			return engine, nil
+		}
+		lastErr = openErr
+	}
+	if lastErr != nil {
+		return nil, fmt.Errorf("%w: %v", ErrUnavailable, lastErr)
 	}
 	return nil, ErrUnavailable
 }

@@ -9,6 +9,21 @@ import (
 	"time"
 )
 
+func TestPrismBundled(t *testing.T) {
+	t.Setenv("MORSE_PRISM_LIB", "")
+	engine, err := OpenDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer engine.Close()
+	if engine.Version() != BundledPrismVersion {
+		t.Fatalf("version = %q, want %q", engine.Version(), BundledPrismVersion)
+	}
+	if err := engine.Speak("MORSE bundled Prism test.", true); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestPrismSpeaks(t *testing.T) {
 	path := os.Getenv("MORSE_PRISM_LIB")
 	if path == "" {

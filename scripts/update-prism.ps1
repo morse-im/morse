@@ -1,0 +1,31 @@
+param(
+    [Parameter(Mandatory = $true)][string]$Zip,
+    [Parameter(Mandatory = $true)][string]$Version
+)
+
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$target = Join-Path $root "internal/speech/binaries"
+$work = Join-Path ([IO.Path]::GetTempPath()) ("morse-prism-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $work | Out-Null
+
+try {
+    Expand-Archive -LiteralPath $Zip -DestinationPath $work
+    $prism = Get-ChildItem $work -Recurse -Filter prism.dll |
+        Where-Object { $_.DirectoryName -match 'release[\\/]bin$' } |
+        Select-Object -First 1
+    if (-not $prism) { throw "release prism.dll not found in $Zip" }
+    $bin = $prism.DirectoryName
+    Get-ChildItem $bin -Filter *.dll | Copy-Item -Destination $target -Force
+    Set-Content (Join-Path $target "VERSION") $Version -NoNewline
+    Get-ChildItem $target -Filter *.dll | Get-FileHash -Algorithm SHA256 |
+        ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
+        Set-Content (Join-Path $target "SHA256SUMS")
+    $license = Get-ChildItem $work -Recurse -Filter LICENSE |
+        Where-Object { $_.DirectoryName -match 'prism' } |
+        Select-Object -First 1
+    if ($license) { Copy-Item $license.FullName (Join-Path $target "LICENSE") -Force }
+    Write-Output "Updated Prism to $Version in $target"
+} finally {
+    Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+}
