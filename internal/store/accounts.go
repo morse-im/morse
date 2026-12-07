@@ -20,6 +20,10 @@ type Account struct {
 	LastUsedAt  string
 }
 
+const accountsBackfill = "INSERT OR IGNORE INTO accounts (account_id, user_id, display_name, username, created_at, last_used_at) " +
+	"SELECT account_id, 0, account_id, '', strftime('%Y-%m-%dT%H:%M:%fZ', updated_at), strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) " +
+	"FROM sessions ORDER BY updated_at DESC LIMIT 12"
+
 const accountsSchema = "CREATE TABLE IF NOT EXISTS accounts (\n" +
 	"  account_id TEXT PRIMARY KEY,\n" +
 	"  user_id INTEGER NOT NULL,\n" +
@@ -28,18 +32,6 @@ const accountsSchema = "CREATE TABLE IF NOT EXISTS accounts (\n" +
 	"  created_at TEXT NOT NULL,\n" +
 	"  last_used_at TEXT NOT NULL\n" +
 	")"
-
-func (s *Store) ensureAccounts(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, accountsSchema)
-	if err != nil {
-		return fmt.Errorf("store: create accounts table: %w", err)
-	}
-	_, err = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, datetime('now'))")
-	if err != nil {
-		return fmt.Errorf("store: record accounts migration: %w", err)
-	}
-	return nil
-}
 
 // UpsertAccount records account metadata and enforces the 12-account limit.
 func (s *Store) UpsertAccount(ctx context.Context, account Account) error {
@@ -113,9 +105,16 @@ func (s *Store) TouchAccount(ctx context.Context, accountID string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "UPDATE accounts SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id = ?", accountID)
+	result, err := s.db.ExecContext(ctx, "UPDATE accounts SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id = ?", accountID)
 	if err != nil {
 		return fmt.Errorf("store: touch account %q: %w", accountID, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store: touch account %q rows: %w", accountID, err)
+	}
+	if rows == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

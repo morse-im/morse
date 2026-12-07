@@ -52,4 +52,50 @@ func TestAccountsRoundTripAndLimit(t *testing.T) {
 	if accounts[0].DisplayName != "Account 05" {
 		t.Fatalf("display name = %q", accounts[0].DisplayName)
 	}
+	var version int
+	err = database.db.QueryRowContext(ctx, "SELECT MAX(version) FROM schema_migrations").Scan(&version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if version != 4 {
+		t.Fatalf("schema version = %d, want 4", version)
+	}
+}
+
+func TestMigrationBackfillsLegacySessions(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	database, err := Open(ctx, Config{Path: path, Key: testKey(0x44)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveSession(ctx, "legacy", []byte("session"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = database.db.ExecContext(ctx, "DELETE FROM accounts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = database.db.ExecContext(ctx, "DELETE FROM schema_migrations WHERE version >= 3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	database, err = Open(ctx, Config{Path: path, Key: testKey(0x44)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+	accounts, err := database.ListAccounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accounts) != 1 || accounts[0].ID != "legacy" {
+		t.Fatalf("backfilled accounts = %+v, want legacy", accounts)
+	}
 }

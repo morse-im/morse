@@ -67,11 +67,6 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		_ = store.Close()
 		return nil, err
 	}
-	err = store.ensureAccounts(ctx)
-	if err != nil {
-		_ = store.Close()
-		return nil, err
-	}
 	return store, nil
 }
 
@@ -142,6 +137,19 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 	return nil
 }
 
+// DeleteSession removes an account session from the encrypted archive.
+func (s *Store) DeleteSession(ctx context.Context, accountID string) error {
+	err := validateAccountID(accountID)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM sessions WHERE account_id = ?`, accountID)
+	if err != nil {
+		return fmt.Errorf("store: delete session %q: %w", accountID, err)
+	}
+	return nil
+}
+
 // SaveSession stores the opaque Telegram session blob for an account.
 func (s *Store) SaveSession(ctx context.Context, accountID string, data []byte) error {
 	err := validateAccountID(accountID)
@@ -205,6 +213,7 @@ func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 	return value, nil
 }
 
+//nolint:cyclop // one branch per schema version is clearer than a migration table.
 func (s *Store) migrate(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -241,6 +250,18 @@ func (s *Store) migrate(ctx context.Context) error {
 				updated_at TEXT NOT NULL
 			)
 		`)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 3 {
+		err = s.applyMigration(ctx, 3, accountsSchema)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 4 {
+		err = s.applyMigration(ctx, 4, accountsBackfill)
 		if err != nil {
 			return err
 		}
