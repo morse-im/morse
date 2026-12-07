@@ -1,0 +1,140 @@
+# AGENTS.md
+
+MORSE is a screen-reader-first, local-first Telegram desktop client. This file is the source of
+truth for working in this repository. Update it whenever commands, architecture, CI or hard
+constraints change.
+
+## Status
+
+- Pre-alpha. Phase 0 spikes for Prism, encrypted SQLite and Opus/Ogg pass.
+- The Wails shell, Telegram transport, htmx/SSE UI, notifications, bots, Business features,
+  packaging and mobile are not implemented yet.
+- Read `README.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`, `docs/ACCESSIBILITY.md`,
+  `docs/DEVLOG.md` and `NOTICE.md` before large changes.
+- Do not claim an unimplemented feature works.
+
+## Hard constraints
+
+- **No cgo on desktop.** Run Go commands with `CGO_ENABLED=0`. Do not add dependencies that need
+  cgo.
+- **Prism is the only speech backend.** There is no Web Speech or browser-TTS fallback. Prism is
+  loaded through purego from `MORSE_PRISM_LIB` or from next to the executable.
+- **SQLite is pure Go and encrypted** with `gosqlite.org/vfs/crypto` (Adiantum by default). The
+  key is 32 bytes for Adiantum, 64 for AES-XTS.
+- **Voice is 48 kHz mono Opus.** `voice.OggWriter.WritePCM` requires `eos=true` on the final
+  frame.
+- **The local server binds `127.0.0.1`.** The Wails shell must load that server, not Wails'
+  AssetServer, because the AssetServer does not support streaming/SSE.
+- **Docs are English.** The UI will be English and Russian.
+- **License is GPL-3.0.** Preserve attribution to Telegram Desktop, AyuGram Desktop and
+  SleepyGram in `NOTICE.md`. Never remove source links.
+- **templ generated files are committed.** Edit `.templ`, run the generator and commit the
+  generated `_templ.go`; never hand-edit generated files.
+
+## Commands
+
+```sh
+# Generate committed templ code after editing .templ files
+go tool templ generate
+
+# Verification
+go vet ./...
+go test -count=1 -shuffle=on ./...
+go build -trimpath ./...
+
+# Formatting: gofumpt, excluding generated templ files
+# CI runs the equivalent of:
+git ls-files '*.go' | grep -v '_templ.go' | xargs go tool gofumpt -l
+
+# Linting and security (install golangci-lint for the first command)
+golangci-lint run --timeout=5m
+go tool actionlint
+go tool govulncheck ./...
+
+# Run the local server without opening a browser
+go run ./cmd/morse -open=false
+
+# Build the binary
+go build -trimpath -o bin/morse.exe ./cmd/morse
+
+# One package or one test
+go test ./internal/store -v
+go test ./internal/voice -run TestOggOpusRoundTrip -v
+go test ./internal/ui -run TestHome -v
+```
+
+Prism smoke test on Windows (this actually speaks through the active screen reader or TTS):
+
+```powershell
+$env:MORSE_PRISM_LIB='D:/path/to/prism.dll'
+go test ./internal/speech -run TestPrismSpeaks -v
+```
+
+The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCore.dll`,
+`SRAL.dll`, `tolk.dll` and `UniversalSpeech.dll` next to the executable, or set
+`MORSE_PRISM_LIB`.
+
+## Layout
+
+- `cmd/morse/main.go` — CLI entrypoint; `serve` and `version`, flags `-addr` and `-open`.
+- `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
+- `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
+  committed.
+- `web/static/` — embedded CSS and future assets; update `embed.go` when adding a new extension.
+- `internal/store/` — encrypted SQLite; `Open(ctx, Config)`, migrations in `store.go`.
+- `internal/speech/` — Prism purego bindings and platform library loaders.
+- `internal/voice/` — Opus codec and Ogg/Opus writer.
+- `.github/workflows/` — CI, CodeQL, dependency review, Dependabot auto-merge and Release.
+- `.goreleaser.yaml` — release builds for Windows, Linux and macOS on amd64 and arm64.
+- `docs/` — plan, architecture, accessibility contract, development log and releasing guide.
+
+## CI/CD
+
+- CI runs on Windows, Linux and macOS with `CGO_ENABLED=0`; it also runs a Linux race job, lint,
+  workflow lint, coverage upload and `govulncheck`.
+- `cancel-in-progress: false` is intentional. The user wants concurrent runs to queue, not cancel
+  each other. Do not flip it to `true`.
+- CodeQL runs on push, PR and weekly. Dependency review runs on PRs.
+- Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
+  squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
+- Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives and
+  `checksums.txt`. See `docs/RELEASING.md`.
+- Go 1.27.4 or newer. `go.mod` uses `tool` directives for templ, actionlint, govulncheck and
+  gofumpt; keep them.
+
+## Gotchas
+
+- `.gitignore` must keep binary rules anchored (`/morse`, `/morse.exe`). A bare `morse` rule once
+  hid the entire `cmd/morse` source directory.
+- `go mod tidy` must leave `go.mod` and `go.sum` unchanged; CI checks the diff.
+- `internal/store` APIs take `context.Context`; use `ExecContext`, `QueryRowContext` and
+  `BeginTx`.
+- `internal/speech` intentionally has no voice-list API yet. The previous implementation used
+  unsafe pointer arithmetic and failed `go vet`; add a safe platform helper before reintroducing
+  it.
+- `internal/voice` is fixed to 48 kHz mono and 960-sample frames. Do not silently accept other
+  frame sizes.
+- `go test ./internal/speech` skips unless `MORSE_PRISM_LIB` is set. The test speaks, so it is not
+  run in CI.
+- Never reuse Telegram Desktop's official `api_id`/`api_hash`; users supply their own from
+  `my.telegram.org`.
+- No telemetry. Logs must not contain message text, session material or encryption keys.
+- Tests use `t.TempDir()` and `httptest`; do not add network or external service dependencies.
+- The app is pre-alpha; keep the README status honest.
+
+## Commits and attribution
+
+- Commit format: `type(scope): summary`, then a body with `Why:`, `What:` and `Proof:`.
+- Commit often in small, verifiable units and push to `main`.
+- When adapting code or ideas from another project, keep its copyright header, add the source
+  link and update `NOTICE.md`.
+- Update this file when commands, structure, CI or constraints change.
+
+## Working with the user
+
+- The user writes in Russian; repository docs and code comments are English.
+- The user wants the latest/best tooling, maximum CI coverage, daily dependency checks and
+  auto-merge. Prefer current stable major versions and verify them rather than guessing.
+- Use the browser or web search when current external information is needed; Google is the
+  preferred search engine.
+- Keep progress moving autonomously and report what changed, why, and how it was verified.
