@@ -2,8 +2,8 @@
 
 package main
 
-import "fmt"
+import "errors"
 
 func runWails(_, _, _ string) error {
-	return fmt.Errorf("the Wails shell is currently Windows-only; use 'morse serve' on this platform")
+	return errors.New("the Wails shell is currently Windows-only; use 'morse serve' on this platform")
 }
