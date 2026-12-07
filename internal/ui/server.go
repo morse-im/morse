@@ -2,7 +2,6 @@
 package ui
 
 import (
-	"context"
 	"fmt"
 	"io/fs"
 	"net"
@@ -56,11 +55,11 @@ func livePage(w http.ResponseWriter, r *http.Request) {
 
 const liveMessageCount = 3
 
-func notFound(w http.ResponseWriter, _ *http.Request) {
+func notFound(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNotFound)
-	err := templates.NotFound().Render(context.Background(), w)
+	err := templates.NotFound().Render(r.Context(), w)
 	if err != nil {
 		http.Error(w, "page not found", http.StatusNotFound)
 	}
