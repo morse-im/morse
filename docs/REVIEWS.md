@@ -1,32 +1,27 @@
 # Review loop
 
-MORSE uses four persistent, read-only reviewers. They audit the whole repository, not one folder:
-all code, tests, workflows, scripts, plans and documentation. The four are not identical clones;
-they use different lenses so the same full tree is examined from four directions.
+MORSE uses four independent, read-only reviewers. They audit the whole repository, not one folder:
+all code, tests, workflows, scripts, plans and documentation.
 
-## Lenses
+## Blind protocol
 
-1. **Product and plan** — does every claim in PLAN, PHASE0-2, BACKLOG and README match the code?
-   What is missing before the current phase can be called done?
-2. **Correctness and architecture** — package boundaries, Telegram/store/session flows, migrations,
-   concurrency, update handling, tests that do not actually prove the claim.
-3. **Security, privacy, CI and release** — key handling, local server, credentials, workflows,
-   dependency and release paths, false-green CI.
-4. **Accessibility and UX** — keyboard paths, focus, ARIA, live regions, screen-reader wording,
-   Wails behavior, error and login flows.
+Each reviewer receives only the repository path and this instruction: inspect everything, find real
+problems, report evidence, do not edit. They are not told the phase, the backlog, known blockers, or
+what to look for. This keeps the four passes independent and makes repeated findings meaningful.
 
-Each reviewer must read every document in `docs/`, the root README/AGENTS/SECURITY/NOTICE, every
-top-level package under `internal/` and `cmd/morse`, and every workflow/script. They may sample
-large files but must say what they did not inspect.
+The four passes use the same instruction. Differences in what they notice are useful; identical
+findings are corroboration, not wasted work.
 
 ## Rules
 
 - Read-only: no edits, commits, branch changes or generated files.
-- Report only real defects and false claims, with severity P0-P3 and `file:line`.
+- Inspect all documents, root files, packages under `internal/` and `cmd/morse`, workflows and
+  scripts. Large files may be sampled, but the reviewer must list what was not inspected.
+- Report only real defects, contradictions, missing pieces and false claims.
+- Every finding needs severity P0-P3, `file:line`, evidence and a concrete fix.
 - Do not repeat an item already listed as open in `BACKLOG.md` unless its status is wrong.
-- No style-only nits and no invented requirements.
-- If a reviewer finds no new real issue in a round, it says exactly `NO REAL FINDINGS` and lists
-  what it checked.
+- If a reviewer finds no new real issue, it says exactly `NO REAL FINDINGS` and lists what it
+  checked.
 
 ## Stop condition
 
@@ -39,7 +34,7 @@ is not enough; it may be sampling luck.
 | Round | Date | Scope | Result |
 | --- | --- | --- | --- |
 | 1 | 2026-12-07 | Phase 0-2 targeted start | Docs: 8 findings fixed in `27b413a`; code/security/a11y pending |
-| 2 | 2026-12-07 | Docs re-check; full-repo sweep starts next | In progress |
+| 2 | 2026-12-07 | Four blind whole-repository audits | In progress |
 
 Every fixed finding gets a normal commit with its proof. Unfixed items are added to
 [BACKLOG.md](BACKLOG.md); they do not disappear because a reviewer stopped mentioning them.
