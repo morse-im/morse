@@ -1,8 +1,10 @@
 // Package store owns the encrypted local archive.
 //
-// Each account has one SQLite database encrypted with a page-level VFS. The
-// database, WAL, journals and temporary files are encrypted at rest; the key
-// comes from the platform keystore (or, during development, from a test key).
+// The current archive is one SQLite database encrypted with a page-level VFS.
+// Account IDs share the file for now; per-account archives are planned. The
+// database and WAL are encrypted at rest; temporary storage is forced to
+// memory. The key comes from MORSE_DB_KEY during development; the platform
+// keystore is planned.
 package store
 
 import (
@@ -12,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"sync"
 
@@ -88,6 +91,7 @@ func validateConfig(cfg Config) (crypto.Cipher, int, error) {
 
 func openEncryptedDatabase(cfg Config, cipher crypto.Cipher, pageSize int) (*sqlite.DB, error) {
 	pragmas := sqlite.RecommendedPragmas()
+	pragmas.TempStore = sqlite.TempStoreMemory
 	if pageSize != 4096 {
 		if pragmas.Extra == nil {
 			pragmas.Extra = make(map[string]string)
@@ -135,13 +139,14 @@ func (s *Store) SetSetting(ctx context.Context, key, value string) error {
 
 // SaveSession stores the opaque Telegram session blob for an account.
 func (s *Store) SaveSession(ctx context.Context, accountID string, data []byte) error {
-	if accountID == "" {
-		return errors.New("store: session account id is required")
+	err := validateAccountID(accountID)
+	if err != nil {
+		return err
 	}
 	if len(data) == 0 {
 		return errors.New("store: session data is empty")
 	}
-	_, err := s.db.ExecContext(ctx, `
+	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO sessions (account_id, data, updated_at) VALUES (?, ?, datetime('now'))
 		ON CONFLICT(account_id) DO UPDATE SET
 			data = excluded.data,
@@ -155,8 +160,12 @@ func (s *Store) SaveSession(ctx context.Context, accountID string, data []byte) 
 
 // LoadSession reads the opaque Telegram session blob for an account.
 func (s *Store) LoadSession(ctx context.Context, accountID string) ([]byte, error) {
+	err := validateAccountID(accountID)
+	if err != nil {
+		return nil, err
+	}
 	var data []byte
-	err := s.db.QueryRowContext(ctx, `SELECT data FROM sessions WHERE account_id = ?`, accountID).Scan(&data)
+	err = s.db.QueryRowContext(ctx, `SELECT data FROM sessions WHERE account_id = ?`, accountID).Scan(&data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -164,6 +173,18 @@ func (s *Store) LoadSession(ctx context.Context, accountID string) ([]byte, erro
 		return nil, fmt.Errorf("store: load session %q: %w", accountID, err)
 	}
 	return data, nil
+}
+
+var accountIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+func validateAccountID(accountID string) error {
+	if accountID == "" {
+		return errors.New("store: session account id is required")
+	}
+	if !accountIDPattern.MatchString(accountID) {
+		return fmt.Errorf("store: invalid session account id %q", accountID)
+	}
+	return nil
 }
 
 // Setting reads a setting.

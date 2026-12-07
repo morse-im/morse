@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -143,6 +144,40 @@ func TestSessionStorageRoundTrip(t *testing.T) {
 	}
 	if string(data) != "second-session" {
 		t.Fatalf("session = %q, want %q", data, "second-session")
+	}
+}
+
+func TestTempStoreIsMemory(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: testKey(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+
+	var mode int
+	scanErr := database.db.QueryRowContext(ctx, "PRAGMA temp_store").Scan(&mode)
+	if scanErr != nil {
+		t.Fatal(scanErr)
+	}
+	if mode != 2 {
+		t.Fatalf("temp_store = %d, want 2 (MEMORY)", mode)
+	}
+}
+
+func TestSessionRejectsUnsafeAccountIDs(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: testKey(1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+
+	for _, accountID := range []string{"", "../escape", "with space", strings.Repeat("a", 65)} {
+		saveErr := database.SaveSession(ctx, accountID, []byte("data"))
+		if saveErr == nil {
+			t.Fatalf("SaveSession(%q) succeeded", accountID)
+		}
 	}
 }
 
