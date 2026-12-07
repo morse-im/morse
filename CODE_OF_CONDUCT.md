@@ -4,7 +4,7 @@
 
 MORSE is built for blind and low-vision people, and the project must be a place where they can
 participate safely. We welcome contributors regardless of disability, experience, identity,
-background or assistive technology.
+background, screen reader, keyboard or other access needs.
 
 ## Expected behavior
 
