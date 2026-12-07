@@ -19,6 +19,7 @@ api_id
 api_hash
 
 # Sessions and logs
+/logs/
 *.session
 *.session-journal
 *.db

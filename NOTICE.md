@@ -39,6 +39,7 @@ MORSE depends on the following projects. Their licenses apply to their code:
 - [purego](https://github.com/ebitengine/purego) — Apache-2.0.
 - [opus-go](https://github.com/kazzmir/opus-go) — BSD-3-Clause.
 - [go-i18n](https://github.com/nicksnyder/go-i18n) — MIT.
+- [zerolog](https://github.com/rs/zerolog) — MIT.
 - [lumberjack](https://github.com/natefinch/lumberjack) — MIT.
 
 The complete dependency list and versions are recorded in `go.mod` and `go.sum`.

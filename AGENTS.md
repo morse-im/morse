@@ -52,7 +52,7 @@ go tool actionlint
 go tool govulncheck ./...
 
 # Run the local server without opening a browser
-go run ./cmd/morse -open=false
+go run ./cmd/morse -open=false -log-dir=logs -log-level=debug
 
 # Build the binary
 go build -trimpath -o bin/morse.exe ./cmd/morse
@@ -84,6 +84,8 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
 - `internal/store/` — encrypted SQLite; `Open(ctx, Config)`, migrations in `store.go`.
 - `internal/speech/` — Prism purego bindings and platform library loaders.
 - `internal/voice/` — Opus codec and Ogg/Opus writer.
+- `internal/logging/` — zerolog JSON logs with lumberjack rotation; use `logging.Redact` for
+  values that might contain message text or secrets.
 - `.github/workflows/` — CI, CodeQL, dependency review, Dependabot auto-merge and Release.
 - `.goreleaser.yaml` — release builds for Windows, Linux and macOS on amd64 and arm64.
 - `docs/` — plan, architecture, accessibility contract, development log and releasing guide.
@@ -124,7 +126,9 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   run in CI.
 - Never reuse Telegram Desktop's official `api_id`/`api_hash`; users supply their own from
   `my.telegram.org`.
-- No telemetry. Logs must not contain message text, session material or encryption keys.
+- No telemetry. Logs are JSON through zerolog and rotate through lumberjack; they must not
+  contain message text, session material or encryption keys. Use `logging.Redact` for values that
+  might contain them.
 - Tests use `t.TempDir()` and `httptest`; do not add network or external service dependencies.
 - The app is pre-alpha; keep the README status honest.
 

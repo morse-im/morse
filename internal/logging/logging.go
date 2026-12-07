@@ -1,0 +1,112 @@
+// Package logging configures MORSE's structured logs and rotation.
+//
+// Logs are JSON lines written to a rotating file. Message text, session
+// material and encryption keys must never be logged; use Redact for values
+// that might contain them.
+package logging
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/rs/zerolog"
+	"gopkg.in/natefinch/lumberjack.v2"
+)
+
+// Config controls the log file and its rotation.
+type Config struct {
+	// Dir is the directory for morse.log. It is created with mode 0700.
+	Dir string
+	// Level is a zerolog level name: trace, debug, info, warn, error, fatal,
+	// panic or disabled. Empty means info.
+	Level string
+	// Console mirrors logs to stderr with human-readable formatting.
+	Console bool
+	// MaxSizeMB is the rotation threshold. Zero means 10 MB.
+	MaxSizeMB int
+	// MaxBackups is the number of rotated files to keep. Zero keeps all.
+	MaxBackups int
+	// MaxAgeDays removes rotated files older than this. Zero keeps them.
+	MaxAgeDays int
+	// Compress gzips rotated files.
+	Compress bool
+}
+
+// Logger owns the zerolog logger and the rotating file writer.
+type Logger struct {
+	zerolog.Logger
+
+	file *lumberjack.Logger
+}
+
+// New creates the log directory, opens the rotating writer and returns a
+// structured logger.
+func New(cfg Config) (*Logger, error) {
+	if cfg.Dir == "" {
+		return nil, errors.New("logging: directory is required")
+	}
+	err := os.MkdirAll(cfg.Dir, 0o700)
+	if err != nil {
+		return nil, fmt.Errorf("logging: create directory: %w", err)
+	}
+
+	level := zerolog.InfoLevel
+	if cfg.Level != "" {
+		parsed, err := zerolog.ParseLevel(cfg.Level)
+		if err != nil {
+			return nil, fmt.Errorf("logging: parse level %q: %w", cfg.Level, err)
+		}
+		level = parsed
+	}
+
+	maxSize := cfg.MaxSizeMB
+	if maxSize == 0 {
+		maxSize = 10
+	}
+	file := &lumberjack.Logger{
+		Filename:   filepath.Join(cfg.Dir, "morse.log"),
+		MaxSize:    maxSize,
+		MaxBackups: cfg.MaxBackups,
+		MaxAge:     cfg.MaxAgeDays,
+		Compress:   cfg.Compress,
+		LocalTime:  true,
+	}
+
+	var writer io.Writer = file
+	if cfg.Console {
+		console := zerolog.ConsoleWriter{
+			Out:        os.Stderr,
+			TimeFormat: time.RFC3339,
+			NoColor:    true,
+		}
+		writer = io.MultiWriter(file, console)
+	}
+
+	return &Logger{
+		Logger: zerolog.New(writer).Level(level).With().
+			Timestamp().
+			Str("app", "morse").
+			Logger(),
+		file: file,
+	}, nil
+}
+
+// Close flushes and closes the rotating log file.
+func (l *Logger) Close() error {
+	if l.file == nil {
+		return nil
+	}
+	return l.file.Close()
+}
+
+// Redact returns a placeholder for values that must never reach logs.
+func Redact(value string) string {
+	if value == "" {
+		return ""
+	}
+	return "[redacted]"
+}

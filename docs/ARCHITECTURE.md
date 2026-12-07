@@ -180,6 +180,13 @@ interruption behavior, queueing and per-chat rules belong to the user.
 
 See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the full contract and test plan.
 
+## Logging
+
+Logs are structured JSON written through zerolog to a lumberjack-rotated file. Rotation is
+configurable by size, backup count, age and compression. The command exposes `-log-dir` and
+`-log-level`. Message text, session material and encryption keys must never be logged; use
+`logging.Redact` for any value that could contain them. Logs are local and are never uploaded.
+
 ## Security and privacy
 
 - The local server binds to `127.0.0.1` only, uses a random port, a per-session token, CSRF

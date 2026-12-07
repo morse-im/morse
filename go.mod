@@ -6,6 +6,8 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/ebitengine/purego v0.11.3
 	github.com/kazzmir/opus-go v1.7.1
+	github.com/rs/zerolog v1.35.1
+	gopkg.in/natefinch/lumberjack.v2 v2.2.1
 	gosqlite.org v0.14.0
 	gosqlite.org/vfs/crypto v0.14.0
 )
