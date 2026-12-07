@@ -96,9 +96,10 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   workflow lint, coverage upload and `govulncheck`.
 - golangci-lint uses `default: all` with a short, reasoned disable list in `.golangci.yml`.
   Do not add a blanket disable; fix the finding or document why the linter conflicts.
-- The race job excludes `internal/voice` from the main run and tests it separately with
-  `-gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0'`. The transpiled Opus codec is not
-  checkptr-clean; this is the narrowest exception that keeps the race detector on our code.
+- The race job excludes `internal/voice` and `internal/store` from the main run. Opus is
+  tested with `-gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0'`; SQLite is tested with
+  `-gcflags='modernc.org/...=-d=checkptr=0'`. Both codecs are transpiled C and are not
+  checkptr-clean. The race detector stays enabled on MORSE code.
 - `cancel-in-progress: false` is intentional. The user wants concurrent runs to queue, not cancel
   each other. Do not flip it to `true`.
 - CI and CodeQL also run daily on a schedule. Dependency review runs on PRs.

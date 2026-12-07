@@ -82,7 +82,10 @@ jobs:
         run: go tool templ generate
 
       - name: Race test (application packages)
-        run: go list ./... | grep -v '/internal/voice$' | xargs -r go test -race -count=1
+        run: go list ./... | grep -Ev '/internal/(voice|store)$' | xargs -r go test -race -count=1
+
+      - name: Race test (SQLite; checkptr disabled for modernc)
+        run: go test -race -count=1 -gcflags='modernc.org/...=-d=checkptr=0' ./internal/store
 
       - name: Race test (Opus; checkptr disabled for the transpiled codec)
         run: go test -race -count=1 -gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0' ./internal/voice

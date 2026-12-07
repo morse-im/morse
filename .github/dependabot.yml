@@ -21,6 +21,13 @@ updates:
       go-dependencies:
         patterns:
           - "*"
+    ignore:
+      # actionlint v1.7.12 imports the pre-release yaml API; v4.0.0 removes
+      # ParserError and breaks the tool build. Remove this pin when a new
+      # actionlint release supports yaml v4.0.0.
+      - dependency-name: go.yaml.in/yaml/v4
+        versions:
+          - ">= 4.0.0"
 
   - package-ecosystem: github-actions
     directory: /
