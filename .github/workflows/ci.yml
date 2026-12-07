@@ -13,9 +13,12 @@ permissions:
   contents: read
   pull-requests: read
 
+# Every run gets its own group. The owner explicitly wants runs to queue,
+# not cancel each other; a shared group would cancel pending duplicates even
+# with cancel-in-progress: false.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   CGO_ENABLED: "0"
@@ -57,7 +60,7 @@ jobs:
   test:
     name: Test (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -105,7 +108,7 @@ jobs:
   race:
     name: Race
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 30
     runs-on: ubuntu-latest
     env:
@@ -134,7 +137,7 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -168,7 +171,7 @@ jobs:
   workflows:
     name: Workflow lint
     needs: changes
-    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -186,7 +189,7 @@ jobs:
   security:
     name: Security
     needs: changes
-    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: always() && (needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -207,7 +210,7 @@ jobs:
   docs:
     name: Docs
     needs: changes
-    if: needs.changes.outputs.docs == 'true'
+    if: always() && (needs.changes.outputs.docs == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -229,7 +232,11 @@ jobs:
     steps:
       - name: Require successful jobs
         env:
+          EVENT: ${{ github.event_name }}
           CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          DOCS_CHANGED: ${{ needs.changes.outputs.docs }}
+          WORKFLOWS_CHANGED: ${{ needs.changes.outputs.workflows }}
           TEST: ${{ needs.test.result }}
           RACE: ${{ needs.race.result }}
           LINT: ${{ needs.lint.result }}
@@ -237,14 +244,49 @@ jobs:
           SECURITY: ${{ needs.security.result }}
           DOCS: ${{ needs.docs.result }}
         run: |
+          set -euo pipefail
           failed=0
+
+          # No job may fail or be cancelled, whether or not its paths matched.
           for result in "$CHANGES" "$TEST" "$RACE" "$LINT" "$WORKFLOWS" "$SECURITY" "$DOCS"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "A CI job failed or was cancelled: $result"
               failed=1
             fi
           done
+
+          require_success() {
+            local name="$1" result="$2"
+            if [ "$result" != "success" ]; then
+              echo "$name was expected to run but reported '$result'."
+              failed=1
+            fi
+          }
+
+          if [ "$EVENT" = "schedule" ] || [ "$EVENT" = "workflow_dispatch" ]; then
+            require_success Test "$TEST"
+            require_success Race "$RACE"
+            require_success Lint "$LINT"
+            require_success "Workflow lint" "$WORKFLOWS"
+            require_success Security "$SECURITY"
+            require_success Docs "$DOCS"
+          elif [ "$EVENT" = "push" ] || [ "$EVENT" = "pull_request" ]; then
+            require_success "Detect changes" "$CHANGES"
+            if [ "$CODE" = "true" ]; then
+              require_success Test "$TEST"
+              require_success Race "$RACE"
+              require_success Lint "$LINT"
+              require_success Security "$SECURITY"
+            fi
+            if [ "$WORKFLOWS_CHANGED" = "true" ]; then
+              require_success "Workflow lint" "$WORKFLOWS"
+            fi
+            if [ "$DOCS_CHANGED" = "true" ]; then
+              require_success Docs "$DOCS"
+            fi
+          fi
+
           if [ "$failed" -ne 0 ]; then
-            echo "A CI job failed or was cancelled."
             exit 1
           fi
-          echo "CI gate passed. Skipped jobs are expected when their paths did not change."
+          echo "CI gate passed: every job that applied to $EVENT completed successfully."
