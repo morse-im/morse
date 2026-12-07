@@ -2,6 +2,9 @@
 
 **Message-Oriented Relay & Speech Engine** — a screen-reader-first Telegram client.
 
+[![CI](https://github.com/morse-im/morse/actions/workflows/ci.yml/badge.svg)](https://github.com/morse-im/morse/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/morse-im/morse/actions/workflows/codeql.yml/badge.svg)](https://github.com/morse-im/morse/actions/workflows/codeql.yml)
+
 MORSE is a local-first desktop client for blind and low-vision people. It is not a minimal
 demonstration: the goal is a complete Telegram client where every flow — signing in, switching
 accounts, reading a forum, sending a voice note, restoring a deleted message, changing speech
@@ -102,6 +105,31 @@ that phase starts.
 
 The Windows build uses the Edge WebView2 runtime that ships with Windows.
 
+## Building
+
+MORSE requires Go 1.27.4 or newer. No C toolchain is needed.
+
+```sh
+go tool templ generate
+go build -trimpath -o morse ./cmd/morse
+./morse -open=false
+```
+
+On Windows the output is `morse.exe`. Open `http://127.0.0.1:<port>` printed by the server, or
+run without `-open=false` to open an application window automatically.
+
+Run the checks locally with:
+
+```sh
+go vet ./...
+go test ./...
+go tool govulncheck ./...
+```
+
+CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0`. CodeQL runs on every
+push and weekly. Releases are built by GoReleaser for Windows, Linux and macOS on amd64 and
+arm64; see [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Roadmap
 
 The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
@@ -147,6 +175,7 @@ docs/               architecture, accessibility, plan and decisions
 - [Accessibility](docs/ACCESSIBILITY.md) — the contract every feature must meet
 - [Contributing](CONTRIBUTING.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
+- [Releasing](docs/RELEASING.md)
 - [Security policy](SECURITY.md)
 
 ## Contributing
