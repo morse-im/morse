@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   analyze:
@@ -40,6 +40,6 @@ jobs:
           build-mode: manual
 
       - name: Build
-        run: go build ./...
+        run: go build -trimpath ./...
 
       - uses: github/codeql-action/analyze@v4

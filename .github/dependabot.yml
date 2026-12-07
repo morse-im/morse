@@ -4,9 +4,19 @@ updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
+      interval: daily
+      time: "04:17"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 20
+    rebase-strategy: auto
+    versioning-strategy: increase
+    labels:
+      - dependencies
+    assignees:
+      - BlindMaster24
+    commit-message:
+      prefix: deps
+      include: scope
     groups:
       go-dependencies:
         patterns:
@@ -15,9 +25,18 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 10
+      interval: daily
+      time: "04:17"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 20
+    rebase-strategy: auto
+    labels:
+      - dependencies
+    assignees:
+      - BlindMaster24
+    commit-message:
+      prefix: deps
+      include: scope
     groups:
       github-actions:
         patterns:
