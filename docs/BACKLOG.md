@@ -11,7 +11,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
 - Phase 2: account metadata storage and a local account list are in progress; tests and UI are
   still being added.
-- Phases 3–9: not started.
+- Phase 3: the headless send/history CLI exists; the receive loop and accessible chat UI are
+  not started. Phases 4–9 are not started.
 
 ## Phase 0 — feasibility blockers
 

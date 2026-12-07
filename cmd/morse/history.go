@@ -12,6 +12,13 @@ import (
 	"github.com/morse-im/morse/internal/telegram"
 )
 
+func validateHistoryLimit(limit int) error {
+	if limit < 1 || limit > 100 {
+		return errors.New("history: limit must be between 1 and 100")
+	}
+	return nil
+}
+
 func handleHistory(args []string) bool {
 	if len(args) == 0 || args[0] != "history" {
 		return false
@@ -40,6 +47,10 @@ func runHistory(args []string) error {
 	if *peer == "" {
 		return errors.New("-peer is required")
 	}
+	limitErr := validateHistoryLimit(*limit)
+	if limitErr != nil {
+		return limitErr
+	}
 	credentials, err := readCredentials()
 	if err != nil {
 		return err
@@ -62,10 +73,7 @@ func runHistory(args []string) error {
 	if err != nil {
 		return err
 	}
-	touchErr := touchAccount(ctx, database, *accountID)
-	if touchErr != nil {
-		return touchErr
-	}
 	fmt.Print(transcript)
+	touchAccount(ctx, database, *accountID)
 	return nil
 }

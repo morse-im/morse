@@ -55,6 +55,25 @@ func probeLogFile(path string) error {
 	return nil
 }
 
+func defaultInt(value, fallback int) int {
+	if value == 0 {
+		return fallback
+	}
+	return value
+}
+
+func tightenPermissions(dir, logPath string) error {
+	err := os.Chmod(dir, 0o700) // #nosec G302 -- 0700 is not group/world accessible.
+	if err != nil {
+		return fmt.Errorf("logging: tighten directory permissions: %w", err)
+	}
+	err = os.Chmod(logPath, 0o600) // #nosec G302 -- 0600 is the restrictive mode.
+	if err != nil {
+		return fmt.Errorf("logging: tighten log permissions: %w", err)
+	}
+	return nil
+}
+
 // New creates the log directory, opens the rotating writer and returns a
 // structured logger.
 func New(cfg Config) (*Logger, error) {
@@ -75,22 +94,17 @@ func New(cfg Config) (*Logger, error) {
 		level = parsed
 	}
 
-	maxSize := cfg.MaxSizeMB
-	if maxSize == 0 {
-		maxSize = 10
-	}
-	maxBackups := cfg.MaxBackups
-	if maxBackups == 0 {
-		maxBackups = 5
-	}
-	maxAgeDays := cfg.MaxAgeDays
-	if maxAgeDays == 0 {
-		maxAgeDays = 30
-	}
+	maxSize := defaultInt(cfg.MaxSizeMB, 10)
+	maxBackups := defaultInt(cfg.MaxBackups, 5)
+	maxAgeDays := defaultInt(cfg.MaxAgeDays, 30)
 	logPath := filepath.Join(cfg.Dir, "morse.log")
 	probeErr := probeLogFile(logPath)
 	if probeErr != nil {
 		return nil, probeErr
+	}
+	chmodErr := tightenPermissions(cfg.Dir, logPath)
+	if chmodErr != nil {
+		return nil, chmodErr
 	}
 	file := &lumberjack.Logger{
 		Filename:   logPath,

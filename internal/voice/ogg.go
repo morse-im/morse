@@ -81,11 +81,12 @@ func (w *OggWriter) WritePCM(pcm []int16, eos bool) error {
 	if err != nil {
 		return err
 	}
-	w.granule += FrameSize
-	err = w.pages.WritePacket(packet, w.granule, eos)
+	nextGranule := w.granule + FrameSize
+	err = w.pages.WritePacket(packet, nextGranule, eos)
 	if err != nil {
 		return fmt.Errorf("voice: write opus packet: %w", err)
 	}
+	w.granule = nextGranule
 	if eos {
 		w.eos = true
 	}

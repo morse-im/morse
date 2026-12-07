@@ -3,7 +3,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -14,16 +16,11 @@ import (
 )
 
 func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
-	logger, err := logging.New(logging.Config{Dir: logDir, Level: logLevel})
+	logger, closeLogger, err := newWailsLogger(logDir, logLevel)
 	if err != nil {
 		return err
 	}
-	defer func() {
-		closeErr := logger.Close()
-		if closeErr != nil {
-			fmt.Fprintf(os.Stderr, "morse: close log: %v\n", closeErr)
-		}
-	}()
+	defer closeLogger()
 
 	local, err := newLocalServer(addr)
 	if err != nil {
@@ -58,6 +55,8 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 		},
 	})
 
+	go watchLocalServer(app, local, logger)
+
 	createdWindow := newWailsWindow(app, windowURL)
 	windowMu.Lock()
 	window = createdWindow
@@ -74,6 +73,28 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	}
 	logger.Info().Msg("Wails shell stopped")
 	return nil
+}
+
+func newWailsLogger(logDir, logLevel string) (*logging.Logger, func(), error) {
+	logger, err := logging.New(logging.Config{Dir: logDir, Level: logLevel})
+	if err != nil {
+		return nil, nil, err
+	}
+	return logger, func() {
+		closeErr := logger.Close()
+		if closeErr != nil {
+			fmt.Fprintf(os.Stderr, "morse: close log: %v\n", closeErr)
+		}
+	}, nil
+}
+
+func watchLocalServer(app *application.App, local *localServer, logger *logging.Logger) {
+	serveErr := <-local.errors
+	if serveErr == nil || errors.Is(serveErr, http.ErrServerClosed) {
+		return
+	}
+	logger.Error().Err(serveErr).Msg("local server stopped unexpectedly")
+	app.Quit()
 }
 
 func configureWailsShell(app *application.App, window *application.WebviewWindow, localURL, miniAppURL, shortcut string, logger *logging.Logger) {

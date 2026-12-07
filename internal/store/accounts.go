@@ -22,7 +22,7 @@ type Account struct {
 
 const accountsBackfill = "INSERT OR IGNORE INTO accounts (account_id, user_id, display_name, username, created_at, last_used_at) " +
 	"SELECT account_id, 0, account_id, '', strftime('%Y-%m-%dT%H:%M:%fZ', updated_at), strftime('%Y-%m-%dT%H:%M:%fZ', updated_at) " +
-	"FROM sessions ORDER BY updated_at DESC LIMIT MAX(0, 12 - (SELECT COUNT(*) FROM accounts))"
+	"FROM sessions WHERE account_id NOT IN (SELECT account_id FROM accounts) ORDER BY updated_at DESC LIMIT MAX(0, 12 - (SELECT COUNT(*) FROM accounts))"
 
 const accountsSchema = "CREATE TABLE IF NOT EXISTS accounts (\n" +
 	"  account_id TEXT PRIMARY KEY,\n" +

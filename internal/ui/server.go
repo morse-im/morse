@@ -37,21 +37,27 @@ func New() http.Handler {
 }
 
 func home(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	err := templates.Home().Render(r.Context(), w)
+	var body bytes.Buffer
+	err := templates.Home().Render(r.Context(), &body)
 	if err != nil {
 		http.Error(w, "render error", http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = body.WriteTo(w)
 }
 
 func livePage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	err := templates.Live().Render(r.Context(), w)
+	var body bytes.Buffer
+	err := templates.Live().Render(r.Context(), &body)
 	if err != nil {
 		http.Error(w, "render error", http.StatusInternalServerError)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = body.WriteTo(w)
 }
 
 const liveMessageCount = 3
@@ -146,7 +152,12 @@ func isLoopbackHost(hostport string) bool {
 		host = parsed
 	}
 	host = strings.Trim(host, "[]")
-	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+	host = strings.TrimSuffix(host, ".")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {

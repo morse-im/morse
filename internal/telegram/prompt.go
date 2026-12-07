@@ -9,6 +9,7 @@ import (
 	"os"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/gotd/td/tg"
 	"golang.org/x/term"
@@ -128,10 +129,15 @@ func (p *TerminalPrompter) askSecret(ctx context.Context, label string, trim boo
 	if err != nil {
 		return "", err
 	}
+	return p.readSecret(ctx, trim)
+}
+
+func (p *TerminalPrompter) readSecret(ctx context.Context, trim bool) (string, error) {
 	type secretResult struct {
 		data []byte
 		err  error
 	}
+	state, stateErr := term.GetState(int(p.stdin.Fd()))
 	result := make(chan secretResult, 1)
 	go func() {
 		data, readErr := term.ReadPassword(int(p.stdin.Fd()))
@@ -139,7 +145,14 @@ func (p *TerminalPrompter) askSecret(ctx context.Context, label string, trim boo
 	}()
 	select {
 	case <-ctx.Done():
+		if stateErr == nil {
+			_ = term.Restore(int(p.stdin.Fd()), state)
+		}
 		_, _ = fmt.Fprintln(p.out)
+		select {
+		case <-result:
+		case <-time.After(100 * time.Millisecond):
+		}
 		return "", ctx.Err()
 	case answer := <-result:
 		_, _ = fmt.Fprintln(p.out)

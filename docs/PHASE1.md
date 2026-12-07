@@ -7,7 +7,7 @@ Last checked: 2026-12-07. Phase 1 is the repository foundation, not the Telegram
 | Repository layout | DONE | <code>cmd/morse</code> and focused <code>internal/</code> packages; no cgo on desktop |
 | Configuration | DONE | flags plus <code>MORSE_API_ID</code>, <code>MORSE_API_HASH</code>, <code>MORSE_DB_KEY</code>/<code>MORSE_DB_KEY_FILE</code>; validated at the boundary |
 | Logging | DONE | zerolog + lumberjack, <code>-log-dir</code>, <code>-log-level</code>, rotation tests |
-| Migrations | DONE | versioned <code>settings</code> and <code>sessions</code> tables with transactional apply |
+| Migrations | DONE | versioned <code>settings</code>, <code>sessions</code>, <code>accounts</code> and account backfill migrations with transactional apply |
 | Local server | DONE | loopback-only bind, Host validation, timeouts, CSP and security headers |
 | templ layout | DONE | shared layout, skip link, landmarks, 404 page |
 | Accessible shell | DONE | semantic home/live pages, visible focus, aria-label on main, finite SSE demo |

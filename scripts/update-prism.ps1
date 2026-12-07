@@ -8,7 +8,10 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $target = Join-Path $root "internal/speech/binaries"
 $work = Join-Path ([IO.Path]::GetTempPath()) ("morse-prism-" + [guid]::NewGuid())
-New-Item -ItemType Directory -Path $work | Out-Null
+$stage = Join-Path $work "stage"
+$backup = Join-Path $work "backup"
+New-Item -ItemType Directory -Path $stage | Out-Null
+New-Item -ItemType Directory -Path $backup | Out-Null
 
 try {
     $actual = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -22,24 +25,43 @@ try {
     if (-not $prism) { throw "release prism.dll not found in $Zip" }
     $bin = $prism.DirectoryName
     $allowed = @("prism.dll", "SpeechCore.dll", "SRAL.dll", "tolk.dll", "UniversalSpeech.dll")
+    $unexpected = Get-ChildItem $bin -Filter *.dll |
+        Where-Object { $_.Name -notin $allowed }
+    if ($unexpected) {
+        throw "unexpected Prism DLLs: $($unexpected.Name -join ', ')"
+    }
     foreach ($name in $allowed) {
         $source = Join-Path $bin $name
         if (-not (Test-Path -LiteralPath $source)) { throw "required Prism file missing: $name" }
-        Copy-Item -LiteralPath $source -Destination (Join-Path $target $name) -Force
+        Copy-Item -LiteralPath $source -Destination (Join-Path $stage $name) -Force
     }
-    Set-Content (Join-Path $target "VERSION") $Version -NoNewline
-    $unexpected = Get-ChildItem $target -Filter *.dll |
-        Where-Object { $_.Name -notin $allowed }
-    if ($unexpected) {
-        throw "unexpected DLLs in $target: $($unexpected.Name -join ', ')"
-    }
-    $allowed | ForEach-Object { Get-FileHash -LiteralPath (Join-Path $target $_) -Algorithm SHA256 } |
-        ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
-        Set-Content (Join-Path $target "SHA256SUMS")
     $license = Get-ChildItem $work -Recurse -Filter LICENSE |
         Where-Object { $_.DirectoryName -match 'prism' } |
         Select-Object -First 1
-    if ($license) { Copy-Item $license.FullName (Join-Path $target "LICENSE") -Force }
+    if ($license) { Copy-Item $license.FullName (Join-Path $stage "LICENSE") -Force }
+    [IO.File]::WriteAllText((Join-Path $stage "VERSION"), $Version, (New-Object System.Text.UTF8Encoding($false)))
+    $sums = [string[]]@(foreach ($name in $allowed) {
+        $hash = (Get-FileHash -LiteralPath (Join-Path $stage $name) -Algorithm SHA256).Hash
+        "$hash  $name"
+    })
+    [IO.File]::WriteAllText((Join-Path $stage "SHA256SUMS"), ([string]::Join([char]10, $sums) + [char]10), (New-Object System.Text.UTF8Encoding($false)))
+
+    $managed = @($allowed) + @("VERSION", "SHA256SUMS", "LICENSE")
+    $existing = Get-ChildItem $target -File | Where-Object { $_.Name -in $managed }
+    foreach ($file in $existing) {
+        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $backup $file.Name) -Force
+    }
+    try {
+        Copy-Item -Path (Join-Path $stage "*") -Destination $target -Force
+    } catch {
+        foreach ($file in Get-ChildItem $target -File | Where-Object { $_.Name -in $managed }) {
+            Remove-Item -LiteralPath $file.FullName -Force
+        }
+        foreach ($file in Get-ChildItem $backup -File) {
+            Move-Item -LiteralPath $file.FullName -Destination (Join-Path $target $file.Name) -Force
+        }
+        throw
+    }
     Write-Output "Updated Prism to $Version in $target"
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

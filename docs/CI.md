@@ -29,7 +29,8 @@ code path.
 
 The filters live at the top of [.github/workflows/ci.yml](../.github/workflows/ci.yml):
 
-- `code`: Go, templ, web assets, module files, lint and release configuration.
+- `code`: Go, templ, web assets, module files, scripts, bundled binaries, PowerShell/shell
+  files, lint and release configuration.
 - `docs`: Markdown, documentation assets, LICENSE, NOTICE and the Markdown lint config.
 - `workflows`: GitHub workflow and local action files.
 
@@ -39,9 +40,9 @@ its expected-result check, and the `docs/CI.md` matrix.
 
 ## Concurrency
 
-Every run gets a unique group (`github.run_id`). MORSE deliberately does **not** cancel older
-runs. GitHub can still drop a queued duplicate when a newer run is queued, so do not treat the
-queue as durable.
+CI uses one group per ref and `cancel-in-progress: false`. The running run is never cancelled.
+GitHub keeps at most one pending run and may replace it when a newer run is queued, so do not
+treat the queue as durable.
 
 ## Branch protection
 
@@ -62,8 +63,10 @@ bash scripts/check-race.sh
 
 Prerequisites: Go 1.27.4, `golangci-lint` v2.15.0, Node.js/`npx` for markdownlint, and bash.
 The Lint job verifies `internal/speech/binaries/SHA256SUMS` and `web/static/SHA256SUMS`
-independently, and the Release workflow verifies them before building. Lint and Test run in
-parallel, so this is not a build-order guarantee. Dependabot auto-merge skips major updates.
+independently, and the Release workflow verifies them before building. The Release workflow also
+runs tests, vet and golangci-lint before GoReleaser, so a tag cannot publish an untested commit.
+Lint and Test run in parallel, so this is not a CI build-order guarantee. Dependabot auto-merge skips
+major updates.
 The canonical local commands are `bash scripts/check.sh` and `bash scripts/check-race.sh`.
 The race script uses cgo and the same checkptr exceptions as CI: modernc SQLite and the
 transpiled Opus codec. It is not `go test -race ./...`, because those exclusions matter.

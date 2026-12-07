@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -12,12 +11,16 @@ import (
 	"github.com/morse-im/morse/internal/telegram"
 )
 
-func touchAccount(ctx context.Context, database *store.Store, accountID string) error {
-	err := database.TouchAccount(ctx, accountID)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return err
+func openExistingArchive(path string, key []byte) (*store.Store, error) {
+	_, statErr := os.Stat(path)
+	if statErr != nil {
+		return nil, fmt.Errorf("archive %s is not available: %w", path, statErr)
 	}
-	return nil
+	return openArchive(path, key)
+}
+
+func touchAccount(ctx context.Context, database *store.Store, accountID string) {
+	_ = database.TouchAccount(ctx, accountID)
 }
 
 func handleAccounts(args []string) bool {
@@ -47,7 +50,7 @@ func runAccounts(args []string) error {
 	if err != nil {
 		return err
 	}
-	database, err := openArchive(*databasePath, key)
+	database, err := openExistingArchive(*databasePath, key)
 	if err != nil {
 		return err
 	}

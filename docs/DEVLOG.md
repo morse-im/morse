@@ -5,6 +5,18 @@ the commit history and tests carry the details.
 
 ## 2026-12-07
 
+### Closed the second blind-review round
+
+- **Why:** four independent whole-repository audits found P2/P3 gaps after the first repair round.
+- **What:** linked Prism into the production binary, made speech wait for queued screen-reader
+  output, serialized first-open migrations, enforced the resolved loopback address, prevented
+  release tags from bypassing tests, restored terminal echo on cancellation, staged Prism updates,
+  tightened DLL loading, and corrected the remaining documentation and license drift.
+- **Proof:** unit tests, vet, golangci-lint, actionlint, markdownlint, Windows/Linux/macOS builds
+  and the Prism dependency-edge check pass; CI run for the previous commit was green.
+- **Open:** live Telegram account tests and the NVDA/Narrator manual pass remain user-environment
+  work, recorded in [PHASE0.md](PHASE0.md).
+
 ### Finished the Phase 1 shell and opened Phase 2
 
 - **Why:** Phase 1 needed an auditable exit checklist, and the user explicitly allowed later
@@ -40,7 +52,8 @@ the commit history and tests carry the details.
   Windows amd64 and Linux/macOS amd64/arm64; release documentation. Windows arm64 is excluded
   until Prism ships arm64 DLLs.
 - **Proof:** CI and CodeQL are green; `govulncheck` reports no vulnerabilities after moving to Go
-  1.27.4; a local GoReleaser snapshot produced all six archives and `checksums.txt`.
+  1.27.4; a local GoReleaser snapshot produced five archives and `checksums.txt`; Windows arm64 is
+  excluded until Prism ships arm64 DLLs.
 
 ### Added the encrypted SQLite archive spike
 

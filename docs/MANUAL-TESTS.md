@@ -9,6 +9,8 @@ NVDA and Narrator installed. Record the result in the pull request or in this fi
 # Optional: omit MORSE_PRISM_LIB to exercise the embedded bundle.
 $env:MORSE_PRISM_LIB = "C:\path\to\prism.dll"
 go test ./internal/speech -run TestPrism -v
+# Read a full sentence through the shipped CLI and the embedded DLLs:
+go run ./cmd/morse speech "MORSE reads this whole sentence through Prism."
 ```
 
 Expected:
@@ -16,6 +18,8 @@ Expected:
 - NVDA reports `screen reader=true` and a feature mask; controls it does not expose return
   `ErrNotImplemented`.
 - SAPI reports voices, rate 1.00, volume 0.50 and speaking true.
+- The `morse speech` command reads the entire sentence with NVDA and Narrator; it is not
+  truncated by the deferred engine close.
 - No panic, no access violation, no stuck speech after the test.
 
 ## 2. htmx live region

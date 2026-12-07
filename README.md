@@ -169,7 +169,7 @@ go build -trimpath -o bin/morse ./cmd/morse
 ./bin/morse -open=false
 ```
 
-On Windows use `-o bin/morse.exe` and run `.inmorse.exe`; an explicit output name
+On Windows use `-o bin/morse.exe` and run `.\bin\morse.exe`; an explicit output name
 without `.exe` is kept literally. Open `http://127.0.0.1:<port>` printed by the server,
 run without `-open=false` to open a browser window, or run `morse wails` for the native shell.
 
@@ -215,7 +215,7 @@ internal/
   logging/          zerolog and rotating file writer
   speech/           Prism through purego, feature gating, voices
   store/            encrypted SQLite, migrations, session storage
-  telegram/         gotd/td auth, session adapter, dialogs proof
+  telegram/         gotd/td auth, session adapter, dialogs, send/history, sanitization
   ui/               HTTP handlers, templ views, SSE demo
   voice/            pure-Go Opus and Ogg container
 web/
@@ -229,6 +229,7 @@ docs/               status, architecture, accessibility, CI and decisions
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Phase 2 status](docs/PHASE2.md) - account core and open UI work
+- [Phase 3 status](docs/PHASE3.md) - send/history CLI and the remaining chat UI
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure

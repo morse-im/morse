@@ -27,7 +27,8 @@ rest of the app usable.
 ## Why embedding
 
 - A portable ZIP works without loose DLLs.
-- The version is part of the build and cannot silently mismatch the Go bindings.
+- The bundled copy's version is part of the build and is checked by `TestPrismBundled`; adjacent
+  or `MORSE_PRISM_LIB` override libraries are not version-checked.
 - The cache path is versioned, so an upgrade cannot overwrite a DLL that Windows has loaded.
 
 ## Updating

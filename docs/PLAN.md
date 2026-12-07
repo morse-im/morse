@@ -72,9 +72,11 @@ encrypted session storage, so gotd is used directly.
 1. Prism through purego: load the library, speak, stop, pause, rate, voices.
 2. Encrypted pure-Go SQLite: open, write, restart, verify WAL and temp encryption.
 3. Pure-Go Opus: encode/decode and Ogg/Opus round-trip (capture, playback and CPU are Phase 4).
-4. Wails window loading the local server with SSE, tested with NVDA/Narrator.
+4. Wails window loading the local server with SSE; NVDA/Narrator manual check is pending
+   (see [PHASE0.md](PHASE0.md)).
 5. htmx 4 SSE: live message, announcement, focus behavior.
-6. gotd: login, reuse the encrypted session, fetch chats, send and receive a message.
+6. gotd: login, reuse the encrypted session, fetch chats and send; live receive is pending
+   (see [PHASE0.md](PHASE0.md)).
    gotgproto is deliberately deferred because it cannot inject the encrypted session store.
 7. Mini App in a separate Wails window (blocked by the Wails webview bridge; see PHASE0.md).
 

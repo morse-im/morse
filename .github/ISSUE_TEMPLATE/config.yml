@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/morse-im/morse/security/advisories/new
     about: Report vulnerabilities privately.
   - name: Questions and general discussion
-    url: https://github.com/morse-im/morse/discussions
-    about: Ask questions and share ideas.
+    url: https://github.com/morse-im/morse/issues
+    about: Ask a question in the issue tracker.

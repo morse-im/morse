@@ -104,8 +104,8 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
   environment and stores the Telegram session in the encrypted archive.
 - `cmd/morse/speech.go` — `morse speech`, links Prism into the production binary and reads text
   aloud with the selected backend.
-- `internal/telegram` — gotd client, interactive Prompter and `session.Storage` backed by
-  `internal/store`. gotgproto is deliberately not used; see ARCHITECTURE.
+- `internal/telegram` — gotd client, interactive Prompter, `session.Storage`, dialogs,
+  send/history and terminal sanitization. gotgproto is deliberately not used; see ARCHITECTURE.
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.
@@ -131,14 +131,15 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
   `-gcflags='modernc.org/...=-d=checkptr=0'`; Opus uses the equivalent
   `github.com/kazzmir/opus-go/...` flag. Both codecs are transpiled C and are not checkptr-clean.
   The race detector stays enabled on MORSE code.
-- Every run gets a unique `github.run_id` concurrency group and `cancel-in-progress: false`.
-  The user wants runs to queue, not cancel each other. GitHub can still drop a queued duplicate;
-  do not treat the queue as durable.
+- CI uses one concurrency group per ref and `cancel-in-progress: false`. The running run is
+  never cancelled; GitHub keeps at most one pending run per group and may replace it when a newer
+  run is queued. Do not treat the queue as durable.
 - CI and CodeQL run daily. Schedule/manual CI runs the complete suite. Dependency review runs only
   for `go.mod`, `go.sum` or Dependabot config changes. Branch protection must require **only**
   the `CI gate` job, never the individual matrix legs, CodeQL or dependency review.
 - Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
-  squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
+  squash auto-merge for patch and minor Dependabot PRs; major updates require review. Branch
+  protection requires the CI checks.
 - Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes five archives,
   `checksums.txt`, a source archive and release notes. Builds use `-trimpath` and
   `-buildvcs=false`. See `docs/RELEASING.md`.

@@ -13,11 +13,10 @@ permissions:
   contents: read
   pull-requests: read
 
-# Every run gets its own group. The owner explicitly wants runs to queue,
-# not cancel each other; a shared group would cancel pending duplicates even
-# with cancel-in-progress: false.
+# One running and one pending run per ref. The running run is never cancelled;
+# GitHub may replace the pending one when a newer run is queued.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -170,6 +169,12 @@ jobs:
         run: |
           (cd internal/speech/binaries && sha256sum -c SHA256SUMS)
           (cd web/static && sha256sum -c SHA256SUMS)
+
+      - name: Verify license text
+        run: |
+          head -n 1 LICENSE | grep -q 'GNU GENERAL PUBLIC LICENSE'
+          test "$(wc -l < LICENSE)" -gt 600
+          iconv -f UTF-8 -t UTF-8 internal/speech/binaries/LICENSE >/dev/null
 
       - name: Verify Prism package is linked
         run: go list -deps ./cmd/morse | grep -qx 'github.com/morse-im/morse/internal/speech'

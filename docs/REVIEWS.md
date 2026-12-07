@@ -36,12 +36,15 @@ is not enough; it may be sampling luck.
 | 1 | 2026-12-07 | Phase 0-2 targeted start | Docs 8, accessibility 7 and security 7 findings fixed; code review 6 fixed, Ogg lookahead tracked |
 | 2 | 2026-12-07 | Docs re-check | 8 new findings fixed |
 | 3 | 2026-12-07 | Four blind whole-repository audits | Four reports received; P1/P2 fixes applied; second clean round pending |
-| 4 | 2026-12-07 | Four blind audits on `0a87cc6` | In progress |
+| 4 | 2026-12-07 | Four blind audits on `0a87cc6`/`4b50e71` | Four reports received; P2/P3 fixes applied; next clean round pending |
 
 The blind round found two P1s (CI path filter, Windows arm64 Prism), several P2s (browser
 PATH hijack, Ogg pre-skip, missing `.visually-hidden`, terminal control injection, Prism
-use-after-free, chat ID collisions, migration limits) and documentation/script drift. The fixes
-are recorded in the next commit; the remaining follow-ups are in [BACKLOG.md](BACKLOG.md).
+use-after-free, chat ID collisions, migration limits) and documentation/script drift. A second
+blind pass then found the production Prism import gap, NVDA speech truncation, a first-open
+migration race, stale loopback assumptions, release tags bypassing tests, a cancelled secret
+prompt leaving echo disabled and remaining documentation drift. All of those were fixed with a
+regression test or a CI assertion; the remaining follow-ups are in [BACKLOG.md](BACKLOG.md).
 
 The fixes from rounds 1-2 are in `244650d`, `259e925`, `4f96131`, `0921b55`, `061b8c1`
 and the accompanying docs commit. The blind round is independent: its reports are compared

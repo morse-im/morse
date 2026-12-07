@@ -97,10 +97,7 @@ func runSend(args []string) error {
 	if err != nil {
 		return err
 	}
-	touchErr := touchAccount(ctx, database, *accountID)
-	if touchErr != nil {
-		return touchErr
-	}
 	fmt.Printf("Sent to %s (%d characters)\n", telegram.SanitizeLine(*peer), utf8.RuneCountInString(message))
+	touchAccount(ctx, database, *accountID)
 	return nil
 }

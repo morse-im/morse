@@ -283,9 +283,16 @@ func (s *Store) applyMigration(ctx context.Context, version int, statement strin
 	if err != nil {
 		return fmt.Errorf("store: apply migration %d: %w", version, err)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`, version)
+	result, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`, version)
 	if err != nil {
 		return fmt.Errorf("store: record migration %d: %w", version, err)
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store: read migration result %d: %w", version, err)
+	}
+	if inserted == 0 {
+		return nil
 	}
 	err = tx.Commit()
 	if err != nil {

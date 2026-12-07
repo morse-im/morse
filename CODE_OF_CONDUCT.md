@@ -31,9 +31,8 @@ project event. It also applies when someone represents MORSE in public.
 
 ## Enforcement
 
-Report concerns privately to the maintainers through the contact listed in
-[SECURITY.md](SECURITY.md) or by opening a confidential GitHub report. Reports are handled
-confidentially. Maintainers may warn, remove content, temporarily restrict participation or ban
+Report concerns privately to the maintainers through the private GitHub reporting link in
+[SECURITY.md](SECURITY.md). Reports are handled confidentially. Maintainers may warn, remove content, temporarily restrict participation or ban
 someone, depending on severity and repetition.
 
 Maintainers who violate this code are subject to the same process.

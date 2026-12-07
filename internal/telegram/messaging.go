@@ -72,7 +72,7 @@ func History(ctx context.Context, cfg Config, peer string, limit int) (string, e
 			if message.Out {
 				prefix = "out"
 			}
-			fmt.Fprintf(&transcript, "%s %d: %s\n", prefix, message.ID, SanitizeTerminal(message.Message))
+			fmt.Fprintf(&transcript, "%s %d: %s\n", prefix, message.ID, transcriptText(message.Message))
 		}
 		return nil
 	})
@@ -80,6 +80,10 @@ func History(ctx context.Context, cfg Config, peer string, limit int) (string, e
 		return "", err
 	}
 	return transcript.String(), nil
+}
+
+func transcriptText(value string) string {
+	return strings.ReplaceAll(SanitizeTerminal(value), "\n", "\n    ")
 }
 
 func randomID() (int64, error) {

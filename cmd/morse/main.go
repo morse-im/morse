@@ -134,6 +134,11 @@ func newLocalServer(addr string) (*localServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen: %w", err)
 	}
+	tcpAddr, ok := listener.Addr().(*net.TCPAddr)
+	if !ok || !tcpAddr.IP.IsLoopback() {
+		_ = listener.Close()
+		return nil, fmt.Errorf("listen: refusing non-loopback address %q", listener.Addr())
+	}
 
 	server := &http.Server{
 		Handler:           ui.New(),

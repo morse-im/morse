@@ -6,6 +6,13 @@ import (
 	"testing"
 )
 
+func TestTranscriptTextIndentsContinuationLines(t *testing.T) {
+	text := transcriptText("first\nout 999: forged")
+	if strings.Contains(text, "\nout 999:") {
+		t.Fatalf("continuation line starts at column zero: %q", text)
+	}
+}
+
 func TestSendTextValidatesInput(t *testing.T) {
 	ctx := context.Background()
 	err := SendText(ctx, Config{}, "", "hello")

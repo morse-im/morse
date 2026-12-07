@@ -13,6 +13,13 @@ import (
 	"github.com/morse-im/morse/internal/telegram"
 )
 
+func validateChatsLimit(limit int) error {
+	if limit < 1 || limit > 100 {
+		return errors.New("chats: limit must be between 1 and 100")
+	}
+	return nil
+}
+
 func handleChats(args []string) bool {
 	if len(args) == 0 || args[0] != "chats" {
 		return false
@@ -38,8 +45,9 @@ func runChats(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *limit < 1 || *limit > 100 {
-		return errors.New("chats: limit must be between 1 and 100")
+	limitErr := validateChatsLimit(*limit)
+	if limitErr != nil {
+		return limitErr
 	}
 
 	credentials, err := readCredentials()
@@ -75,7 +83,8 @@ func runChats(args []string) error {
 	if runErr != nil {
 		return runErr
 	}
-	return touchAccount(ctx, database, *accountID)
+	touchAccount(ctx, database, *accountID)
+	return nil
 }
 
 func printDialogs(self *tg.User, result tg.MessagesDialogsClass) {

@@ -4,6 +4,8 @@ export CGO_ENABLED=0
 
 go tool templ generate
 git diff --exit-code
+head -n 1 LICENSE | grep -q "GNU GENERAL PUBLIC LICENSE"
+test "$(wc -l < LICENSE)" -gt 600
 go vet ./...
 go list -deps ./cmd/morse | grep -qx 'github.com/morse-im/morse/internal/speech'
 go test -count=1 -shuffle=on ./...
