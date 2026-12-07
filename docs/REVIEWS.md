@@ -36,6 +36,7 @@ is not enough; it may be sampling luck.
 | 1 | 2026-12-07 | Phase 0-2 targeted start | Docs 8, accessibility 7 and security 7 findings fixed; code review 6 fixed, Ogg lookahead tracked |
 | 2 | 2026-12-07 | Docs re-check | 8 new findings fixed |
 | 3 | 2026-12-07 | Four blind whole-repository audits | Four reports received; P1/P2 fixes applied; second clean round pending |
+| 4 | 2026-12-07 | Four blind audits on `0a87cc6` | In progress |
 
 The blind round found two P1s (CI path filter, Windows arm64 Prism), several P2s (browser
 PATH hijack, Ogg pre-skip, missing `.visually-hidden`, terminal control injection, Prism

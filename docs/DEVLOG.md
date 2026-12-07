@@ -37,7 +37,8 @@ the commit history and tests carry the details.
 - **Why:** keep every change verified on the latest supported toolchain and make portable builds
   reproducible.
 - **What:** CI on Windows, Linux and macOS; CodeQL; `govulncheck`; Dependabot; GoReleaser for
-  Windows, Linux and macOS on amd64 and arm64; release documentation.
+  Windows amd64 and Linux/macOS amd64/arm64; release documentation. Windows arm64 is excluded
+  until Prism ships arm64 DLLs.
 - **Proof:** CI and CodeQL are green; `govulncheck` reports no vulnerabilities after moving to Go
   1.27.4; a local GoReleaser snapshot produced all six archives and `checksums.txt`.
 
