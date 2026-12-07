@@ -2,17 +2,13 @@ package main
 
 import (
 	"context"
-	"encoding/hex"
-	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 
-	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 )
 
@@ -26,20 +22,11 @@ func runLogin(args []string) error {
 		return err
 	}
 
-	apiID, err := strconv.Atoi(os.Getenv("MORSE_API_ID"))
-	if err != nil || apiID <= 0 {
-		return errors.New("MORSE_API_ID is missing or invalid; create an app at https://my.telegram.org/apps")
+	credentials, err := readCredentials()
+	if err != nil {
+		return err
 	}
-	apiHash := strings.TrimSpace(os.Getenv("MORSE_API_HASH"))
-	if apiHash == "" {
-		return errors.New("MORSE_API_HASH is missing; create an app at https://my.telegram.org/apps")
-	}
-	key, err := hex.DecodeString(strings.TrimSpace(os.Getenv("MORSE_DB_KEY")))
-	if err != nil || len(key) != 32 {
-		return errors.New("MORSE_DB_KEY must be exactly 64 hexadecimal characters (32 bytes)")
-	}
-
-	database, err := store.Open(context.Background(), store.Config{Path: *databasePath, Key: key})
+	database, err := openArchive(*databasePath, credentials.Key)
 	if err != nil {
 		return err
 	}
@@ -49,8 +36,8 @@ func runLogin(args []string) error {
 	defer stop()
 
 	account, err := telegram.Login(ctx, telegram.Config{
-		APIID:      apiID,
-		APIHash:    apiHash,
+		APIID:      credentials.APIID,
+		APIHash:    credentials.APIHash,
 		AccountID:  *accountID,
 		Store:      database,
 		Phone:      *phone,

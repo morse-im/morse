@@ -19,7 +19,7 @@ import (
 	"github.com/morse-im/morse/internal/store"
 )
 
-// Config describes one interactive Telegram login.
+// Config describes one Telegram account.
 type Config struct {
 	APIID      int
 	APIHash    string
@@ -32,7 +32,6 @@ type Config struct {
 // Account is the result of a successful login.
 type Account struct {
 	User *tg.User
-	API  *tg.Client
 }
 
 type authenticator struct {
@@ -70,37 +69,12 @@ func (authenticator) SignUp(context.Context) (auth.UserInfo, error) {
 // Login authenticates a user and stores the session in the encrypted archive.
 // It returns after the session is saved; it does not keep the connection open.
 func Login(ctx context.Context, cfg Config, prompter Prompter) (*Account, error) {
-	if cfg.APIID <= 0 {
-		return nil, errors.New("telegram: API ID is required")
-	}
-	if cfg.APIHash == "" {
-		return nil, errors.New("telegram: API hash is required")
-	}
-	if cfg.AccountID == "" {
-		return nil, errors.New("telegram: account ID is required")
-	}
-	if cfg.Store == nil {
-		return nil, errors.New("telegram: encrypted store is required")
-	}
 	if prompter == nil {
 		return nil, errors.New("telegram: prompter is required")
 	}
 
-	storage := newEncryptedStorage(cfg.Store, cfg.AccountID)
-	client := telegram.NewClient(cfg.APIID, cfg.APIHash, telegram.Options{
-		SessionStorage: storage,
-		Device: telegram.DeviceConfig{
-			DeviceModel:    "MORSE Desktop",
-			SystemVersion:  runtime.GOOS,
-			AppVersion:     cfg.AppVersion,
-			SystemLangCode: "en",
-			LangCode:       "en",
-		},
-		NoUpdates: true,
-	})
-
 	var user *tg.User
-	err := client.Run(ctx, func(ctx context.Context) error {
+	err := runClient(ctx, cfg, func(ctx context.Context, client *telegram.Client) error {
 		flow := auth.NewFlow(authenticator{prompter: prompter, phone: cfg.Phone}, auth.SendCodeOptions{})
 		authErr := client.Auth().IfNecessary(ctx, flow)
 		if authErr != nil {
@@ -116,5 +90,58 @@ func Login(ctx context.Context, cfg Config, prompter Prompter) (*Account, error)
 	if err != nil {
 		return nil, err
 	}
-	return &Account{User: user, API: client.API()}, nil
+	return &Account{User: user}, nil
+}
+
+// Run executes fn with an authenticated client. The client and its API are
+// valid only for the duration of fn; copying either out of the callback is
+// invalid. The session must already exist in the encrypted store.
+func Run(ctx context.Context, cfg Config, fn func(context.Context, *tg.Client, *tg.User) error) error {
+	if fn == nil {
+		return errors.New("telegram: callback is required")
+	}
+	return runClient(ctx, cfg, func(ctx context.Context, client *telegram.Client) error {
+		self, err := client.Self(ctx)
+		if err != nil {
+			return fmt.Errorf("telegram: session is not authorized: %w", err)
+		}
+		return fn(ctx, client.API(), self)
+	})
+}
+
+func runClient(ctx context.Context, cfg Config, fn func(context.Context, *telegram.Client) error) error {
+	client, err := newClient(cfg)
+	if err != nil {
+		return err
+	}
+	return client.Run(ctx, func(ctx context.Context) error {
+		return fn(ctx, client)
+	})
+}
+
+func newClient(cfg Config) (*telegram.Client, error) {
+	if cfg.APIID <= 0 {
+		return nil, errors.New("telegram: API ID is required")
+	}
+	if cfg.APIHash == "" {
+		return nil, errors.New("telegram: API hash is required")
+	}
+	if cfg.AccountID == "" {
+		return nil, errors.New("telegram: account ID is required")
+	}
+	if cfg.Store == nil {
+		return nil, errors.New("telegram: encrypted store is required")
+	}
+
+	return telegram.NewClient(cfg.APIID, cfg.APIHash, telegram.Options{
+		SessionStorage: newEncryptedStorage(cfg.Store, cfg.AccountID),
+		Device: telegram.DeviceConfig{
+			DeviceModel:    "MORSE Desktop",
+			SystemVersion:  runtime.GOOS,
+			AppVersion:     cfg.AppVersion,
+			SystemLangCode: "en",
+			LangCode:       "en",
+		},
+		NoUpdates: true,
+	}), nil
 }
