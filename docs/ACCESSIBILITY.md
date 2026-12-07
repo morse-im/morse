@@ -64,9 +64,29 @@ The target is WCAG 2.2 AA as a floor, plus the practical behavior described belo
 
 - Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
 - Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.
-- Speech can be interrupted and resumed; rate and voice are user settings.
 - Read-aloud never replaces or fights with the screen reader.
+- When the backend is a screen reader, it owns rate, volume, voice and queueing. MORSE shows
+  "controlled by NVDA/JAWS" instead of controls that cannot work.
+- Screen-reader announcements go through `prism_backend_output`, so braille users receive them
+  too. Standalone TTS backends use `prism_backend_speak`.
+- Rate, volume and voice controls are enabled only when the backend advertises the matching Prism
+  feature bit. Unsupported calls return `ErrNotImplemented`; they are never treated as crashes.
+- Voice enumeration is offered only for TTS backends that support it; NVDA returns
+  `NOT_IMPLEMENTED`.
 - The app announces when Prism or its backend is unavailable and keeps the rest of the UI usable.
+
+## Native Windows shell
+
+- Wails v3 must use windowed WebView2 hosting. Visual hosting can place the page incorrectly in
+  the UIA tree; keep `UseVisualHosting=false` and `WebView2CompositionHosting=false`.
+- Do not enable `--force-renderer-accessibility`. Chromium's normal on-demand accessibility
+  activation is required.
+- Test focus in and out of the WebView after Alt+Tab, minimize/restore, tray Show, and a second
+  instance. Wails v3.1 restores WebView focus on activation; verify it with NVDA and Narrator.
+- Wails injects its runtime after navigation, so the UI uses HTTP and SSE, not Wails events at
+  document start.
+- Native notifications must be sent from a dedicated worker goroutine; sending on the UI thread
+  can fail with `RoInitialize: Cannot change thread mode after it is set`.
 
 ## Anti-patterns
 
@@ -86,7 +106,8 @@ Manual testing is required for every release:
 | --- | --- |
 | Windows + NVDA + Edge | Full MVP scenario, live regions, focus after updates |
 | Windows + Narrator + Edge | Same scenario, different verbosity settings |
-| Windows + Prism | Read-aloud routing and interruption |
+| Windows + Prism | Read-aloud routing, output/braille path and interruption |
+| Windows + NVDA + Wails shell | Focus after Alt+Tab, tray, second instance, live regions |
 | macOS + VoiceOver + Safari | Planned target |
 | Linux + Orca + Chromium | Later target; document known limits |
 

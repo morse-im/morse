@@ -54,6 +54,18 @@ the commit history and tests carry the details.
 - **Proof:** `CGO_ENABLED=0 go build ./...` passes; with the Prism 0.18.4 Windows x64 library,
   `go test ./internal/speech -run TestPrismSpeaks -v` passes and reports backend NVDA.
 
+### Made Prism honest about backend capabilities
+
+- **Why:** NVDA supports speaking and braille but returns `NOT_IMPLEMENTED` for rate, volume,
+  pause, speaking state and voice enumeration. Showing those controls as if they worked would be
+  a broken accessibility promise.
+- **What:** query `prism_backend_get_features`, gate every optional call behind its feature bit,
+  return a typed `ErrNotImplemented`, route screen-reader speech through
+  `prism_backend_output`, and enumerate voices through a safe `**byte` out-parameter.
+- **Proof:** the real Prism 0.18.4 NVDA smoke test reports `screen reader=true`,
+  `features=0x1000000000000b5`, skips voice enumeration gracefully and still speaks. Unit tests
+  cover `cString` and the typed error; `go vet` and `checkptr` accept the pointer path.
+
 ### Chose gotd directly for encrypted sessions
 
 - **Why:** gotgproto beta22 pins gotd v0.132.0, persists sessions and peers in its own plaintext

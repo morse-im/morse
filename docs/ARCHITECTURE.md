@@ -169,8 +169,11 @@ Prism is loaded through purego. There is no Web Speech fallback: if the Prism li
 required backend is unavailable, read-aloud is disabled and the UI says so. The HTML interface and
 the screen reader continue to work normally.
 
-Read-aloud is an addition to the screen reader, never a replacement. Speech rate, voice,
-interruption behavior, queueing and per-chat rules belong to the user.
+Read-aloud is an addition to the screen reader, never a replacement. On screen-reader
+backends, speech rate, volume, voice, interruption behavior, queueing and per-chat rules belong
+to the screen reader. MORSE reads the backend feature mask and hides or disables controls that
+the backend does not implement. Screen-reader announcements use `prism_backend_output` (speech
+plus braille); standalone TTS backends use `prism_backend_speak`.
 
 ## Accessibility architecture
 

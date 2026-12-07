@@ -54,9 +54,10 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
 
 ## Phase 0 status
 
-Completed spikes: Prism through purego, encrypted pure-Go SQLite, pure-Go Opus with an Ogg
-container, Wails v3 loading the local server, htmx 4 SSE with an accessible live region, and a
-gotd sign-in command with the session stored in the encrypted archive.
+Completed spikes: Prism through purego with feature-gated screen-reader controls and braille
+output, encrypted pure-Go SQLite, pure-Go Opus with an Ogg container, Wails v3 loading the local
+server, htmx 4 SSE with an accessible live region, and a gotd sign-in command with the session
+stored in the encrypted archive.
 Remaining: a live sign-in with real credentials and a Mini App window. gotgproto was deferred
 because it cannot inject our encrypted session storage; gotd is used directly.
 

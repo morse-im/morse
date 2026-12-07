@@ -124,8 +124,8 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
 - Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives,
   `checksums.txt`, a source archive and release notes. Builds use `-trimpath` and
   `-buildvcs=false`. See `docs/RELEASING.md`.
-- Go 1.27.4 or newer. `go.mod` uses `tool` directives for templ, actionlint, govulncheck and
-  gofumpt; keep them.
+- Latest stable Go release; `go.mod` currently pins Go 1.27.4. CI uses `check-latest`.
+  `go.mod` uses `tool` directives for templ, actionlint, govulncheck and gofumpt; keep them.
 
 ## Gotchas
 

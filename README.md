@@ -124,7 +124,8 @@ have an application-level MAC yet. Do not use a production account for early tes
 
 ## Building
 
-MORSE requires Go 1.27.4 or newer. No C toolchain is needed.
+MORSE uses the latest stable Go release. The module currently pins Go 1.27.4; check
+<https://go.dev/dl/> before building. No C toolchain is needed.
 
 ```sh
 go tool templ generate
