@@ -22,11 +22,12 @@ templ liveContent() {
 		aria-live="polite"
 		aria-relevant="additions"
 		aria-describedby="live-help"
+		hx-ext="sse"
 		hx-sse:connect="/demo/events"
 		hx-target="this"
 		hx-swap="beforeend"
 	>
-		<p class="waiting">Waiting for the first message…</p>
+		<p class="waiting">Waiting for the first message...</p>
 	</div>
 
 	<p role="status" aria-live="polite">

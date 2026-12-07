@@ -58,6 +58,7 @@ func TestLivePage(t *testing.T) {
 	}
 	page := string(body)
 	for _, want := range []string{
+		"hx-ext=\"sse\"",
 		"hx-sse:connect=\"/demo/events\"",
 		"role=\"log\"",
 		"aria-live=\"polite\"",
