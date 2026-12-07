@@ -5,22 +5,88 @@ run:
   tests: true
 
 linters:
-  default: standard
-  enable:
-    - bodyclose
-    - copyloopvar
-    - errorlint
-    - exhaustive
-    - gocritic
-    - gosec
-    - misspell
-    - nilerr
-    - noctx
-    - prealloc
-    - revive
-    - unconvert
-    - unparam
-    - usestdlibvars
+  # Maximum strictness: every linter is enabled by default. Each exception
+  # below is deliberate; do not add a blanket disable.
+  default: all
+  disable:
+    # No import allow-list is needed yet; gomodguard_v2 below enforces the
+    # no-cgo dependency policy instead.
+    - depguard
+
+    # MORSE returns context-rich fmt.Errorf errors at boundaries. err113 would
+    # force package-level sentinels and lose which file/key/operation failed.
+    - err113
+
+    # exhaustruct (and its v5 name) would require every optional field of
+    # net/http, sqlite and Ogg structs to be spelled out. Their documented zero
+    # values are intentional and naming all of them would hide the real config.
+    - exhaustruct
+    - exhaustruct_v5
+
+    # The CLI legitimately writes to stdout/stderr with fmt; forbidigo is for
+    # codebases that route all output through a logger.
+    - forbidigo
+
+    # Package-level singletons are deliberate for the build version and the
+    # Prism function table. gochecknoglobals would force awkward indirection.
+    - gochecknoglobals
+
+    # Deprecated alias; gomodguard_v2 is enabled and configured below.
+    - gomodguard
+
+    # gofumpt owns line breaking. A hard 120-column limit would split long
+    # error messages and URLs without improving readability.
+    - lll
+
+    # Protocol constants (4096-byte pages, 960-sample Opus frames, 48 kHz) are
+    # named and documented. mnd would flag the constants themselves.
+    - mnd
+
+    # gofumpt owns whitespace. nlreturn and wsl/wsl_v5 conflict with it; wsl is
+    # also the deprecated name of wsl_v5.
+    - nlreturn
+    - wsl
+    - wsl_v5
+
+    # Tests share process-level Prism, SQLite and Ogg state. Running them in
+    # parallel would make the smoke tests flaky for no coverage gain.
+    - paralleltest
+
+    # No serialization tags exist yet. When they do, tagalign/tagliatelle can
+    # be enabled with a project-specific tag convention.
+    - tagalign
+    - tagliatelle
+
+    # Internal tests need unexported constructors and state (e.g. the Ogg page
+    # writer and the Prism API table).
+    - testpackage
+
+    # Short names in FFI and codec code mirror the C/Opus vocabulary (api, ctx,
+    # pcm, eos, id). Renaming them would make the bindings harder to audit.
+    - varnamelen
+
+    # Low-level wrappers intentionally return dependency errors unchanged so
+    # the caller can inspect them; higher layers add operation context.
+    - wrapcheck
+
+  settings:
+    gomodguard_v2:
+      blocked:
+        - module: github.com/mattn/go-sqlite3
+          reason: "cgo SQLite; MORSE uses the pure-Go gosqlite.org/vfs/crypto stack."
+        - module: github.com/mutecomm/go-sqlcipher/v4
+          reason: "cgo SQLCipher; MORSE encrypts with gosqlite.org/vfs/crypto."
+        - module: github.com/xeodou/go-sqlcipher
+          reason: "cgo SQLCipher; MORSE encrypts with gosqlite.org/vfs/crypto."
+        - module: github.com/wailsapp/wails/v2
+          reason: "Wails v2 needs cgo on desktop; MORSE targets the Wails v3 purego shell."
+        - module: github.com/therecipe/qt
+          reason: "Qt bindings need cgo and would bypass the semantic-HTML accessibility design."
+        - module: github.com/andlabs/ui
+          reason: "Native Go GUI bindings need cgo and have no reliable screen-reader tree."
+        - module: github.com/go-gl/glfw/v3.3/glfw
+          reason: "GLFW needs cgo and cannot expose the browser accessibility tree."
+
   exclusions:
     generated: lax
     paths:
@@ -28,6 +94,13 @@ linters:
     rules:
       - path: _test\.go
         linters:
+          # Test functions intentionally exercise several failure branches in
+          # one place; production complexity is still limited by cyclop.
+          - cyclop
+          # Test cleanup and HTTP helpers cannot always avoid unchecked errors
+          # in deferred Close calls; production errcheck remains enabled.
           - errcheck
+          # Tests use fixed temp paths and httptest, not untrusted input.
           - gosec
+          # The standard library test helpers do not accept a context.
           - noctx

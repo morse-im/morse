@@ -35,12 +35,14 @@ func main() {
 	flags := flag.NewFlagSet("morse", flag.ExitOnError)
 	addr := flags.String("addr", "127.0.0.1:0", "address to listen on")
 	openWindow := flags.Bool("open", true, "open an application window")
-	if err := flags.Parse(args); err != nil {
+	err := flags.Parse(args)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
 
-	if err := serve(*addr, *openWindow); err != nil {
+	err = serve(*addr, *openWindow)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "morse:", err)
 		os.Exit(1)
 	}
@@ -70,7 +72,8 @@ func serve(addr string, openWindow bool) error {
 	fmt.Fprintf(os.Stderr, "MORSE %s listening on %s\n", version, url)
 
 	if openWindow {
-		if err := openAppWindow(url); err != nil {
+		err = openAppWindow(url)
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "morse: open window: %v\n", err)
 			fmt.Fprintf(os.Stderr, "morse: open %s manually\n", url)
 		}
@@ -87,7 +90,8 @@ func serve(addr string, openWindow bool) error {
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
+	err = server.Shutdown(shutdownCtx)
+	if err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
@@ -111,14 +115,16 @@ func openAppWindow(url string) error {
 		return exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", url).Start() // #nosec G204,G702 -- fixed Windows URL handler.
 	case "darwin":
 		for _, app := range []string{"Microsoft Edge", "Google Chrome", "Chromium"} {
-			if err := exec.CommandContext(context.Background(), "open", "-na", app, "--args", "--app="+url).Start(); err == nil { // #nosec G204,G702 -- fixed macOS application names.
+			startErr := exec.CommandContext(context.Background(), "open", "-na", app, "--args", "--app="+url).Start() // #nosec G204,G702 -- fixed macOS application names.
+			if startErr == nil {
 				return nil
 			}
 		}
 		return exec.CommandContext(context.Background(), "open", url).Start() // #nosec G204,G702 -- fixed macOS URL handler.
 	default:
 		for _, name := range []string{"google-chrome", "chromium", "chromium-browser"} {
-			if path, err := exec.LookPath(name); err == nil {
+			path, lookErr := exec.LookPath(name)
+			if lookErr == nil {
 				return exec.CommandContext(context.Background(), path, "--app="+url, "--new-window").Start() // #nosec G204,G702 -- path comes from a fixed browser name list.
 			}
 		}
@@ -131,10 +137,12 @@ func findExecutable(candidates []string) string {
 		if candidate == "" {
 			continue
 		}
-		if path, err := exec.LookPath(candidate); err == nil {
+		path, lookErr := exec.LookPath(candidate)
+		if lookErr == nil {
 			return path
 		}
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() { // #nosec G703 -- candidate comes from a fixed browser path list.
+		info, statErr := os.Stat(candidate) // #nosec G703 -- candidate comes from a fixed browser path list.
+		if statErr == nil && !info.IsDir() {
 			return candidate
 		}
 	}

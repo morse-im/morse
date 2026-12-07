@@ -92,13 +92,19 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
 
 - CI runs on Windows, Linux and macOS with `CGO_ENABLED=0`; it also runs a Linux race job, lint,
   workflow lint, coverage upload and `govulncheck`.
+- golangci-lint uses `default: all` with a short, reasoned disable list in `.golangci.yml`.
+  Do not add a blanket disable; fix the finding or document why the linter conflicts.
+- The race job excludes `internal/voice` from the main run and tests it separately with
+  `-gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0'`. The transpiled Opus codec is not
+  checkptr-clean; this is the narrowest exception that keeps the race detector on our code.
 - `cancel-in-progress: false` is intentional. The user wants concurrent runs to queue, not cancel
   each other. Do not flip it to `true`.
 - CodeQL runs on push, PR and weekly. Dependency review runs on PRs.
 - Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
   squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
-- Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives and
-  `checksums.txt`. See `docs/RELEASING.md`.
+- Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives,
+  `checksums.txt`, a source archive and release notes. Builds use `-trimpath` and
+  `-buildvcs=false`. See `docs/RELEASING.md`.
 - Go 1.27.4 or newer. `go.mod` uses `tool` directives for templ, actionlint, govulncheck and
   gofumpt; keep them.
 

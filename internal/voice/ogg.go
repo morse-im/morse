@@ -55,11 +55,13 @@ func NewOggWriter(w io.Writer, bitrate int) (*OggWriter, error) {
 	}
 
 	pages := ogg.NewPageWriter(w, randomSerial())
-	if err := pages.WriteHeaderPacket(head, true); err != nil {
+	err = pages.WriteHeaderPacket(head, true)
+	if err != nil {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: write opus head: %w", err)
 	}
-	if err := pages.WriteHeaderPacket(tags, false); err != nil {
+	err = pages.WriteHeaderPacket(tags, false)
+	if err != nil {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: write opus tags: %w", err)
 	}
@@ -76,7 +78,8 @@ func (w *OggWriter) WritePCM(pcm []int16, eos bool) error {
 		return err
 	}
 	w.granule += FrameSize
-	if err := w.pages.WritePacket(packet, w.granule, eos); err != nil {
+	err = w.pages.WritePacket(packet, w.granule, eos)
+	if err != nil {
 		return fmt.Errorf("voice: write opus packet: %w", err)
 	}
 	return nil
@@ -96,7 +99,8 @@ func (w *OggWriter) Close() error {
 
 func randomSerial() uint32 {
 	var bytes [4]byte
-	if _, err := rand.Read(bytes[:]); err != nil {
+	_, readErr := rand.Read(bytes[:])
+	if readErr != nil {
 		return 1
 	}
 	return binary.LittleEndian.Uint32(bytes[:])

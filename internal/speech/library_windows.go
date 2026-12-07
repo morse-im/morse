@@ -12,7 +12,8 @@ func loadLibrary(path string) (uintptr, error) {
 	dir := filepath.Dir(path)
 	for _, name := range []string{"SpeechCore.dll", "SRAL.dll", "tolk.dll", "UniversalSpeech.dll"} {
 		dependency := filepath.Join(dir, name)
-		if _, err := os.Stat(dependency); err == nil { // #nosec G703 -- dependency path is derived from the operator-supplied Prism directory.
+		_, statErr := os.Stat(dependency) // #nosec G703 -- dependency path is derived from the operator-supplied Prism directory.
+		if statErr == nil {
 			_, _ = syscall.LoadLibrary(dependency)
 		}
 	}

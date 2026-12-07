@@ -21,10 +21,12 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.SetSetting(ctx, "probe", "secret-value"); err != nil {
+	err = database.SetSetting(ctx, "probe", "secret-value")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := database.Close(); err != nil {
+	err = database.Close()
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -38,7 +40,8 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 	if bytes.Contains(raw, []byte("secret-value")) {
 		t.Fatal("database file contains plaintext setting value")
 	}
-	if wal, err := os.ReadFile(path + "-wal"); err == nil && bytes.Contains(wal, []byte("secret-value")) {
+	wal, walErr := os.ReadFile(path + "-wal")
+	if walErr == nil && bytes.Contains(wal, []byte("secret-value")) {
 		t.Fatal("WAL file contains plaintext setting value")
 	}
 
@@ -60,18 +63,20 @@ func TestEncryptedStorePersistsAndHidesPlaintext(t *testing.T) {
 func TestEncryptedStoreRejectsWrongKey(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "morse.db")
-	if database, err := Open(ctx, Config{Path: path, Key: testKey(0x42)}); err != nil {
+	database, err := Open(ctx, Config{Path: path, Key: testKey(0x42)})
+	if err != nil {
 		t.Fatal(err)
-	} else {
-		if err := database.SetSetting(ctx, "probe", "value"); err != nil {
-			t.Fatal(err)
-		}
-		if err := database.Close(); err != nil {
-			t.Fatal(err)
-		}
+	}
+	err = database.SetSetting(ctx, "probe", "value")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.Close()
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	database, err := Open(ctx, Config{Path: path, Key: testKey(0x43)})
+	database, err = Open(ctx, Config{Path: path, Key: testKey(0x43)})
 	if err == nil {
 		_ = database.Close()
 		t.Fatal("opened an encrypted database with the wrong key")
@@ -79,7 +84,8 @@ func TestEncryptedStoreRejectsWrongKey(t *testing.T) {
 }
 
 func TestOpenRejectsWrongKeyLength(t *testing.T) {
-	if _, err := Open(context.Background(), Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: []byte("short")}); err == nil {
+	_, err := Open(context.Background(), Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: []byte("short")})
+	if err == nil {
 		t.Fatal("accepted a short encryption key")
 	}
 }

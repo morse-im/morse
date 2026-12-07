@@ -28,7 +28,8 @@ func New() http.Handler {
 func home(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	if err := templates.Home().Render(r.Context(), w); err != nil {
+	err := templates.Home().Render(r.Context(), w)
+	if err != nil {
 		http.Error(w, "render error", http.StatusInternalServerError)
 	}
 }

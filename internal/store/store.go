@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 
 	sqlite "gosqlite.org"
@@ -43,32 +44,55 @@ type Store struct {
 
 // Open opens or creates an encrypted database and applies migrations.
 func Open(ctx context.Context, cfg Config) (*Store, error) {
+	cipher, pageSize, err := validateConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	err = os.MkdirAll(filepath.Dir(cfg.Path), 0o700)
+	if err != nil {
+		return nil, fmt.Errorf("store: create directory: %w", err)
+	}
+
+	database, err := openEncryptedDatabase(cfg, cipher, pageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	store := &Store{db: database}
+	err = store.migrate(ctx)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
+	return store, nil
+}
+
+func validateConfig(cfg Config) (crypto.Cipher, int, error) {
 	if cfg.Path == "" {
-		return nil, errors.New("store: path is required")
+		return 0, 0, errors.New("store: path is required")
 	}
 	cipher := cfg.Cipher
 	if cipher != crypto.Adiantum && cipher != crypto.AESXTS {
-		return nil, fmt.Errorf("store: unsupported cipher %d", cipher)
+		return 0, 0, fmt.Errorf("store: unsupported cipher %d", cipher)
 	}
 	keyLength := crypto.KeyLen(cipher)
 	if len(cfg.Key) != keyLength {
-		return nil, fmt.Errorf("store: key length is %d, want %d", len(cfg.Key), keyLength)
+		return 0, 0, fmt.Errorf("store: key length is %d, want %d", len(cfg.Key), keyLength)
 	}
 	pageSize := cfg.PageSize
 	if pageSize == 0 {
 		pageSize = 4096
 	}
+	return cipher, pageSize, nil
+}
 
-	if err := os.MkdirAll(filepath.Dir(cfg.Path), 0o700); err != nil {
-		return nil, fmt.Errorf("store: create directory: %w", err)
-	}
-
+func openEncryptedDatabase(cfg Config, cipher crypto.Cipher, pageSize int) (*sqlite.DB, error) {
 	pragmas := sqlite.RecommendedPragmas()
 	if pageSize != 4096 {
 		if pragmas.Extra == nil {
 			pragmas.Extra = make(map[string]string)
 		}
-		pragmas.Extra["page_size"] = fmt.Sprintf("%d", pageSize)
+		pragmas.Extra["page_size"] = strconv.Itoa(pageSize)
 	}
 
 	database, err := crypto.Open(
@@ -86,13 +110,7 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("store: open encrypted database: %w", err)
 	}
-
-	store := &Store{db: database}
-	if err := store.migrate(ctx); err != nil {
-		_ = store.Close()
-		return nil, err
-	}
-	return store, nil
+	return database, nil
 }
 
 // Close closes the database and the encryption VFS.
@@ -129,17 +147,19 @@ func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 }
 
 func (s *Store) migrate(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `
+	_, err := s.db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			version    INTEGER PRIMARY KEY,
 			applied_at TEXT NOT NULL
 		)
-	`); err != nil {
+	`)
+	if err != nil {
 		return fmt.Errorf("store: create migration table: %w", err)
 	}
 
 	var applied int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = 1`).Scan(&applied); err != nil {
+	err = s.db.QueryRowContext(ctx, `SELECT count(*) FROM schema_migrations WHERE version = 1`).Scan(&applied)
+	if err != nil {
 		return fmt.Errorf("store: read migration state: %w", err)
 	}
 	if applied != 0 {
@@ -152,17 +172,19 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	if _, err := tx.ExecContext(ctx, `
+	_, err = tx.ExecContext(ctx, `
 		CREATE TABLE settings (
 			key   TEXT PRIMARY KEY,
 			value BLOB NOT NULL
 		);
 		INSERT INTO schema_migrations (version, applied_at)
 		VALUES (1, datetime('now'));
-	`); err != nil {
+	`)
+	if err != nil {
 		return fmt.Errorf("store: apply migration 1: %w", err)
 	}
-	if err := tx.Commit(); err != nil {
+	err = tx.Commit()
+	if err != nil {
 		return fmt.Errorf("store: commit migration 1: %w", err)
 	}
 	return nil

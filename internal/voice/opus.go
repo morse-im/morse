@@ -27,11 +27,13 @@ func NewEncoder(bitrate int) (*Encoder, error) {
 	if err != nil {
 		return nil, fmt.Errorf("voice: create opus encoder: %w", err)
 	}
-	if err := encoder.SetBitrate(bitrate); err != nil {
+	err = encoder.SetBitrate(bitrate)
+	if err != nil {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: set opus bitrate: %w", err)
 	}
-	if err := encoder.SetVBR(true); err != nil {
+	err = encoder.SetVBR(true)
+	if err != nil {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: enable opus VBR: %w", err)
 	}

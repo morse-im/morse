@@ -40,19 +40,19 @@ type api struct {
 	createBest  func(uintptr) uintptr
 	backendFree func(uintptr)
 
-	backendName        func(uintptr) string
-	backendSpeak       func(uintptr, string, uint8) int32
-	backendStop        func(uintptr) int32
-	backendPause       func(uintptr) int32
-	backendResume      func(uintptr) int32
-	backendIsSpeaking  func(uintptr, *uint8) int32
-	backendSetRate     func(uintptr, float32) int32
-	backendGetRate     func(uintptr, *float32) int32
-	backendSetVolume   func(uintptr, float32) int32
-	backendGetVolume   func(uintptr, *float32) int32
-	backendSetVoice func(uintptr, uintptr) int32
-	backendGetVoice func(uintptr, *uintptr) int32
-	errorString        func(int32) string
+	backendName       func(uintptr) string
+	backendSpeak      func(uintptr, string, uint8) int32
+	backendStop       func(uintptr) int32
+	backendPause      func(uintptr) int32
+	backendResume     func(uintptr) int32
+	backendIsSpeaking func(uintptr, *uint8) int32
+	backendSetRate    func(uintptr, float32) int32
+	backendGetRate    func(uintptr, *float32) int32
+	backendSetVolume  func(uintptr, float32) int32
+	backendGetVolume  func(uintptr, *float32) int32
+	backendSetVoice   func(uintptr, uintptr) int32
+	backendGetVoice   func(uintptr, *uintptr) int32
+	errorString       func(int32) string
 }
 
 // Open loads Prism from path and selects the best available backend.
@@ -75,14 +75,14 @@ func Open(path string) (*Engine, error) {
 	context := binding.init(0)
 	if context == 0 {
 		closeLibrary(library)
-		return nil, fmt.Errorf("speech: prism_init returned NULL")
+		return nil, errors.New("speech: prism_init returned NULL")
 	}
 
 	backend := binding.createBest(context)
 	if backend == 0 {
 		binding.shutdown(context)
 		closeLibrary(library)
-		return nil, fmt.Errorf("speech: no Prism speech backend is available")
+		return nil, errors.New("speech: no Prism speech backend is available")
 	}
 
 	return &Engine{
@@ -117,7 +117,8 @@ func OpenDefault() (*Engine, error) {
 	}
 	for _, name := range names {
 		path := filepath.Join(dir, name)
-		if _, err := os.Stat(path); err == nil {
+		_, statErr := os.Stat(path)
+		if statErr == nil {
 			return Open(path)
 		}
 	}
@@ -183,7 +184,8 @@ func (e *Engine) Speaking() (bool, error) {
 		return false, ErrUnavailable
 	}
 	var speaking uint8
-	if err := e.api.err(e.api.backendIsSpeaking(e.backend, &speaking)); err != nil {
+	err := e.api.err(e.api.backendIsSpeaking(e.backend, &speaking))
+	if err != nil {
 		return false, err
 	}
 	return speaking != 0, nil
@@ -207,7 +209,8 @@ func (e *Engine) Rate() (float32, error) {
 		return 0, ErrUnavailable
 	}
 	var rate float32
-	if err := e.api.err(e.api.backendGetRate(e.backend, &rate)); err != nil {
+	err := e.api.err(e.api.backendGetRate(e.backend, &rate))
+	if err != nil {
 		return 0, err
 	}
 	return rate, nil
@@ -231,7 +234,8 @@ func (e *Engine) Volume() (float32, error) {
 		return 0, ErrUnavailable
 	}
 	var volume float32
-	if err := e.api.err(e.api.backendGetVolume(e.backend, &volume)); err != nil {
+	err := e.api.err(e.api.backendGetVolume(e.backend, &volume))
+	if err != nil {
 		return 0, err
 	}
 	return volume, nil
@@ -255,7 +259,8 @@ func (e *Engine) Voice() (int, error) {
 		return 0, ErrUnavailable
 	}
 	var id uintptr
-	if err := e.api.err(e.api.backendGetVoice(e.backend, &id)); err != nil {
+	err := e.api.err(e.api.backendGetVoice(e.backend, &id))
+	if err != nil {
 		return 0, err
 	}
 	return int(id), nil
@@ -292,6 +297,10 @@ func (a *api) err(code int32) error {
 	return fmt.Errorf("speech: %s", message)
 }
 
+// bind registers every function pointer. A named return is required so the
+// deferred recover can turn a missing symbol into an error.
+//
+//nolint:nonamedreturns // recover assigns the returned error.
 func bind(library uintptr) (binding *api, err error) {
 	binding = &api{}
 	defer func() {

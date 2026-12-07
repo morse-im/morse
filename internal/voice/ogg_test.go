@@ -17,12 +17,14 @@ func TestOggOpusRoundTrip(t *testing.T) {
 	}
 
 	const frames = 50
-	for frame := 0; frame < frames; frame++ {
-		if err := writer.WritePCM(sineFrame(frame), frame == frames-1); err != nil {
+	for frame := range frames {
+		err = writer.WritePCM(sineFrame(frame), frame == frames-1)
+		if err != nil {
 			t.Fatalf("write frame %d: %v", frame, err)
 		}
 	}
-	if err := writer.Close(); err != nil {
+	err = writer.Close()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.HasPrefix(file.Bytes(), []byte("OggS")) {

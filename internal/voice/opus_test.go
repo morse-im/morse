@@ -20,7 +20,7 @@ func TestOpusRoundTrip(t *testing.T) {
 
 	const frames = 50
 	packets := make([][]byte, 0, frames)
-	for frame := 0; frame < frames; frame++ {
+	for frame := range frames {
 		packet, err := encoder.Encode(sineFrame(frame))
 		if err != nil {
 			t.Fatalf("encode frame %d: %v", frame, err)
@@ -56,7 +56,8 @@ func TestOpusRejectsWrongFrameSize(t *testing.T) {
 	}
 	defer encoder.Close()
 
-	if _, err := encoder.Encode(make([]int16, FrameSize-1)); err == nil {
+	_, err = encoder.Encode(make([]int16, FrameSize-1))
+	if err == nil {
 		t.Fatal("accepted a frame with the wrong size")
 	}
 }

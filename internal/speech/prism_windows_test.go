@@ -20,7 +20,8 @@ func TestPrismSpeaks(t *testing.T) {
 	defer engine.Close()
 
 	t.Logf("Prism %s, backend %s", engine.Version(), engine.BackendName())
-	if err := engine.Speak("MORSE speech test.", true); err != nil {
+	err = engine.Speak("MORSE speech test.", true)
+	if err != nil {
 		t.Fatal(err)
 	}
 }
