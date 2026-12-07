@@ -77,6 +77,15 @@ the commit history and tests carry the details.
 - **Proof:** docs/workflow-only run `47797170913` skipped the Go jobs and passed; full manual
   run `47797435506` passed. `actionlint` and `markdownlint-cli2` report zero issues.
 
+### Proved htmx SSE in a real browser
+
+- **Why:** markup tests cannot prove that htmx opens the EventSource, swaps each message and
+  leaves focus alone.
+- **What:** loaded `/demo/live` in Chromium, captured the `/demo/events` fetch, and focused the
+  return link before new messages arrived.
+- **Proof:** messages 1–14 appended to the log; `role="log"`, `aria-live="polite"` and
+  `hx-ext="sse"` remained; focus stayed on the link. Screen-reader announcement is still manual.
+
 ### Proved Prism backend selection and SAPI controls
 
 - **Why:** NVDA hides rate, volume and voice controls, so those code paths were untested. The

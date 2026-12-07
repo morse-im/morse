@@ -9,7 +9,7 @@ writing. A green unit test is not a substitute for the manual screen-reader chec
 | Encrypted SQLite | PARTIAL | DB and open-WAL plaintext scans, wrong-key rejection, restart | No local test for a SQLite temporary file; the VFS documents temp encryption |
 | Pure-Go Opus | PARTIAL | Encoder/decoder round-trip, Ogg/Opus container | WAV capture, playback and CPU measurement |
 | Wails window + SSE | PARTIAL | Shell smoke test; `morse wails -demo`; local SSE page tests | Wails window with live SSE under NVDA/Narrator |
-| htmx 4 live region | PARTIAL | Markup and SSE tests; focus contract documented | Manual announcement and focus check in Edge |
+| htmx 4 live region | PARTIAL | Markup/SSE tests; Chromium appended messages 1–14 while focus stayed on a link | NVDA/Narrator announcement check |
 | gotd login + chats | PARTIAL | Encrypted session login, `morse chats`, unit tests | Live sign-in with real credentials; send/receive; fetch proof |
 | Mini App window | BLOCKED | Wails v3 public API has no transparent/webview bridge option | Decide separate window versus external browser; implement later |
 
@@ -38,7 +38,14 @@ is still needed before claiming that row DONE.
 `go test ./internal/voice -v` round-trips Opus frames and an Ogg/Opus stream. Capture, playback
 and CPU numbers are not measured yet.
 
-### Wails and htmx
+### htmx in Chromium
+
+Opened `/demo/live` in the real browser. The stream appended messages 1 through 14, kept
+`role="log"`, `aria-live="polite"` and `hx-ext="sse"`, and left focus on the "Back to the
+home page" link while new messages arrived. This proves the htmx transport and focus contract;
+the screen-reader announcement itself still needs NVDA/Narrator.
+
+### Wails
 
 `bin/morse.exe wails` starts the Wails v3.1.0 shell, loads the local HTTP server and logs
 WebView2 initialization. `bin/morse.exe wails -demo` loads `/demo/live` directly.
