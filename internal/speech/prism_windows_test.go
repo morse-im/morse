@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 )
 
 func TestPrismSpeaks(t *testing.T) {
@@ -32,6 +33,106 @@ func TestPrismSpeaks(t *testing.T) {
 		t.Logf("voices: %v", voices)
 	}
 	err = engine.Speak("MORSE speech test.", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPrismSpeechEngineControls(t *testing.T) {
+	path := os.Getenv("MORSE_PRISM_LIB")
+	if path == "" {
+		t.Skip("set MORSE_PRISM_LIB to a Prism shared library to run the speech-engine test")
+	}
+
+	engine, err := OpenBackend(path, "SAPI")
+	if err != nil {
+		t.Skipf("SAPI backend is unavailable: %v", err)
+	}
+	defer engine.Close()
+
+	t.Logf("Prism %s, backend %s, features=0x%x, all backends: %v",
+		engine.Version(), engine.BackendName(), engine.Features(), engine.Backends())
+	testPrismVoices(t, engine)
+	testPrismRateAndVolume(t, engine)
+	testPrismLifecycle(t, engine)
+}
+
+func testPrismVoices(t *testing.T, engine *Engine) {
+	t.Helper()
+	if engine.Features()&featureCountVoices == 0 {
+		return
+	}
+	voices, err := engine.Voices()
+	if errors.Is(err, ErrNotImplemented) {
+		t.Log("voice enumeration is not implemented by SAPI")
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("voices: %v", voices)
+	if len(voices) == 0 || engine.Features()&featureSetVoice == 0 {
+		return
+	}
+	err = engine.SetVoice(voices[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func testPrismRateAndVolume(t *testing.T, engine *Engine) {
+	t.Helper()
+	if engine.Features()&featureSetRate != 0 {
+		err := engine.SetRate(1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rate, rateErr := engine.Rate()
+		if rateErr != nil {
+			t.Fatal(rateErr)
+		}
+		t.Logf("rate: %.2f", rate)
+	}
+	if engine.Features()&featureSetVolume != 0 {
+		err := engine.SetVolume(0.5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		volume, volumeErr := engine.Volume()
+		if volumeErr != nil {
+			t.Fatal(volumeErr)
+		}
+		t.Logf("volume: %.2f", volume)
+	}
+}
+
+func testPrismLifecycle(t *testing.T, engine *Engine) {
+	t.Helper()
+	err := engine.Speak("MORSE speech engine controls.", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if engine.Features()&featureIsSpeaking != 0 {
+		speaking, speakingErr := engine.Speaking()
+		if speakingErr != nil {
+			t.Fatal(speakingErr)
+		}
+		t.Logf("speaking: %v", speaking)
+	}
+	if engine.Features()&featurePause != 0 {
+		err = engine.Pause()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if engine.Features()&featureResume != 0 {
+		err = engine.Resume()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	err = engine.Stop()
 	if err != nil {
 		t.Fatal(err)
 	}

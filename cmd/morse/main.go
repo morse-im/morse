@@ -27,7 +27,7 @@ func main() {
 		fmt.Println("morse", version)
 		return
 	}
-	if handleLogin(os.Args[1:]) {
+	if handleCommands(os.Args[1:]) {
 		return
 	}
 

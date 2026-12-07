@@ -69,6 +69,7 @@ type api struct {
 	backendFree func(uintptr)
 
 	backendName       func(uintptr) string
+	backendInitialize func(uintptr) int32
 	backendSpeak      func(uintptr, string, uint8) int32
 	backendStop       func(uintptr) int32
 	backendPause      func(uintptr) int32
@@ -86,11 +87,30 @@ type api struct {
 	backendVoiceName  func(uintptr, uintptr, **byte) int32
 	backendVoiceLang  func(uintptr, uintptr, **byte) int32
 
+	registryCount  func(uintptr) uintptr
+	registryIDAt   func(uintptr, uintptr) uint64
+	registryID     func(uintptr, string) uint64
+	registryName   func(uintptr, uint64) string
+	registryCreate func(uintptr, uint64) uintptr
+
 	errorString func(int32) string
 }
 
 // Open loads Prism from path and selects the best available backend.
 func Open(path string) (*Engine, error) {
+	return open(path, "")
+}
+
+// OpenBackend loads Prism and selects a backend by name, for example "SAPI" or
+// "NVDA". An empty name is equivalent to Open.
+func OpenBackend(path, name string) (*Engine, error) {
+	if name == "" {
+		return Open(path)
+	}
+	return open(path, name)
+}
+
+func open(path, backendName string) (*Engine, error) {
 	if path == "" {
 		return nil, ErrUnavailable
 	}
@@ -112,11 +132,11 @@ func Open(path string) (*Engine, error) {
 		return nil, errors.New("speech: prism_init returned NULL")
 	}
 
-	backend := binding.createBest(context)
-	if backend == 0 {
+	backend, err := selectBackend(binding, context, backendName)
+	if err != nil {
 		binding.shutdown(context)
 		closeLibrary(library)
-		return nil, errors.New("speech: no Prism speech backend is available")
+		return nil, err
 	}
 
 	return &Engine{
@@ -127,6 +147,31 @@ func Open(path string) (*Engine, error) {
 		name:     binding.backendName(backend),
 		features: binding.backendFeatures(backend),
 	}, nil
+}
+
+func selectBackend(binding *api, context uintptr, name string) (uintptr, error) {
+	if name == "" {
+		backend := binding.createBest(context)
+		if backend == 0 {
+			return 0, errors.New("speech: no Prism speech backend is available")
+		}
+		return backend, nil
+	}
+
+	id := binding.registryID(context, name)
+	if id == 0 {
+		return 0, fmt.Errorf("speech: Prism backend %q is not registered", name)
+	}
+	backend := binding.registryCreate(context, id)
+	if backend == 0 {
+		return 0, errors.New("speech: no Prism speech backend is available")
+	}
+	initErr := binding.err(binding.backendInitialize(backend))
+	if initErr != nil {
+		binding.backendFree(backend)
+		return 0, initErr
+	}
+	return backend, nil
 }
 
 // OpenDefault looks for Prism next to the executable or at MORSE_PRISM_LIB.
@@ -173,6 +218,24 @@ func (e *Engine) Version() string {
 // Features reports the active backend's capability bitmask.
 func (e *Engine) Features() uint64 {
 	return e.features
+}
+
+// Backends lists the backend names registered in this Prism context.
+func (e *Engine) Backends() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed || e.api.registryCount == nil {
+		return nil
+	}
+	count := int(e.api.registryCount(e.context))
+	names := make([]string, 0, count)
+	for index := range count {
+		id := e.api.registryIDAt(e.context, uintptr(index))
+		if id != 0 {
+			names = append(names, e.api.registryName(e.context, id))
+		}
+	}
+	return names
 }
 
 // IsScreenReader reports whether Prism selected a screen-reader backend.
@@ -483,6 +546,7 @@ func bind(library uintptr) (binding *api, err error) {
 	purego.RegisterLibFunc(&binding.createBest, library, "prism_registry_create_best")
 	purego.RegisterLibFunc(&binding.backendFree, library, "prism_backend_free")
 	purego.RegisterLibFunc(&binding.backendName, library, "prism_backend_name")
+	purego.RegisterLibFunc(&binding.backendInitialize, library, "prism_backend_initialize")
 	purego.RegisterLibFunc(&binding.backendSpeak, library, "prism_backend_speak")
 	purego.RegisterLibFunc(&binding.backendStop, library, "prism_backend_stop")
 	purego.RegisterLibFunc(&binding.backendPause, library, "prism_backend_pause")
@@ -499,6 +563,11 @@ func bind(library uintptr) (binding *api, err error) {
 	purego.RegisterLibFunc(&binding.backendCountVoice, library, "prism_backend_count_voices")
 	purego.RegisterLibFunc(&binding.backendVoiceName, library, "prism_backend_get_voice_name")
 	purego.RegisterLibFunc(&binding.backendVoiceLang, library, "prism_backend_get_voice_language")
+	purego.RegisterLibFunc(&binding.registryCount, library, "prism_registry_count")
+	purego.RegisterLibFunc(&binding.registryIDAt, library, "prism_registry_id_at")
+	purego.RegisterLibFunc(&binding.registryID, library, "prism_registry_id")
+	purego.RegisterLibFunc(&binding.registryName, library, "prism_registry_name")
+	purego.RegisterLibFunc(&binding.registryCreate, library, "prism_registry_create")
 	purego.RegisterLibFunc(&binding.errorString, library, "prism_error_string")
 	return binding, nil
 }
