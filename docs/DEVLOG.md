@@ -54,6 +54,15 @@ the commit history and tests carry the details.
 - **Proof:** `CGO_ENABLED=0 go build ./...` passes; with the Prism 0.18.4 Windows x64 library,
   `go test ./internal/speech -run TestPrismSpeaks -v` passes and reports backend NVDA.
 
+### Proved htmx 4 SSE with an accessible live region
+
+- **Why:** the chat view must receive messages without reloading and announce them without
+  stealing focus.
+- **What:** vendored htmx 4.0.2 and hx-sse, added `/demo/live` and `/demo/events`, and used a
+  `role="log"` live region with `aria-live="polite"` and append-only swaps.
+- **Proof:** `go test ./internal/ui -v` checks the rendered attributes, the
+  `text/event-stream` content type and the first streamed message.
+
 ### Credited prior art and widened CI
 
 - **Why:** respect the work MORSE learns from and keep every change verified with the best

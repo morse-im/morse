@@ -8,6 +8,8 @@ templ Layout(title string, content templ.Component) {
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
 			<title>{ title } — MORSE</title>
 			<link rel="stylesheet" href="/static/styles.css"/>
+			<script src="/static/htmx.min.js" defer></script>
+			<script src="/static/hx-sse.min.js" defer></script>
 		</head>
 		<body>
 			<a class="skip-link" href="#main">Skip to main content</a>

@@ -5,5 +5,5 @@ import "embed"
 
 // FS contains the static assets served at /static/.
 //
-//go:embed *.css
+//go:embed *.css *.js
 var FS embed.FS
