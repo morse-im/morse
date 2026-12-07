@@ -114,6 +114,7 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Ogg granule includes the Opus pre-skip; writes after EOS and close without EOS fail.
 - [x] Store rejects newer schemas, first-run DDL is idempotent and backfill respects 12 accounts.
 - [x] Prism cache verifies SHA-256; Prism version is cached before unload.
+- [x] `morse speech` links Prism into the production binary; CI checks the dependency edge.
 - [x] Terminal output sanitizes remote control and bidi characters.
 - [x] Release archives include the Prism MPL and htmx BSD licenses.
 - [x] Wails single-instance window pointer is synchronized; Mini App URLs are HTTP(S)-only.

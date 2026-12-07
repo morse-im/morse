@@ -12,6 +12,8 @@ func handleCommands(args []string) bool {
 		return handleChats(args)
 	case "accounts":
 		return handleAccounts(args)
+	case "speech":
+		return handleSpeech(args)
 	case "send":
 		return handleSend(args)
 	case "history":

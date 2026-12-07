@@ -96,12 +96,14 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 ## Layout
 
 - `cmd/morse/main.go` — CLI entrypoint; `serve`, `wails`, `login`, `chats`, `send`,
-  `history`, `accounts`, `version` and `help`; flags `-addr`, `-open`, `-log-dir`,
+  `history`, `accounts`, `speech`, `version` and `help`; flags `-addr`, `-open`, `-log-dir`,
   `-log-level`, `-demo`, `-miniapp-url` and `-shortcut`.
 - `cmd/morse/wails_windows.go` — Windows Wails v3 shell; loads the local server URL, adds tray and
   a global shortcut. `cmd/morse/wails_other.go` returns a clear error on other platforms.
 - `cmd/morse/login.go` — `morse login`, reads API credentials and the archive key from the
   environment and stores the Telegram session in the encrypted archive.
+- `cmd/morse/speech.go` — `morse speech`, links Prism into the production binary and reads text
+  aloud with the selected backend.
 - `internal/telegram` — gotd client, interactive Prompter and `session.Storage` backed by
   `internal/store`. gotgproto is deliberately not used; see ARCHITECTURE.
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
@@ -137,7 +139,7 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
   the `CI gate` job, never the individual matrix legs, CodeQL or dependency review.
 - Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
   squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
-- Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives,
+- Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes five archives,
   `checksums.txt`, a source archive and release notes. Builds use `-trimpath` and
   `-buildvcs=false`. See `docs/RELEASING.md`.
 - Latest stable Go release; `go.mod` currently pins Go 1.27.4. CI uses `check-latest`.

@@ -26,15 +26,8 @@ var version = "0.1.0-dev"
 
 //nolint:cyclop // top-level command dispatch is intentionally linear.
 func main() {
-	if len(os.Args) > 1 {
-		switch os.Args[1] {
-		case "version":
-			fmt.Println("morse", version)
-			return
-		case "help", "-h", "--help":
-			printUsage(os.Stdout)
-			return
-		}
+	if handleMeta(os.Args) {
+		return
 	}
 	if handleCommands(os.Args[1:]) {
 		return
@@ -70,16 +63,39 @@ func main() {
 		printUsage(os.Stderr)
 		os.Exit(2)
 	}
-
-	if wailsMode {
-		err = runWails(*addr, *logDir, *logLevel, *demo, *miniAppURL, *shortcut)
-	} else {
-		err = serve(*addr, *openWindow, *logDir, *logLevel)
+	if !wailsMode && (*demo || *miniAppURL != "" || *shortcut != "Ctrl+Alt+M") {
+		fmt.Fprintln(os.Stderr, "morse: -demo, -miniapp-url and -shortcut require the wails command")
+		os.Exit(2)
 	}
+
+	err = runApp(wailsMode, *addr, *openWindow, *logDir, *logLevel, *demo, *miniAppURL, *shortcut)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "morse:", err)
 		os.Exit(1)
 	}
+}
+
+func handleMeta(args []string) bool {
+	if len(args) < 2 {
+		return false
+	}
+	switch args[1] {
+	case "version":
+		fmt.Println("morse", version)
+		return true
+	case "help", "-h", "--help":
+		printUsage(os.Stdout)
+		return true
+	default:
+		return false
+	}
+}
+
+func runApp(wailsMode bool, addr string, openWindow bool, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
+	if wailsMode {
+		return runWails(addr, logDir, logLevel, demo, miniAppURL, shortcut)
+	}
+	return serve(addr, openWindow, logDir, logLevel)
 }
 
 func printUsage(out io.Writer) {
@@ -94,6 +110,7 @@ func printUsage(out io.Writer) {
 	_, _ = fmt.Fprintln(out, "  morse send [flags]            send one text message")
 	_, _ = fmt.Fprintln(out, "  morse history [flags]         print recent messages")
 	_, _ = fmt.Fprintln(out, "  morse accounts [flags]        list local accounts")
+	_, _ = fmt.Fprintln(out, "  morse speech [flags] [text]   read text aloud through Prism")
 	_, _ = fmt.Fprintln(out, "  morse version                 print the version")
 	_, _ = fmt.Fprintln(out, "  morse help                    show this help")
 	_, _ = fmt.Fprintln(out)
@@ -225,7 +242,7 @@ func sanitizedEnv() []string {
 	filtered := make([]string, 0, len(environment))
 	for _, entry := range environment {
 		key, _, _ := strings.Cut(entry, "=")
-		if strings.HasPrefix(key, "MORSE_") {
+		if strings.HasPrefix(strings.ToUpper(key), "MORSE_") {
 			continue
 		}
 		filtered = append(filtered, entry)
@@ -236,7 +253,17 @@ func sanitizedEnv() []string {
 func startBrowser(path string, args ...string) error {
 	cmd := exec.CommandContext(context.Background(), path, args...) //nolint:gosec // fixed candidate path.
 	cmd.Env = sanitizedEnv()
-	return cmd.Start()
+	startErr := cmd.Start()
+	if startErr != nil {
+		return startErr
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+func appExists(name string) bool {
+	probe := exec.CommandContext(context.Background(), "open", "-Ra", name) // #nosec G204 -- fixed app names.
+	return probe.Run() == nil
 }
 
 func openAppWindow(url string) error {
@@ -245,10 +272,10 @@ func openAppWindow(url string) error {
 		return openWindowsWindow(url)
 	case "darwin":
 		for _, app := range []string{"Microsoft Edge", "Google Chrome", "Chromium"} {
-			startErr := startBrowser("open", "-na", app, "--args", "--app="+url)
-			if startErr == nil {
-				return nil
+			if !appExists(app) {
+				continue
 			}
+			return startBrowser("open", "-na", app, "--args", "--app="+url)
 		}
 		return startBrowser("open", url)
 	default:

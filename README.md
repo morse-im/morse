@@ -149,6 +149,8 @@ go run ./cmd/morse send --peer @username --text-file message.txt
 go run ./cmd/morse history --peer @username --limit 20
 # List the local account registry (needs only the archive key):
 go run ./cmd/morse accounts
+# Read text aloud through Prism (Windows; uses the bundled DLLs):
+go run ./cmd/morse speech "MORSE speech test"
 ```
 
 Login, chats and the account registry are implemented; store behavior is unit-tested and CLI
@@ -163,11 +165,12 @@ MORSE uses the latest stable Go release. Verified against <https://go.dev/dl/> o
 
 ```sh
 go tool templ generate
-go build -trimpath -o morse ./cmd/morse
-./morse -open=false
+go build -trimpath -o bin/morse ./cmd/morse
+./bin/morse -open=false
 ```
 
-On Windows the output is `morse.exe`. Open `http://127.0.0.1:<port>` printed by the server,
+On Windows use `-o bin/morse.exe` and run `.inmorse.exe`; an explicit output name
+without `.exe` is kept literally. Open `http://127.0.0.1:<port>` printed by the server,
 run without `-open=false` to open a browser window, or run `morse wails` for the native shell.
 
 Run the checks locally with:
