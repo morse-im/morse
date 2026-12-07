@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -40,6 +41,13 @@ func readKey() ([]byte, error) {
 		keyFile := strings.TrimSpace(os.Getenv("MORSE_DB_KEY_FILE"))
 		if keyFile == "" {
 			return nil, errors.New("MORSE_DB_KEY or MORSE_DB_KEY_FILE is required")
+		}
+		info, statErr := os.Stat(keyFile) //nolint:gosec // path is explicitly supplied by the user.
+		if statErr != nil {
+			return nil, fmt.Errorf("read MORSE_DB_KEY_FILE: %w", statErr)
+		}
+		if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+			return nil, fmt.Errorf("MORSE_DB_KEY_FILE must not be readable by group or others; run chmod 600 %s", keyFile)
 		}
 		data, readErr := os.ReadFile(keyFile) //nolint:gosec // path is explicitly supplied by the user.
 		if readErr != nil {

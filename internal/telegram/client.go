@@ -100,6 +100,13 @@ func Run(ctx context.Context, cfg Config, fn func(context.Context, *tg.Client, *
 	if fn == nil {
 		return errors.New("telegram: callback is required")
 	}
+	if cfg.Store == nil {
+		return errors.New("telegram: encrypted store is required")
+	}
+	_, sessionErr := cfg.Store.LoadSession(ctx, cfg.AccountID)
+	if sessionErr != nil {
+		return fmt.Errorf("telegram: no session for account %q; run morse login --account %s: %w", cfg.AccountID, cfg.AccountID, sessionErr)
+	}
 	return runClient(ctx, cfg, func(ctx context.Context, client *telegram.Client) error {
 		self, err := client.Self(ctx)
 		if err != nil {

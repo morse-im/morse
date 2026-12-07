@@ -36,6 +36,11 @@ func runLogin(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	existing, err := ensureAccountSlot(ctx, database, *accountID)
+	if err != nil {
+		return err
+	}
+
 	account, err := telegram.Login(ctx, telegram.Config{
 		APIID:      credentials.APIID,
 		APIHash:    credentials.APIHash,
@@ -55,10 +60,29 @@ func runLogin(args []string) error {
 		Username:    account.User.Username,
 	})
 	if err != nil {
+		if !existing {
+			_ = database.DeleteSession(ctx, *accountID)
+		}
 		return err
 	}
 	fmt.Printf("Signed in as %s (id %d, account %q)\n", displayName(account), account.User.ID, *accountID)
 	return nil
+}
+
+func ensureAccountSlot(ctx context.Context, database *store.Store, accountID string) (bool, error) {
+	accounts, err := database.ListAccounts(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, candidate := range accounts {
+		if candidate.ID == accountID {
+			return true, nil
+		}
+	}
+	if len(accounts) >= 12 {
+		return false, store.ErrAccountLimit
+	}
+	return false, nil
 }
 
 func displayName(account *telegram.Account) string {
