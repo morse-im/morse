@@ -188,7 +188,8 @@ docs/               architecture, accessibility, plan and decisions
 
 ## Documentation
 
-- [Plan](docs/PLAN.md) — scope, phases, risks and open questions
+- [CI](docs/CI.md) - path filters, required gate and local checks
+- [Plan](docs/PLAN.md) - scope, phases, risks and open questions
 - [Development log](docs/DEVLOG.md) — what changed and how it was verified
 - [Architecture](docs/ARCHITECTURE.md) — the decisions behind the client
 - [Accessibility](docs/ACCESSIBILITY.md) — the contract every feature must meet
