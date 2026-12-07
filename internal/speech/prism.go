@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 )
@@ -20,13 +21,40 @@ import (
 // ErrUnavailable means no Prism library could be loaded.
 var ErrUnavailable = errors.New("speech: Prism is unavailable")
 
+// ErrNotImplemented means the active backend does not expose the requested
+// capability. Screen readers commonly omit rate, volume and voice controls.
+var ErrNotImplemented = errors.New("speech: not implemented by the active backend")
+
+const (
+	featureSpeak          uint64 = 1 << 2
+	featureOutput         uint64 = 1 << 5
+	featureIsSpeaking     uint64 = 1 << 6
+	featureStop           uint64 = 1 << 7
+	featurePause          uint64 = 1 << 8
+	featureResume         uint64 = 1 << 9
+	featureSetVolume      uint64 = 1 << 10
+	featureGetVolume      uint64 = 1 << 11
+	featureSetRate        uint64 = 1 << 12
+	featureGetRate        uint64 = 1 << 13
+	featureCountVoices    uint64 = 1 << 17
+	featureGetVoiceName   uint64 = 1 << 18
+	featureGetVoiceLang   uint64 = 1 << 19
+	featureGetVoice       uint64 = 1 << 20
+	featureSetVoice       uint64 = 1 << 21
+	featureIsScreenReader uint64 = 1 << 56
+	featureIsSpeechEngine uint64 = 1 << 57
+
+	prismErrorNotImplemented int32 = 3
+)
+
 // Engine owns a Prism context and the best available backend.
 type Engine struct {
-	api     *api
-	library uintptr
-	context uintptr
-	backend uintptr
-	name    string
+	api      *api
+	library  uintptr
+	context  uintptr
+	backend  uintptr
+	name     string
+	features uint64
 
 	mu     sync.Mutex
 	closed bool
@@ -52,7 +80,13 @@ type api struct {
 	backendGetVolume  func(uintptr, *float32) int32
 	backendSetVoice   func(uintptr, uintptr) int32
 	backendGetVoice   func(uintptr, *uintptr) int32
-	errorString       func(int32) string
+	backendOutput     func(uintptr, string, uint8) int32
+	backendFeatures   func(uintptr) uint64
+	backendCountVoice func(uintptr, *uintptr) int32
+	backendVoiceName  func(uintptr, uintptr, **byte) int32
+	backendVoiceLang  func(uintptr, uintptr, **byte) int32
+
+	errorString func(int32) string
 }
 
 // Open loads Prism from path and selects the best available backend.
@@ -86,11 +120,12 @@ func Open(path string) (*Engine, error) {
 	}
 
 	return &Engine{
-		api:     binding,
-		library: library,
-		context: context,
-		backend: backend,
-		name:    binding.backendName(backend),
+		api:      binding,
+		library:  library,
+		context:  context,
+		backend:  backend,
+		name:     binding.backendName(backend),
+		features: binding.backendFeatures(backend),
 	}, nil
 }
 
@@ -135,15 +170,93 @@ func (e *Engine) Version() string {
 	return e.api.versionString()
 }
 
-// Speak sends text to the active backend. When interrupt is true, current
-// speech is stopped first.
+// Features reports the active backend's capability bitmask.
+func (e *Engine) Features() uint64 {
+	return e.features
+}
+
+// IsScreenReader reports whether Prism selected a screen-reader backend.
+func (e *Engine) IsScreenReader() bool {
+	return e.features&featureIsScreenReader != 0
+}
+
+// IsSpeechEngine reports whether Prism selected a standalone TTS backend.
+func (e *Engine) IsSpeechEngine() bool {
+	return e.features&featureIsSpeechEngine != 0
+}
+
+// Voice describes one backend voice.
+type Voice struct {
+	ID       int
+	Name     string
+	Language string
+}
+
+// Voices lists the backend voices. Screen readers usually return
+// ErrNotImplemented because they own their voice selection.
+func (e *Engine) Voices() ([]Voice, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed {
+		return nil, ErrUnavailable
+	}
+	if e.features&featureCountVoices == 0 || e.features&featureGetVoiceName == 0 {
+		return nil, ErrNotImplemented
+	}
+
+	var count uintptr
+	err := e.api.err(e.api.backendCountVoice(e.backend, &count))
+	if err != nil {
+		return nil, err
+	}
+	voices := make([]Voice, 0, count)
+	for index := uintptr(0); index < count; index++ {
+		var name *byte
+		err = e.api.err(e.api.backendVoiceName(e.backend, index, &name))
+		if err != nil {
+			return nil, err
+		}
+		voice := Voice{ID: int(index), Name: cString(name)}
+		if e.features&featureGetVoiceLang != 0 {
+			var language *byte
+			if e.api.backendVoiceLang(e.backend, index, &language) == 0 {
+				voice.Language = cString(language)
+			}
+		}
+		voices = append(voices, voice)
+	}
+	return voices, nil
+}
+
+// Speak sends text to the active backend. Screen readers receive it through
+// prism_backend_output so braille output is included.
 func (e *Engine) Speak(text string, interrupt bool) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featureIsScreenReader != 0 && e.features&featureOutput != 0 {
+		return e.api.err(e.api.backendOutput(e.backend, text, boolByte(interrupt)))
+	}
+	if e.features&featureSpeak == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendSpeak(e.backend, text, boolByte(interrupt)))
+}
+
+// Output sends text through the backend's output channel, which may include
+// speech and braille. It is intended for screen-reader backends.
+func (e *Engine) Output(text string, interrupt bool) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.closed {
+		return ErrUnavailable
+	}
+	if e.features&featureOutput == 0 {
+		return ErrNotImplemented
+	}
+	return e.api.err(e.api.backendOutput(e.backend, text, boolByte(interrupt)))
 }
 
 // Stop stops current speech.
@@ -152,6 +265,9 @@ func (e *Engine) Stop() error {
 	defer e.mu.Unlock()
 	if e.closed {
 		return ErrUnavailable
+	}
+	if e.features&featureStop == 0 {
+		return ErrNotImplemented
 	}
 	return e.api.err(e.api.backendStop(e.backend))
 }
@@ -163,6 +279,9 @@ func (e *Engine) Pause() error {
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featurePause == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendPause(e.backend))
 }
 
@@ -173,6 +292,9 @@ func (e *Engine) Resume() error {
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featureResume == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendResume(e.backend))
 }
 
@@ -182,6 +304,9 @@ func (e *Engine) Speaking() (bool, error) {
 	defer e.mu.Unlock()
 	if e.closed {
 		return false, ErrUnavailable
+	}
+	if e.features&featureIsSpeaking == 0 {
+		return false, ErrNotImplemented
 	}
 	var speaking uint8
 	err := e.api.err(e.api.backendIsSpeaking(e.backend, &speaking))
@@ -198,6 +323,9 @@ func (e *Engine) SetRate(rate float32) error {
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featureSetRate == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendSetRate(e.backend, rate))
 }
 
@@ -207,6 +335,9 @@ func (e *Engine) Rate() (float32, error) {
 	defer e.mu.Unlock()
 	if e.closed {
 		return 0, ErrUnavailable
+	}
+	if e.features&featureGetRate == 0 {
+		return 0, ErrNotImplemented
 	}
 	var rate float32
 	err := e.api.err(e.api.backendGetRate(e.backend, &rate))
@@ -223,6 +354,9 @@ func (e *Engine) SetVolume(volume float32) error {
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featureSetVolume == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendSetVolume(e.backend, volume))
 }
 
@@ -232,6 +366,9 @@ func (e *Engine) Volume() (float32, error) {
 	defer e.mu.Unlock()
 	if e.closed {
 		return 0, ErrUnavailable
+	}
+	if e.features&featureGetVolume == 0 {
+		return 0, ErrNotImplemented
 	}
 	var volume float32
 	err := e.api.err(e.api.backendGetVolume(e.backend, &volume))
@@ -248,6 +385,9 @@ func (e *Engine) SetVoice(id int) error {
 	if e.closed {
 		return ErrUnavailable
 	}
+	if e.features&featureSetVoice == 0 {
+		return ErrNotImplemented
+	}
 	return e.api.err(e.api.backendSetVoice(e.backend, uintptr(id)))
 }
 
@@ -257,6 +397,9 @@ func (e *Engine) Voice() (int, error) {
 	defer e.mu.Unlock()
 	if e.closed {
 		return 0, ErrUnavailable
+	}
+	if e.features&featureGetVoice == 0 {
+		return 0, ErrNotImplemented
 	}
 	var id uintptr
 	err := e.api.err(e.api.backendGetVoice(e.backend, &id))
@@ -274,6 +417,9 @@ func (e *Engine) Close() error {
 		return nil
 	}
 	e.closed = true
+	if e.features&featureStop != 0 {
+		_ = e.api.backendStop(e.backend)
+	}
 	e.api.backendFree(e.backend)
 	e.api.shutdown(e.context)
 	closeLibrary(e.library)
@@ -291,10 +437,31 @@ func (a *api) err(code int32) error {
 	if a.errorString != nil {
 		message = a.errorString(code)
 	}
+	if code == prismErrorNotImplemented {
+		if message == "" {
+			return ErrNotImplemented
+		}
+		return fmt.Errorf("%w: %s", ErrNotImplemented, message)
+	}
 	if message == "" {
 		message = fmt.Sprintf("Prism error %d", code)
 	}
 	return fmt.Errorf("speech: %s", message)
+}
+
+// cString copies a NUL-terminated C string owned by Prism.
+// The pointer arithmetic follows purego's own cString implementation.
+//
+//nolint:gosec // G103 is the required, audited boundary for a C string.
+func cString(value *byte) string {
+	if value == nil {
+		return ""
+	}
+	length := 0
+	for *(*byte)(unsafe.Add(unsafe.Pointer(value), uintptr(length))) != 0 {
+		length++
+	}
+	return string(unsafe.Slice(value, length))
 }
 
 // bind registers every function pointer. A named return is required so the
@@ -327,6 +494,11 @@ func bind(library uintptr) (binding *api, err error) {
 	purego.RegisterLibFunc(&binding.backendGetVolume, library, "prism_backend_get_volume")
 	purego.RegisterLibFunc(&binding.backendSetVoice, library, "prism_backend_set_voice")
 	purego.RegisterLibFunc(&binding.backendGetVoice, library, "prism_backend_get_voice")
+	purego.RegisterLibFunc(&binding.backendOutput, library, "prism_backend_output")
+	purego.RegisterLibFunc(&binding.backendFeatures, library, "prism_backend_get_features")
+	purego.RegisterLibFunc(&binding.backendCountVoice, library, "prism_backend_count_voices")
+	purego.RegisterLibFunc(&binding.backendVoiceName, library, "prism_backend_get_voice_name")
+	purego.RegisterLibFunc(&binding.backendVoiceLang, library, "prism_backend_get_voice_language")
 	purego.RegisterLibFunc(&binding.errorString, library, "prism_error_string")
 	return binding, nil
 }

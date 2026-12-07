@@ -3,6 +3,7 @@
 package speech
 
 import (
+	"errors"
 	"os"
 	"testing"
 )
@@ -19,7 +20,17 @@ func TestPrismSpeaks(t *testing.T) {
 	}
 	defer engine.Close()
 
-	t.Logf("Prism %s, backend %s", engine.Version(), engine.BackendName())
+	t.Logf("Prism %s, backend %s, screen reader=%v, features=0x%x",
+		engine.Version(), engine.BackendName(), engine.IsScreenReader(), engine.Features())
+	voices, err := engine.Voices()
+	switch {
+	case errors.Is(err, ErrNotImplemented):
+		t.Log("voice enumeration is not implemented by this backend")
+	case err != nil:
+		t.Fatal(err)
+	default:
+		t.Logf("voices: %v", voices)
+	}
 	err = engine.Speak("MORSE speech test.", true)
 	if err != nil {
 		t.Fatal(err)
