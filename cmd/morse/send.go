@@ -79,7 +79,7 @@ func runSend(args []string) error {
 	if err != nil {
 		return err
 	}
-	database, err := openArchive(*databasePath, credentials.Key)
+	database, err := openExistingArchive(*databasePath, credentials.Key)
 	if err != nil {
 		return err
 	}

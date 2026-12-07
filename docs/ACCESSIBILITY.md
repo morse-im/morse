@@ -62,6 +62,9 @@ The target is WCAG 2.2 AA as a floor, plus the practical behavior described belo
 
 ## Speech output
 
+This is the target contract for the UI. The current read-aloud path is the `morse speech` CLI;
+the browser/Wails controls are planned.
+
 - Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
 - Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.
 - Read-aloud never replaces or fights with the screen reader.

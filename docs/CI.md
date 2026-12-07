@@ -30,7 +30,8 @@ code path.
 The filters live at the top of [.github/workflows/ci.yml](../.github/workflows/ci.yml):
 
 - `code`: Go, templ, web assets, module files, scripts, bundled binaries, PowerShell/shell
-  files, lint and release configuration.
+  files, lint/release configuration, `.gitignore`, `.gitattributes`, CODEOWNERS, issue-template
+  config and Dependabot config.
 - `docs`: Markdown, documentation assets, LICENSE, NOTICE and the Markdown lint config.
 - `workflows`: GitHub workflow and local action files.
 
@@ -42,7 +43,8 @@ its expected-result check, and the `docs/CI.md` matrix.
 
 CI uses one group per ref and `cancel-in-progress: false`. The running run is never cancelled.
 GitHub keeps at most one pending run and may replace it when a newer run is queued, so do not
-treat the queue as durable.
+treat the queue as durable. The gate also fails when a change matches none of the code, docs or
+workflow categories.
 
 ## Branch protection
 

@@ -24,6 +24,7 @@ try {
         Select-Object -First 1
     if (-not $prism) { throw "release prism.dll not found in $Zip" }
     $bin = $prism.DirectoryName
+    $releaseRoot = Split-Path -Parent $bin
     $allowed = @("prism.dll", "SpeechCore.dll", "SRAL.dll", "tolk.dll", "UniversalSpeech.dll")
     $unexpected = Get-ChildItem $bin -Filter *.dll |
         Where-Object { $_.Name -notin $allowed }
@@ -35,10 +36,9 @@ try {
         if (-not (Test-Path -LiteralPath $source)) { throw "required Prism file missing: $name" }
         Copy-Item -LiteralPath $source -Destination (Join-Path $stage $name) -Force
     }
-    $license = Get-ChildItem $work -Recurse -Filter LICENSE |
-        Where-Object { $_.DirectoryName -match 'prism' } |
-        Select-Object -First 1
-    if ($license) { Copy-Item $license.FullName (Join-Path $stage "LICENSE") -Force }
+    $license = Get-ChildItem $releaseRoot -File -Filter "LICENSE*" | Select-Object -First 1
+    if (-not $license) { throw "Prism release LICENSE not found next to $bin" }
+    Copy-Item -LiteralPath $license.FullName -Destination (Join-Path $stage "LICENSE") -Force
     [IO.File]::WriteAllText((Join-Path $stage "VERSION"), $Version, (New-Object System.Text.UTF8Encoding($false)))
     $sums = [string[]]@(foreach ($name in $allowed) {
         $hash = (Get-FileHash -LiteralPath (Join-Path $stage $name) -Algorithm SHA256).Hash
@@ -47,12 +47,19 @@ try {
     [IO.File]::WriteAllText((Join-Path $stage "SHA256SUMS"), ([string]::Join([char]10, $sums) + [char]10), (New-Object System.Text.UTF8Encoding($false)))
 
     $managed = @($allowed) + @("VERSION", "SHA256SUMS", "LICENSE")
-    $existing = Get-ChildItem $target -File | Where-Object { $_.Name -in $managed }
-    foreach ($file in $existing) {
-        Move-Item -LiteralPath $file.FullName -Destination (Join-Path $backup $file.Name) -Force
-    }
+    $installed = $false
     try {
+        $existing = Get-ChildItem $target -File | Where-Object { $_.Name -in $managed }
+        foreach ($file in $existing) {
+            Move-Item -LiteralPath $file.FullName -Destination (Join-Path $backup $file.Name) -Force
+        }
         Copy-Item -Path (Join-Path $stage "*") -Destination $target -Force
+        foreach ($name in $managed) {
+            if (-not (Test-Path -LiteralPath (Join-Path $target $name))) {
+                throw "installed Prism file missing: $name"
+            }
+        }
+        $installed = $true
     } catch {
         foreach ($file in Get-ChildItem $target -File | Where-Object { $_.Name -in $managed }) {
             Remove-Item -LiteralPath $file.FullName -Force
@@ -62,6 +69,7 @@ try {
         }
         throw
     }
+    if (-not $installed) { throw "Prism installation did not complete" }
     Write-Output "Updated Prism to $Version in $target"
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue

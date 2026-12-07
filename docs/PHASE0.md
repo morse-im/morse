@@ -7,7 +7,7 @@ a substitute for the manual screen-reader check.
 
 | Item | Status | Evidence | Remaining |
 | --- | --- | --- | --- |
-| Prism through purego | DONE | Bundled 0.18.4 loads and speaks; NVDA and SAPI controls tested; `morse speech` links the package into the production binary | UI read-aloud endpoint and manual NVDA/Narrator pass remain |
+| Prism through purego | DONE | Bundled 0.18.4 loads; speech and NVDA/SAPI controls verified manually; `morse speech` links the package into the production binary | UI read-aloud endpoint and manual NVDA/Narrator pass remain |
 | Encrypted SQLite | DONE | DB and open-WAL plaintext scans, wrong-key rejection, restart, `temp_store=MEMORY` | VFS temp-file bytes are not directly tested; tracked in BACKLOG |
 | Pure-Go Opus codec/Ogg | PARTIAL | Encoder/decoder round-trip and Ogg/Opus container | Encoder lookahead flush, capture, playback and CPU are Phase 4 work |
 | Wails window + SSE | PARTIAL | Shell smoke test; `morse wails -demo`; local SSE page tests | Wails window with live SSE under NVDA/Narrator |
@@ -20,10 +20,14 @@ a substitute for the manual screen-reader check.
 ### Prism
 
 ```powershell
-go test ./internal/speech -run TestPrism -v
+go test ./internal/speech -run TestPrismBundled -v
+$env:MORSE_PRISM_SPEAK = "1"
+go test ./internal/speech -run TestPrismBundledSpeaks -v
+Remove-Item Env:MORSE_PRISM_SPEAK
 ```
 
-Observed: bundled Prism 0.18.4 extracts and speaks with `MORSE_PRISM_LIB` unset; NVDA
+Observed: bundled Prism 0.18.4 extracts and speaks with `MORSE_PRISM_LIB` unset in the manual
+and opt-in speech runs; NVDA
 backend `features=0x1000000000000b5`; SAPI backend lists voices, sets rate and volume, reports
 speaking, pauses, resumes and stops. NVDA correctly returns `NOT_IMPLEMENTED` for controls it
 does not expose. The `morse speech` command imports `internal/speech` and therefore embeds the

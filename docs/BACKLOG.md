@@ -118,8 +118,14 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] `morse speech` links Prism into the production binary; CI checks the dependency edge.
 - [x] Terminal output sanitizes remote control and bidi characters.
 - [x] Release archives include the Prism MPL and htmx BSD licenses.
-- [x] Wails single-instance window pointer is synchronized; Mini App URLs are HTTP(S)-only.
+- [x] Wails single-instance window pointer is synchronized; Mini App URLs are HTTP(S)-only;
+  Wails strips MORSE_* secrets, propagates local-server failure, and rejects -open=false.
 - [x] send -text-file avoids private text in process arguments.
+- [x] Store and log files are tightened to owner-only permissions on Unix.
+- [x] Release archives include a generated third-party notice bundle; embedded DLL checksums are
+  no longer shipped without the DLLs.
+- [ ] Wails with a fixed occupied -addr fails before single-instance focus; use the default
+  ephemeral port when relying on second-instance focus.
 - [ ] Flush the Opus encoder lookahead so the final 312 input samples are not trimmed.
 - [ ] Test Prism cache extraction under two concurrent instances and a locked DLL.
 - [ ] Implement Windows notification worker without the known COM RoInitialize thread-mode error.

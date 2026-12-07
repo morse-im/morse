@@ -176,10 +176,14 @@ to the screen reader. MORSE reads the backend feature mask and hides or disables
 the backend does not implement. Screen-reader announcements use `prism_backend_output` (speech
 plus braille); standalone TTS backends use `prism_backend_speak`.
 
+The read-aloud behaviour above is the target contract. The current UI exposes speech through
+the `morse speech` CLI only; the browser/Wails read-aloud controls are planned.
+
 ## Accessibility architecture
 
-The current shell implements the landmarks, skip link, focus styles and the demo log. Roving
-tabindex, dialogs, the composer and the full announcement pipeline are planned.
+The current shell implements the header, navigation, main and footer landmarks, skip link,
+focus styles and the demo log. Roving tabindex, dialogs, the composer and the full announcement
+pipeline are planned.
 
 - Landmarks and a correct heading outline on every page.
 - A skip link to the main content.

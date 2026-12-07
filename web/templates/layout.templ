@@ -20,6 +20,13 @@ templ Layout(title string, content templ.Component) {
 					<span class="tagline">Message-Oriented Relay &amp; Speech Engine</span>
 				</p>
 			</header>
+			<nav class="site-nav" aria-label="Primary">
+				<ul>
+					<li><a href="/">Home</a></li>
+					<li><a href="/demo/live">Live updates demo</a></li>
+					<li><a href="/#project-heading">Project</a></li>
+				</ul>
+			</nav>
 			<main id="main" tabindex="-1" aria-label="Main content">
 				@content
 			</main>

@@ -2,6 +2,10 @@ version: 2
 
 project_name: morse
 
+before:
+  hooks:
+    - bash scripts/third-party-licenses.sh > THIRD_PARTY_LICENSES.txt
+
 builds:
   - id: morse
     main: ./cmd/morse
@@ -41,8 +45,8 @@ archives:
       - README.md
       - docs/*
       - internal/speech/binaries/LICENSE
-      - internal/speech/binaries/SHA256SUMS
       - web/static/LICENSE.htmx
+      - THIRD_PARTY_LICENSES.txt
 
 source:
   enabled: true

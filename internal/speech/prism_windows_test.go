@@ -36,6 +36,23 @@ func TestPrismBundled(t *testing.T) {
 	}
 }
 
+func TestPrismBundledSpeaks(t *testing.T) {
+	if os.Getenv("MORSE_PRISM_SPEAK") != "1" {
+		t.Skip("set MORSE_PRISM_SPEAK=1 to speak through the embedded bundle")
+	}
+	t.Setenv("MORSE_PRISM_LIB", "")
+	engine, err := OpenDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = engine.CloseWithoutStop() }()
+	err = engine.Speak("MORSE bundled Prism speech test.", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+}
+
 func TestPrismSpeaks(t *testing.T) {
 	path := os.Getenv("MORSE_PRISM_LIB")
 	if path == "" {

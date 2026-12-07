@@ -27,8 +27,8 @@ rest of the app usable.
 ## Why embedding
 
 - A portable ZIP works without loose DLLs.
-- The bundled copy's version is part of the build and is checked by `TestPrismBundled`; adjacent
-  or `MORSE_PRISM_LIB` override libraries are not version-checked.
+- The bundled copy's version is checked by `TestPrismBundled` when a Prism backend is
+  available; adjacent or `MORSE_PRISM_LIB` override libraries are not version-checked.
 - The cache path is versioned, so an upgrade cannot overwrite a DLL that Windows has loaded.
 
 ## Updating
@@ -52,7 +52,9 @@ rest of the app usable.
    go test ./internal/speech -run TestPrismBundled -v
    ```
 
-   The bundled test must report the new version and speak with `MORSE_PRISM_LIB` unset.
+   `TestPrismBundled` must report the new version and feature mask with `MORSE_PRISM_LIB` unset.
+  For a bundled speech smoke test, set `MORSE_PRISM_SPEAK=1`; for the manual test, run
+  `morse speech` with `MORSE_PRISM_LIB` unset.
 7. Commit the DLLs, `VERSION`, `SHA256SUMS`, `LICENSE`, version constant and binding changes
    together.
 

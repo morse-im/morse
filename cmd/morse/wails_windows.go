@@ -16,6 +16,7 @@ import (
 )
 
 func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
+	stripMorseEnvironment()
 	logger, closeLogger, err := newWailsLogger(logDir, logLevel)
 	if err != nil {
 		return err
@@ -37,25 +38,10 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 
 	var window *application.WebviewWindow
 	var windowMu sync.Mutex
-	app := application.New(application.Options{
-		Name:        "MORSE",
-		Description: "Screen-reader-first Telegram client",
-		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "com.morse-im.morse",
-			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
-				logger.Info().Int("args_count", len(data.Args)).Msg("second instance requested focus")
-				windowMu.Lock()
-				current := window
-				windowMu.Unlock()
-				if current != nil {
-					current.Show()
-					current.Focus()
-				}
-			},
-		},
-	})
+	app := newWailsApp(logger, &window, &windowMu)
 
-	go watchLocalServer(app, local, logger)
+	serverFailures := make(chan error, 1)
+	go watchLocalServer(app, local, logger, serverFailures)
 
 	createdWindow := newWailsWindow(app, windowURL)
 	windowMu.Lock()
@@ -71,8 +57,50 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 		logger.Error().Err(err).Msg("Wails shell stopped")
 		return fmt.Errorf("wails: %w", err)
 	}
+	serveErr := wailsServerError(serverFailures)
+	if serveErr != nil {
+		return fmt.Errorf("wails: local server: %w", serveErr)
+	}
 	logger.Info().Msg("Wails shell stopped")
 	return nil
+}
+
+func newWailsApp(logger *logging.Logger, window **application.WebviewWindow, mu *sync.Mutex) *application.App {
+	return application.New(application.Options{
+		Name:        "MORSE",
+		Description: "Screen-reader-first Telegram client",
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "com.morse-im.morse",
+			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
+				logger.Info().Int("args_count", len(data.Args)).Msg("second instance requested focus")
+				mu.Lock()
+				current := *window
+				mu.Unlock()
+				if current != nil {
+					current.Show()
+					current.Focus()
+				}
+			},
+		},
+	})
+}
+
+func wailsServerError(failures <-chan error) error {
+	select {
+	case serveErr := <-failures:
+		return serveErr
+	default:
+		return nil
+	}
+}
+
+func stripMorseEnvironment() {
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(strings.ToUpper(key), "MORSE_") {
+			_ = os.Unsetenv(key)
+		}
+	}
 }
 
 func newWailsLogger(logDir, logLevel string) (*logging.Logger, func(), error) {
@@ -88,12 +116,13 @@ func newWailsLogger(logDir, logLevel string) (*logging.Logger, func(), error) {
 	}, nil
 }
 
-func watchLocalServer(app *application.App, local *localServer, logger *logging.Logger) {
+func watchLocalServer(app *application.App, local *localServer, logger *logging.Logger, failed chan<- error) {
 	serveErr := <-local.errors
 	if serveErr == nil || errors.Is(serveErr, http.ErrServerClosed) {
 		return
 	}
 	logger.Error().Err(serveErr).Msg("local server stopped unexpectedly")
+	failed <- serveErr
 	app.Quit()
 }
 

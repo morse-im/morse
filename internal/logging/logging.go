@@ -62,12 +62,14 @@ func defaultInt(value, fallback int) int {
 	return value
 }
 
-func tightenPermissions(dir, logPath string) error {
-	err := os.Chmod(dir, 0o700) // #nosec G302 -- 0700 is not group/world accessible.
-	if err != nil {
-		return fmt.Errorf("logging: tighten directory permissions: %w", err)
+func tightenPermissions(dir, logPath string, created bool) error {
+	if created {
+		err := os.Chmod(dir, 0o700) // #nosec G302 -- 0700 is not group/world accessible.
+		if err != nil {
+			return fmt.Errorf("logging: tighten directory permissions: %w", err)
+		}
 	}
-	err = os.Chmod(logPath, 0o600) // #nosec G302 -- 0600 is the restrictive mode.
+	err := os.Chmod(logPath, 0o600) // #nosec G302 -- 0600 is the restrictive mode.
 	if err != nil {
 		return fmt.Errorf("logging: tighten log permissions: %w", err)
 	}
@@ -80,6 +82,8 @@ func New(cfg Config) (*Logger, error) {
 	if cfg.Dir == "" {
 		return nil, errors.New("logging: directory is required")
 	}
+	_, statErr := os.Stat(cfg.Dir)
+	created := errors.Is(statErr, os.ErrNotExist)
 	err := os.MkdirAll(cfg.Dir, 0o700)
 	if err != nil {
 		return nil, fmt.Errorf("logging: create directory: %w", err)
@@ -102,7 +106,7 @@ func New(cfg Config) (*Logger, error) {
 	if probeErr != nil {
 		return nil, probeErr
 	}
-	chmodErr := tightenPermissions(cfg.Dir, logPath)
+	chmodErr := tightenPermissions(cfg.Dir, logPath, created)
 	if chmodErr != nil {
 		return nil, chmodErr
 	}

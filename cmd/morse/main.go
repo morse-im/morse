@@ -67,6 +67,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "morse: -demo, -miniapp-url and -shortcut require the wails command")
 		os.Exit(2)
 	}
+	if wailsMode && !*openWindow {
+		fmt.Fprintln(os.Stderr, "morse: -open=false is not supported with the wails command; use the tray to hide it")
+		os.Exit(2)
+	}
 
 	err = runApp(wailsMode, *addr, *openWindow, *logDir, *logLevel, *demo, *miniAppURL, *shortcut)
 	if err != nil {
@@ -266,8 +270,14 @@ func startBrowser(path string, args ...string) error {
 	return nil
 }
 
+const (
+	darwinOpen = "/usr/bin/open"
+	linuxOpen  = "/usr/bin/xdg-open"
+)
+
 func appExists(name string) bool {
-	probe := exec.CommandContext(context.Background(), "open", "-Ra", name) // #nosec G204 -- fixed app names.
+	probe := exec.CommandContext(context.Background(), darwinOpen, "-Ra", name) // #nosec G204 -- fixed app names.
+	probe.Env = sanitizedEnv()
 	return probe.Run() == nil
 }
 
@@ -280,17 +290,16 @@ func openAppWindow(url string) error {
 			if !appExists(app) {
 				continue
 			}
-			return startBrowser("open", "-na", app, "--args", "--app="+url)
+			return startBrowser(darwinOpen, "-na", app, "--args", "--app="+url)
 		}
-		return startBrowser("open", url)
+		return startBrowser(darwinOpen, url)
 	default:
-		for _, name := range []string{"google-chrome", "chromium", "chromium-browser"} {
-			path, lookErr := exec.LookPath(name)
-			if lookErr == nil {
+		for _, path := range []string{"/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/microsoft-edge"} {
+			if findExecutable([]string{path}) != "" {
 				return startBrowser(path, "--app="+url, "--new-window")
 			}
 		}
-		return startBrowser("xdg-open", url)
+		return startBrowser(linuxOpen, url)
 	}
 }
 

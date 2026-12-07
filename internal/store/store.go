@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"sync"
 
@@ -67,7 +68,28 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		_ = store.Close()
 		return nil, err
 	}
+	err = tightenArchiveFiles(cfg.Path)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
 	return store, nil
+}
+
+func tightenArchiveFiles(path string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		err := os.Chmod(path+suffix, 0o600) // #nosec G302 -- 0600 is the restrictive archive mode.
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("store: tighten archive permissions: %w", err)
+		}
+	}
+	return nil
 }
 
 func validateConfig(cfg Config) (crypto.Cipher, int, error) {
@@ -189,6 +211,12 @@ func (s *Store) LoadSession(ctx context.Context, accountID string) ([]byte, erro
 }
 
 var accountIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// ValidateAccountID checks the CLI-visible account identifier before any
+// network or archive work starts.
+func ValidateAccountID(accountID string) error {
+	return validateAccountID(accountID)
+}
 
 func validateAccountID(accountID string) error {
 	if accountID == "" {

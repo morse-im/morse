@@ -53,6 +53,20 @@ body {
 	background: var(--surface);
 }
 
+.site-nav {
+	padding: 0.5rem 1rem;
+	background: var(--surface);
+}
+
+.site-nav ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
 .site-header p,
 .site-footer p {
 	margin: 0;

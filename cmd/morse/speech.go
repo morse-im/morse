@@ -43,7 +43,7 @@ func runSpeech(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { _ = engine.Close() }()
+	defer func() { _ = engine.CloseWithoutStop() }()
 
 	err = configureSpeech(engine, *rate, *volume)
 	if err != nil {
@@ -54,7 +54,7 @@ func runSpeech(args []string) error {
 		return fmt.Errorf("speak: %w", err)
 	}
 	fmt.Printf("Speaking with %s %s\n", engine.BackendName(), engine.Version())
-	waitForSpeech(engine, message)
+	waitForSpeech(engine)
 	return nil
 }
 
@@ -107,42 +107,19 @@ func configureSpeech(engine *speech.Engine, rate, volume float64) error {
 	return nil
 }
 
-func waitForSpeech(engine *speech.Engine, message string) {
-	if engine.Features()&featureIsSpeaking != 0 {
-		time.Sleep(250 * time.Millisecond)
-		deadline := time.Now().Add(10 * time.Minute)
-		for time.Now().Before(deadline) {
-			speaking, err := engine.Speaking()
-			if err != nil {
-				break
-			}
-			if !speaking {
-				return
-			}
-			time.Sleep(100 * time.Millisecond)
+func waitForSpeech(engine *speech.Engine) {
+	if engine.Features()&featureIsSpeaking == 0 {
+		// Screen-reader backends queue output inside the screen reader. Give
+		// the queue a short grace period, then release Prism without calling
+		// backendStop; the screen reader continues with its own queue.
+		time.Sleep(500 * time.Millisecond)
+		return
+	}
+	for {
+		speaking, err := engine.Speaking()
+		if err != nil || !speaking {
+			return
 		}
+		time.Sleep(100 * time.Millisecond)
 	}
-	// Screen-reader output and backends without IsSpeaking return immediately
-	// from Speak. Keep the engine alive long enough for the queued speech.
-	time.Sleep(speechDuration(engine, message))
-}
-
-func speechDuration(engine *speech.Engine, message string) time.Duration {
-	words := len(strings.Fields(message))
-	if words == 0 {
-		words = 1
-	}
-	rate := 1.0
-	value, rateErr := engine.Rate()
-	if rateErr == nil && value > 0 {
-		rate = float64(value)
-	}
-	seconds := float64(words)*60/(200*rate) + 1
-	if seconds < 1 {
-		seconds = 1
-	}
-	if seconds > 600 {
-		seconds = 600
-	}
-	return time.Duration(seconds * float64(time.Second))
 }

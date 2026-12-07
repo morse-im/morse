@@ -1,9 +1,9 @@
 // Package speech is the Prism speech bridge.
 //
 // Prism is loaded dynamically at runtime through purego, so desktop builds do
-// not need cgo and do not link a C toolchain. The Prism shared library and its
-// backend DLLs must be shipped next to the executable (or pointed to by
-// MORSE_PRISM_LIB).
+// not need cgo and do not link a C toolchain. Windows builds embed the Prism
+// shared library and backend DLLs and extract them to a versioned cache; a
+// library next to the executable or MORSE_PRISM_LIB can override that copy.
 package speech
 
 import (
@@ -176,15 +176,20 @@ func selectBackend(binding *api, context uintptr, name string) (uintptr, error) 
 	return backend, nil
 }
 
-// OpenDefault looks for Prism next to the executable or at MORSE_PRISM_LIB.
+// OpenDefault tries MORSE_PRISM_LIB, a library next to the executable, and the
+// embedded Windows cache, in that order.
 func OpenDefault() (*Engine, error) {
 	if path := os.Getenv("MORSE_PRISM_LIB"); path != "" {
-		return Open(path)
+		engine, err := Open(path)
+		if err != nil {
+			return nil, errors.Join(ErrUnavailable, fmt.Errorf("speech: open override %q: %w", path, err))
+		}
+		return engine, nil
 	}
 
 	executable, err := os.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("speech: locate executable: %w", err)
+		return nil, errors.Join(ErrUnavailable, fmt.Errorf("speech: locate executable: %w", err))
 	}
 	dir := filepath.Dir(executable)
 
@@ -497,13 +502,24 @@ func (e *Engine) Voice() (int, error) {
 
 // Close stops speech and releases the Prism backend and library.
 func (e *Engine) Close() error {
+	return e.close(true)
+}
+
+// CloseWithoutStop releases the Prism backend and library without calling
+// backendStop. Use it after queued screen-reader output so shutdown does not
+// cut off speech that the screen reader already accepted.
+func (e *Engine) CloseWithoutStop() error {
+	return e.close(false)
+}
+
+func (e *Engine) close(stop bool) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
 		return nil
 	}
 	e.closed = true
-	if e.features&featureStop != 0 {
+	if stop && e.features&featureStop != 0 {
 		_ = e.api.backendStop(e.backend)
 	}
 	e.api.backendFree(e.backend)

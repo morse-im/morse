@@ -6,10 +6,17 @@ NVDA and Narrator installed. Record the result in the pull request or in this fi
 ## 1. Prism
 
 ```powershell
-# Optional: omit MORSE_PRISM_LIB to exercise the embedded bundle.
+# Override smoke test:
 $env:MORSE_PRISM_LIB = "C:\path\to\prism.dll"
 go test ./internal/speech -run TestPrism -v
+# Bundled extraction and load:
+Remove-Item Env:MORSE_PRISM_LIB
+go test ./internal/speech -run TestPrismBundled -v
+# Opt-in embedded speech test:
+$env:MORSE_PRISM_SPEAK = "1"
+go test ./internal/speech -run TestPrismBundledSpeaks -v
 # Read a full sentence through the shipped CLI and the embedded DLLs:
+Remove-Item Env:MORSE_PRISM_SPEAK
 go run ./cmd/morse speech "MORSE reads this whole sentence through Prism."
 ```
 

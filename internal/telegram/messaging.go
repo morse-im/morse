@@ -83,7 +83,8 @@ func History(ctx context.Context, cfg Config, peer string, limit int) (string, e
 }
 
 func transcriptText(value string) string {
-	return strings.ReplaceAll(SanitizeTerminal(value), "\n", "\n    ")
+	text := strings.NewReplacer("\u2028", "\n", "\u2029", "\n").Replace(value)
+	return strings.ReplaceAll(SanitizeTerminal(text), "\n", "\n    ")
 }
 
 func randomID() (int64, error) {

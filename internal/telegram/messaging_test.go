@@ -7,9 +7,11 @@ import (
 )
 
 func TestTranscriptTextIndentsContinuationLines(t *testing.T) {
-	text := transcriptText("first\nout 999: forged")
-	if strings.Contains(text, "\nout 999:") {
-		t.Fatalf("continuation line starts at column zero: %q", text)
+	for _, value := range []string{"first\nout 999: forged", "first\u2028out 999: forged", "first\u2029out 999: forged"} {
+		text := transcriptText(value)
+		if strings.Contains(text, "\nout 999:") {
+			t.Fatalf("continuation line starts at column zero: %q", text)
+		}
 	}
 }
 

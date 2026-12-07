@@ -74,7 +74,7 @@ func runAccounts(args []string) error {
 		if parseErr == nil {
 			lastUsed = parsed.Local().Format("2006-01-02 15:04") //nolint:gosmopolitan // local time is what the user expects here.
 		}
-		fmt.Printf("%s\t%s\tlast used %s\n", account.ID, name, lastUsed)
+		fmt.Printf("%s\t%s\tlast used %s\n", telegram.SanitizeLine(account.ID), name, lastUsed)
 	}
 	return nil
 }

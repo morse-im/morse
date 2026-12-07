@@ -57,7 +57,8 @@ not supported because the chosen Telegram stack (gotd/td) does not implement the
   runs, or a system TTS engine when none is active. Prism is the only speech backend; if it is
   unavailable, read-aloud is disabled and the rest of the client keeps working. The official
   Prism 0.18.4 DLLs are embedded in the Windows build and extracted to the user cache; set
-  `MORSE_PRISM_LIB` only to override them during development.
+  `MORSE_PRISM_LIB` only to override them during development. Read-aloud is available through
+  the `morse speech` CLI today; the browser/Wails read-aloud UI is planned.
 - **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
   reduced motion.
 - **Designed for screen readers.** NVDA and Narrator on Windows are the primary test
@@ -99,7 +100,7 @@ The desktop design avoids cgo:
 
 - Prism is loaded dynamically through [purego](https://github.com/ebitengine/purego);
 - SQLite uses a pure-Go driver with a page-level encryption VFS (Adiantum);
-- voice messages use a pure-Go Opus codec.
+- voice messages will use a pure-Go Opus codec (Phase 4).
 
 Mobile is planned later. Wails mobile is experimental and requires cgo, which is acceptable when
 that phase starts.

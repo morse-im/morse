@@ -34,8 +34,8 @@ func safeRune(r rune) rune {
 	if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
 		return '?'
 	}
-	if r == '\u200e' || r == '\u200f' {
-		return r
+	if r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
+		return '?'
 	}
 	if unicode.Is(unicode.Bidi_Control, r) {
 		return '?'

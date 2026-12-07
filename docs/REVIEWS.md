@@ -43,8 +43,9 @@ PATH hijack, Ogg pre-skip, missing `.visually-hidden`, terminal control injectio
 use-after-free, chat ID collisions, migration limits) and documentation/script drift. A second
 blind pass then found the production Prism import gap, NVDA speech truncation, a first-open
 migration race, stale loopback assumptions, release tags bypassing tests, a cancelled secret
-prompt leaving echo disabled and remaining documentation drift. All of those were fixed with a
-regression test or a CI assertion; the remaining follow-ups are in [BACKLOG.md](BACKLOG.md).
+prompt leaving echo disabled and remaining documentation drift. The fixes are in code; regression
+tests or CI assertions cover the parts that can be automated, while live Telegram and NVDA/Narrator
+behaviour remain manual. The remaining follow-ups are in [BACKLOG.md](BACKLOG.md).
 
 The fixes from rounds 1-2 are in `244650d`, `259e925`, `4f96131`, `0921b55`, `061b8c1`
 and the accompanying docs commit. The blind round is independent: its reports are compared

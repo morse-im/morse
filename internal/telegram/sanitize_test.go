@@ -19,7 +19,8 @@ func TestSanitizeTerminal(t *testing.T) {
 		{name: "escape sequence", input: "\x1b[2J", want: "?[2J"},
 		{name: "osc", input: "x\x1b]0;title\x07y", want: "x?]0;title?y"},
 		{name: "bidi", input: "a\u202eb", want: "a?b"},
-		{name: "lrm and rlm", input: "\u200eabc\u200f", want: "\u200eabc\u200f"},
+		{name: "lrm and rlm", input: "\u200eabc\u200f", want: "?abc?"},
+		{name: "line and paragraph separators", input: "a\u2028b\u2029c", want: "a?b?c"},
 		{name: "c1", input: "a\u009bb", want: "a?b"},
 	}
 	for _, test := range tests {

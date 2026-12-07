@@ -9,7 +9,6 @@ import (
 	"os"
 	"reflect"
 	"strings"
-	"time"
 
 	"github.com/gotd/td/tg"
 	"golang.org/x/term"
@@ -137,7 +136,6 @@ func (p *TerminalPrompter) readSecret(ctx context.Context, trim bool) (string, e
 		data []byte
 		err  error
 	}
-	state, stateErr := term.GetState(int(p.stdin.Fd()))
 	result := make(chan secretResult, 1)
 	go func() {
 		data, readErr := term.ReadPassword(int(p.stdin.Fd()))
@@ -145,14 +143,12 @@ func (p *TerminalPrompter) readSecret(ctx context.Context, trim bool) (string, e
 	}()
 	select {
 	case <-ctx.Done():
-		if stateErr == nil {
-			_ = term.Restore(int(p.stdin.Fd()), state)
-		}
+		// Do not race the goroutine that owns the no-echo terminal mode.
+		// Waiting for ReadPassword to return guarantees its deferred restore
+		// runs before the process exits.
 		_, _ = fmt.Fprintln(p.out)
-		select {
-		case <-result:
-		case <-time.After(100 * time.Millisecond):
-		}
+		_, _ = fmt.Fprintln(p.out, "Cancelled; press Enter to restore the terminal.")
+		<-result
 		return "", ctx.Err()
 	case answer := <-result:
 		_, _ = fmt.Fprintln(p.out)

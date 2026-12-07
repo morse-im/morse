@@ -125,7 +125,8 @@ the commit history and tests carry the details.
   code/password prompts to `term.ReadPassword`; forced `temp_store=MEMORY`; validated account
   IDs; enforced loopback bind/Host and HTTP timeouts; capped live streams; made the demo finite
   and resumable; removed the tray popover attachment; raised high-contrast muted text.
-- **Proof:** bundled Prism test speaks with `MORSE_PRISM_LIB` unset; store/server/prompt tests
+- **Proof:** bundled Prism loads with `MORSE_PRISM_LIB` unset; the opt-in speech test and manual
+  `morse speech` exercise output; store/server/prompt tests
   pass; `go test ./...` and `golangci-lint` are clean.
 
 ### Proved Prism backend selection and SAPI controls

@@ -27,11 +27,7 @@ func runLogin(args []string) error {
 		return err
 	}
 
-	credentials, err := readCredentials()
-	if err != nil {
-		return err
-	}
-	database, err := openArchive(*databasePath, credentials.Key)
+	database, credentials, err := openLoginArchive(*databasePath, *accountID)
 	if err != nil {
 		return err
 	}
@@ -68,12 +64,28 @@ func runLogin(args []string) error {
 	})
 	if err != nil {
 		if !existing {
-			_ = database.DeleteSession(ctx, *accountID)
+			_ = database.DeleteSession(context.WithoutCancel(ctx), *accountID)
 		}
 		return err
 	}
 	fmt.Printf("Signed in as %s (id %d, account %q)\n", telegram.SanitizeLine(displayName(account)), account.User.ID, *accountID)
 	return nil
+}
+
+func openLoginArchive(path, accountID string) (*store.Store, credentials, error) {
+	idErr := store.ValidateAccountID(accountID)
+	if idErr != nil {
+		return nil, credentials{}, idErr
+	}
+	creds, err := readCredentials()
+	if err != nil {
+		return nil, credentials{}, err
+	}
+	database, err := openArchive(path, creds.Key)
+	if err != nil {
+		return nil, credentials{}, err
+	}
+	return database, creds, nil
 }
 
 func ensureAccountSlot(ctx context.Context, database *store.Store, accountID string) (bool, error) {
