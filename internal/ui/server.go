@@ -92,23 +92,41 @@ func liveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher.Flush()
 
-	lastID := 0
-	if value := r.Header.Get("Last-Event-ID"); value != "" {
-		lastID, _ = strconv.Atoi(value)
-	}
+	lastID := parseLastEventID(r.Header.Get("Last-Event-ID"))
 	for number := lastID + 1; number <= liveMessageCount; number++ {
+		if r.Context().Err() != nil {
+			return
+		}
 		if !sendLiveMessage(w, flusher, number) {
 			return
 		}
 	}
 }
 
+func parseLastEventID(value string) int {
+	if value == "" {
+		return 0
+	}
+	parsed, err := strconv.ParseInt(value, 10, 32)
+	if err != nil {
+		return 0
+	}
+	lastID := int(parsed)
+	if lastID < 0 {
+		return 0
+	}
+	if lastID > liveMessageCount {
+		return liveMessageCount
+	}
+	return lastID
+}
+
 func sendLiveMessage(w http.ResponseWriter, flusher http.Flusher, number int) bool {
-	now := time.Now().UTC().Format(time.RFC3339)
-	_, err := fmt.Fprintf(
+	now := time.Now()
+	_, err := fmt.Fprintf( //nolint:gosec // all interpolated values are generated, not user input.
 		w,
 		"id: %d\ndata: <li><p class=\"meta\"><span class=\"author\">MORSE</span> <time datetime=\"%s\">%s</time></p><p>Live message %d. This update arrived through Server-Sent Events.</p></li>\n\n",
-		number, now, now, number,
+		number, now.UTC().Format(time.RFC3339), now.Format("15:04"), number,
 	)
 	if err != nil {
 		return false

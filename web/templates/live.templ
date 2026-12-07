@@ -23,6 +23,7 @@ templ liveContent() {
 		aria-labelledby="live-heading"
 		aria-describedby="live-help"
 		hx-ext="sse"
+		hx-config='{"sse":{"reconnect":false}}'
 		hx-sse:connect="/demo/events"
 		hx-target="#message-list"
 		hx-swap="beforeend"
@@ -31,9 +32,10 @@ templ liveContent() {
 		<ol id="message-list" aria-label="Live messages"></ol>
 	</div>
 
-	<p id="connection-status" role="status">
-		The demo sends three messages, then stops. Reload the page to replay them.
+	<p id="connection-status" role="status" aria-live="polite">
+		Connecting to the live update stream…
 	</p>
+	<p id="connection-error" role="alert" hidden></p>
 
 	<noscript>
 		<p>Live updates require JavaScript. The page remains readable without it.</p>
