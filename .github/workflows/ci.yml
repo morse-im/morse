@@ -4,23 +4,59 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CGO_ENABLED: "0"
 
 jobs:
+  changes:
+    name: Detect changes
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      docs: ${{ steps.filter.outputs.docs }}
+      workflows: ${{ steps.filter.outputs.workflows }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          filters: |
+            code:
+              - '**/*.go'
+              - '**/*.templ'
+              - 'web/**'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
+              - '.goreleaser.yaml'
+            docs:
+              - '**/*.md'
+              - 'LICENSE'
+              - 'NOTICE.md'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+
   test:
     name: Test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -66,6 +102,9 @@ jobs:
 
   race:
     name: Race
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: "1"
@@ -92,6 +131,9 @@ jobs:
 
   lint:
     name: Lint
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -123,6 +165,9 @@ jobs:
 
   workflows:
     name: Workflow lint
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -138,6 +183,9 @@ jobs:
 
   security:
     name: Security
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -153,3 +201,48 @@ jobs:
 
       - name: Run govulncheck
         run: go tool govulncheck ./...
+
+  docs:
+    name: Docs
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Markdown lint
+        run: npx --yes markdownlint-cli2@0.24.2
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [changes, test, race, lint, workflows, security, docs]
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful jobs
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          TEST: ${{ needs.test.result }}
+          RACE: ${{ needs.race.result }}
+          LINT: ${{ needs.lint.result }}
+          WORKFLOWS: ${{ needs.workflows.result }}
+          SECURITY: ${{ needs.security.result }}
+          DOCS: ${{ needs.docs.result }}
+        run: |
+          failed=0
+          for result in "$CHANGES" "$TEST" "$RACE" "$LINT" "$WORKFLOWS" "$SECURITY" "$DOCS"; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "A CI job failed or was cancelled."
+            exit 1
+          fi
+          echo "CI gate passed. Skipped jobs are expected when their paths did not change."
