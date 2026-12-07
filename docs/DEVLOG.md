@@ -36,8 +36,9 @@ the commit history and tests carry the details.
 - **Why:** the local archive must be encrypted at rest without SQLCipher or cgo.
 - **What:** added `internal/store` with `gosqlite.org/vfs/crypto` (Adiantum), WAL, migrations
   and a settings table.
-- **Proof:** `go test ./internal/store -v` passes; the test asserts the file has no plaintext
-  SQLite header, no plaintext value, reopens with the right key and rejects a wrong key.
+- **Proof:** `go test ./internal/store -v` passes; the test requires an open WAL, asserts the
+  DB and WAL contain no plaintext, reopens with the right key and rejects a wrong key. Temporary
+  file encryption is documented by the VFS but is not directly tested yet.
 
 ### Added the pure-Go Opus and Ogg spikes
 
@@ -65,6 +66,34 @@ the commit history and tests carry the details.
 - **Proof:** the real Prism 0.18.4 NVDA smoke test reports `screen reader=true`,
   `features=0x1000000000000b5`, skips voice enumeration gracefully and still speaks. Unit tests
   cover `cString` and the typed error; `go vet` and `checkptr` accept the pointer path.
+
+### Scoped CI by changed paths
+
+- **Why:** docs-only and workflow-only changes should not pay for a three-OS Go matrix, and
+  path-filtered required checks must not leave pull requests pending.
+- **What:** a `detect changes` job feeds code, docs and workflow filters; `CI gate` is the
+  single required check and treats skipped jobs as intentional. CodeQL ignores docs and
+  dependency review runs only for dependency files.
+- **Proof:** docs/workflow-only run `47797170913` skipped the Go jobs and passed; full manual
+  run `47797435506` passed. `actionlint` and `markdownlint-cli2` report zero issues.
+
+### Proved Prism backend selection and SAPI controls
+
+- **Why:** NVDA hides rate, volume and voice controls, so those code paths were untested. The
+  Phase 0 acceptance also requires voices, pause and resume.
+- **What:** added `OpenBackend(path, name)` and `Backends()`, then exercised the SAPI backend.
+- **Proof:** SAPI reports voices, rate 1.00, volume 0.50, speaking true, pause/resume/stop; NVDA
+  still returns `NOT_IMPLEMENTED` instead of fake controls.
+
+### Added an authenticated gotd callback and morse chats
+
+- **Why:** `morse login` returned an API client after closing the connection, which made the
+  client unusable for the next Phase 0 proof.
+- **What:** `telegram.Run(ctx, cfg, fn)` keeps the client alive for the callback and hands over
+  `*tg.Client`; `morse chats` calls `messages.getDialogs` and prints accessible titles and
+  unread counts.
+- **Proof:** `go test ./...` and lint pass; the command fails clearly without credentials. A
+  live sign-in is still blocked on a test account.
 
 ### Chose gotd directly for encrypted sessions
 
@@ -95,7 +124,8 @@ the commit history and tests carry the details.
 - **What:** vendored htmx 4.0.2 and hx-sse, added `/demo/live` and `/demo/events`, and used a
   `role="log"` live region with `aria-live="polite"` and append-only swaps.
 - **Proof:** `go test ./internal/ui -v` checks the rendered attributes, the
-  `text/event-stream` content type and the first streamed message.
+  `text/event-stream` content type and the first streamed message. A browser-level announcement
+  and focus test is still pending; see PHASE0.md.
 
 ### Credited prior art and widened CI
 

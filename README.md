@@ -57,7 +57,9 @@ not supported because the chosen Telegram stack (gotd/td) does not implement the
   unavailable, read-aloud is disabled and the rest of the client keeps working.
 - **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
   reduced motion.
-- **Tested with screen readers.** NVDA and Narrator on Windows are the primary test targets.
+- **Designed for screen readers.** NVDA and Narrator on Windows are the primary test
+  targets. Manual testing is required for every release; current evidence is tracked in
+  [docs/PHASE0.md](docs/PHASE0.md).
 
 ## How it works
 
@@ -66,7 +68,7 @@ on `127.0.0.1`. The UI is server-rendered HTML.
 
 ```text
 morse.exe
-├── Telegram client (gotgproto over gotd/td, MTProto)
+├── Telegram client (gotd/td MTProto; gotgproto deferred)
 ├── local HTTP server on 127.0.0.1
 ├── server-rendered HTML (templ) + htmx + SSE
 ├── encrypted SQLite cache and session (pure-Go VFS encryption)
@@ -82,7 +84,9 @@ Two shells share one `http.Handler`:
   platforms use the browser shell.
 
 Wails' built-in AssetServer is not used for the UI because it does not support streaming
-responses; Wails loads the real local server instead, so SSE works in both shells.
+responses; Wails loads the real local server instead, so SSE is available in both shells. The
+native SSE proof is still manual and is tracked in [docs/PHASE0.md](docs/PHASE0.md). Use
+`morse wails -demo` to open the live stream directly.
 
 The desktop design avoids cgo:
 
@@ -121,6 +125,15 @@ go run ./cmd/morse login
 The command prompts for the phone number, login code and two-step password when needed. The
 session is written to `data/morse.db`; the archive is encrypted, but the session record does not
 have an application-level MAC yet. Do not use a production account for early testing.
+
+After signing in, list the first dialogs without opening the UI:
+
+```powershell
+go run ./cmd/morse chats --limit 50
+```
+
+This path is implemented and unit-tested, but a live Telegram sign-in is still pending real test
+credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the exact exit criteria.
 
 ## Building
 
@@ -173,7 +186,7 @@ without touching a mouse.
 cmd/morse/          entry point and commands
 internal/
   app/              wiring, lifecycle, configuration, logging
-  telegram/         gotgproto and gotd, auth, updates, peers, media
+  telegram/         gotd/td, auth, updates, peers, media (gotgproto deferred)
   domain/           chats, messages, peers, forums, business
   store/            SQLite, encryption VFS, migrations, FTS, archive
   speech/           Prism through purego, queue, voices, braille
@@ -188,6 +201,7 @@ docs/               architecture, accessibility, plan and decisions
 
 ## Documentation
 
+- [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [CI](docs/CI.md) - path filters, required gate and local checks
 - [Plan](docs/PLAN.md) - scope, phases, risks and open questions
 - [Development log](docs/DEVLOG.md) — what changed and how it was verified

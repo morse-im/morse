@@ -54,12 +54,14 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
 
 ## Phase 0 status
 
-Completed spikes: Prism through purego with feature-gated screen-reader controls and braille
-output, encrypted pure-Go SQLite, pure-Go Opus with an Ogg container, Wails v3 loading the local
-server, htmx 4 SSE with an accessible live region, and a gotd sign-in command with the session
-stored in the encrypted archive.
-Remaining: a live sign-in with real credentials and a Mini App window. gotgproto was deferred
-because it cannot inject our encrypted session storage; gotd is used directly.
+Completed spikes: Prism through purego with feature-gated screen-reader controls, backend
+selection and braille output; encrypted pure-Go SQLite; pure-Go Opus with an Ogg container;
+Wails v3 loading the local server; htmx 4 SSE with an accessible live region; and a gotd sign-in
+command plus `morse chats` with the session stored in the encrypted archive.
+
+The honest exit checklist lives in [PHASE0.md](PHASE0.md). Phase 1 must not start until its four
+blockers are closed or explicitly waived. gotgproto was deferred because it cannot inject our
+encrypted session storage; gotd is used directly.
 
 ## Phases
 
@@ -70,8 +72,9 @@ because it cannot inject our encrypted session storage; gotd is used directly.
 3. Pure-Go Opus: record WAV, encode Ogg/Opus, play, measure CPU.
 4. Wails window loading the local server with SSE, tested with NVDA/Narrator.
 5. htmx 4 SSE: live message, announcement, focus behavior.
-6. gotgproto: login, fetch chats, send and receive a message.
-7. Mini App in a separate Wails window.
+6. gotd: login, reuse the encrypted session, fetch chats, send and receive a message.
+   gotgproto is deliberately deferred because it cannot inject the encrypted session store.
+7. Mini App in a separate Wails window (blocked by the Wails webview bridge; see PHASE0.md).
 
 ### Phase 1 — foundation
 

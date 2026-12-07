@@ -198,9 +198,12 @@ configurable by size, backup count, age and compression. The command exposes `-l
 
 ## Security and privacy
 
-- The local server binds to `127.0.0.1` only, uses a random port, a per-session token, CSRF
-  protection, `Host`/`Origin` checks and a restrictive CSP.
-- API credentials are supplied by the user and stored encrypted.
+- The local server binds to `127.0.0.1` by default, uses a random port and sends a restrictive
+  CSP plus standard browser hardening headers. A per-session token, CSRF protection and
+  `Host`/`Origin` validation are required before the multi-account UI; they are not implemented
+  yet. `-addr` is an explicit development override.
+- API credentials are supplied through environment variables and are never stored. The Telegram
+  session is stored in the encrypted archive.
 - Message content is never logged by default; logs redact message text.
 - Dependencies are pinned and reviewed; release artifacts are built from tagged commits.
 - There is no telemetry. Crash reports, if added later, are opt-in.

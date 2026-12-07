@@ -6,11 +6,13 @@ constraints change.
 
 ## Status
 
-- Pre-alpha. Phase 0 spikes for Prism, encrypted SQLite and Opus/Ogg pass.
-- The Wails shell, Telegram transport, htmx/SSE UI, notifications, bots, Business features,
-  packaging and mobile are not implemented yet.
-- Read `README.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`, `docs/ACCESSIBILITY.md`,
-  `docs/DEVLOG.md` and `NOTICE.md` before large changes.
+- Pre-alpha. Prism, encrypted SQLite and Opus/Ogg spikes pass; Wails, gotd login/chats and
+  the htmx SSE demo exist. Phase 0 is not signed off. The exact blockers are in
+  `docs/PHASE0.md`.
+- Notifications, bots, Business features, packaging and mobile are not implemented yet.
+- Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
+  `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/DEVLOG.md` and `NOTICE.md` before large
+  changes.
 - Do not claim an unimplemented feature works.
 
 ## Hard constraints
@@ -134,9 +136,9 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
 - `go mod tidy` must leave `go.mod` and `go.sum` unchanged; CI checks the diff.
 - `internal/store` APIs take `context.Context`; use `ExecContext`, `QueryRowContext` and
   `BeginTx`.
-- `internal/speech` intentionally has no voice-list API yet. The previous implementation used
-  unsafe pointer arithmetic and failed `go vet`; add a safe platform helper before reintroducing
-  it.
+- `internal/speech` exposes `Voices()` only for backends that advertise the feature. It
+  copies C strings with `**byte` and `unsafe.Slice`; never convert `uintptr` to
+  `unsafe.Pointer`. The SAPI test proves enumeration; NVDA returns `ErrNotImplemented`.
 - `internal/voice` is fixed to 48 kHz mono and 960-sample frames. Do not silently accept other
   frame sizes.
 - `go test ./internal/speech` skips unless `MORSE_PRISM_LIB` is set. The test speaks, so it is not
