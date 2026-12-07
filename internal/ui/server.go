@@ -4,12 +4,17 @@ package ui
 import (
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/morse-im/morse/web/static"
 	"github.com/morse-im/morse/web/templates"
 )
+
+var liveStreams = make(chan struct{}, 32)
 
 // New returns the application HTTP handler. It is shared by the browser shell
 // and the Wails shell.
@@ -47,10 +52,20 @@ func livePage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+const liveMessageCount = 3
+
 func liveEvents(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
+		return
+	}
+
+	select {
+	case liveStreams <- struct{}{}:
+		defer func() { <-liveStreams }()
+	default:
+		http.Error(w, "too many live streams", http.StatusServiceUnavailable)
 		return
 	}
 
@@ -60,40 +75,45 @@ func liveEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 
-	_, err := fmt.Fprint(w, "retry: 3000\n\n")
+	_, err := fmt.Fprint(w, "retry: 3600000\n\n")
 	if err != nil {
 		return
 	}
 	flusher.Flush()
 
-	if !sendLiveMessage(w, flusher, 1) {
-		return
+	lastID := 0
+	if value := r.Header.Get("Last-Event-ID"); value != "" {
+		lastID, _ = strconv.Atoi(value)
 	}
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
-	for number := 2; ; number++ {
-		select {
-		case <-r.Context().Done():
+	for number := lastID + 1; number <= liveMessageCount; number++ {
+		if !sendLiveMessage(w, flusher, number) {
 			return
-		case <-ticker.C:
-			if !sendLiveMessage(w, flusher, number) {
-				return
-			}
 		}
 	}
 }
 
 func sendLiveMessage(w http.ResponseWriter, flusher http.Flusher, number int) bool {
+	now := time.Now().UTC().Format(time.RFC3339)
 	_, err := fmt.Fprintf(
 		w,
-		"data: <article class=\"message\"><p><strong>Live message %d.</strong> This update arrived through Server-Sent Events.</p></article>\n\n",
-		number,
+		"id: %d\ndata: <li><p class=\"meta\"><span class=\"author\">MORSE</span> <time datetime=\"%s\">%s</time></p><p>Live message %d. This update arrived through Server-Sent Events.</p></li>\n\n",
+		number, now, now, number,
 	)
 	if err != nil {
 		return false
 	}
 	flusher.Flush()
 	return true
+}
+
+func isLoopbackHost(hostport string) bool {
+	host := hostport
+	parsed, _, err := net.SplitHostPort(hostport)
+	if err == nil {
+		host = parsed
+	}
+	host = strings.Trim(host, "[]")
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }
 
 func health(w http.ResponseWriter, _ *http.Request) {
@@ -104,6 +124,10 @@ func health(w http.ResponseWriter, _ *http.Request) {
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopbackHost(r.Host) {
+			http.Error(w, "invalid host", http.StatusMisdirectedRequest)
+			return
+		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")

@@ -74,6 +74,10 @@ type localServer struct {
 }
 
 func newLocalServer(addr string) (*localServer, error) {
+	validateErr := validateLoopbackAddr(addr)
+	if validateErr != nil {
+		return nil, validateErr
+	}
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(context.Background(), "tcp", addr)
 	if err != nil {
@@ -83,6 +87,9 @@ func newLocalServer(addr string) (*localServer, error) {
 	server := &http.Server{
 		Handler:           ui.New(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 	serverErrors := make(chan error, 1)
 	go func() {

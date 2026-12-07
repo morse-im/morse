@@ -7,7 +7,7 @@ templ Live() {
 templ liveContent() {
 	<h1>Live updates</h1>
 	<p class="lead">
-		This page demonstrates Server-Sent Events with htmx. New messages arrive without a page
+		This page demonstrates Server-Sent Events with htmx. Three messages arrive without a page
 		reload and without moving focus.
 	</p>
 	<p id="live-help">
@@ -17,23 +17,27 @@ templ liveContent() {
 
 	<div
 		id="message-log"
-		class="message-log"
 		role="log"
 		aria-live="polite"
 		aria-relevant="additions"
+		aria-labelledby="live-heading"
 		aria-describedby="live-help"
 		hx-ext="sse"
 		hx-sse:connect="/demo/events"
-		hx-target="this"
+		hx-target="#message-list"
 		hx-swap="beforeend"
 	>
-		<p class="waiting">Waiting for the first message...</p>
+		<h2 id="live-heading" class="visually-hidden">Live messages</h2>
+		<ol id="message-list" aria-label="Live messages"></ol>
 	</div>
 
-	<p role="status" aria-live="polite">
-		Live updates require JavaScript. The page remains readable without it; reload to check for
-		new content.
+	<p id="connection-status" role="status">
+		The demo sends three messages, then stops. Reload the page to replay them.
 	</p>
+
+	<noscript>
+		<p>Live updates require JavaScript. The page remains readable without it.</p>
+	</noscript>
 
 	<p><a href="/">Back to the home page</a></p>
 }

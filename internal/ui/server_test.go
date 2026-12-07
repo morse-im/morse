@@ -60,8 +60,11 @@ func TestLivePage(t *testing.T) {
 	for _, want := range []string{
 		"hx-ext=\"sse\"",
 		"hx-sse:connect=\"/demo/events\"",
+		"hx-target=\"#message-list\"",
+		"<ol id=\"message-list\" aria-label=\"Live messages\">",
 		"role=\"log\"",
 		"aria-live=\"polite\"",
+		"<noscript>",
 		"/static/htmx.min.js",
 		"/static/hx-sse.min.js",
 	} {
@@ -92,13 +95,54 @@ func TestLiveEvents(t *testing.T) {
 			t.Fatal(readErr)
 		}
 		if strings.HasPrefix(line, "data: ") {
-			if !strings.Contains(line, "Live message 1") {
+			if !strings.Contains(line, "Live message 1") || !strings.Contains(line, "<li>") {
 				t.Fatalf("first event = %q", line)
 			}
 			return
 		}
 	}
 	t.Fatal("no SSE data event received")
+}
+
+func TestLiveEventsResumeFromLastEventID(t *testing.T) {
+	server := httptest.NewServer(New())
+	t.Cleanup(server.Close)
+
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/demo/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Last-Event-ID", "2")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+
+	reader := bufio.NewReader(response.Body)
+	for range 10 {
+		line, readErr := reader.ReadString('\n')
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if strings.HasPrefix(line, "data: ") {
+			if !strings.Contains(line, "Live message 3") || strings.Contains(line, "Live message 2") {
+				t.Fatalf("resumed event = %q", line)
+			}
+			return
+		}
+	}
+	t.Fatal("no resumed SSE data event received")
+}
+
+func TestRejectsNonLoopbackHost(t *testing.T) {
+	request := httptest.NewRequest(http.MethodGet, "http://evil.example/", nil)
+	request.Host = "evil.example"
+	response := httptest.NewRecorder()
+	New().ServeHTTP(response, request)
+	if response.Code != http.StatusMisdirectedRequest {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusMisdirectedRequest)
+	}
 }
 
 func TestHealth(t *testing.T) {
