@@ -32,6 +32,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Enforce the 12-account limit in the UI, not only the store.
 - [ ] Per-session token and CSRF protection for local HTTP routes.
 - [ ] Session isolation tests across two accounts.
+- [ ] Two live-account end-to-end test: login, switch, read and send from each account.
+- [ ] Visible and announced indicator of the active Telegram account.
 
 ## Phase 3 — messaging
 
@@ -45,10 +47,14 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Offline archive reads; media cache limits.
 - [ ] Accessible names, roles and announcements for every message action.
 - [ ] Tests: unit, command, browser focus and screen-reader notes.
+- [ ] Automated accessibility checks: axe-core/Playwright, keyboard-only smoke, HTML and
+      heading-order validation.
 
 ## Phase 4 — voice and speech
 
 - [ ] Voice message playback and recording through the pure-Go Opus path.
+- [ ] Flush the Opus encoder lookahead on Ogg close and test the final input samples.
+- [ ] Sync the Wails window title on every page navigation, not only the demo.
 - [ ] Prism queue, stop/pause/resume, rate, volume, voice and braille settings.
 - [ ] Auto-read rules, per-chat overrides and “read from here”.
 - [ ] Microphone permission/error states and device selection.
@@ -78,7 +84,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] OS keystore integration; the current builds use `MORSE_DB_KEY`/`MORSE_DB_KEY_FILE`.
 - [ ] Application-level authentication/MAC for credentials and session records; the VFS provides
       confidentiality but not authenticated encryption.
+- [ ] Directly test encrypted VFS temporary-file bytes under a forced temp-spill workload.
 - [ ] Security review, local token/CSRF, secret handling and dependency audit.
+- [ ] Pin third-party GitHub Actions and release tools to full commit SHAs.
 - [ ] Signed updates and a reproducible portable Windows release.
 - [ ] Release notes, installer checks, rollback and support docs.
 - [ ] Final [PHASE0.md](PHASE0.md) and phase evidence review.
@@ -88,7 +96,7 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Wails purego build or Chromium fallback.
 - [ ] Bundle and test Prism shared libraries for Linux/macOS, or explicitly scope read-aloud to
       Windows.
-- [ ] Orca and VoiceOver manual checks, including Prism output.
+- [ ] Orca and VoiceOver manual checks, including Prism output if the platform bundle is added.
 - [ ] Packaging and update path.
 
 ## Phase 9 — Android and iOS

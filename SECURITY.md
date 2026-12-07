@@ -37,7 +37,9 @@ Security-relevant areas include:
 - The local server has no per-session token or CSRF protection. It refuses non-loopback binds and
   rejects non-loopback `Host` values, but it must not be exposed through a proxy or port forward.
 - The archive key is read from `MORSE_DB_KEY` (or `MORSE_DB_KEY_FILE`) during development. The
-  OS keystore is planned. Avoid putting the key in shell history; use the key file.
+  OS keystore is planned. Avoid putting the key in shell history; use the key file. On non-Windows
+  systems the file must not be readable by group/others (for example `chmod 600`), and MORSE
+  refuses to load it otherwise.
 - The encryption VFS provides confidentiality, not authenticated encryption. There is no
   application-level MAC yet.
 - SQLite temporary storage is forced to memory. The WAL and main database are encrypted.

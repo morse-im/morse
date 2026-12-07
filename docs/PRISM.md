@@ -34,11 +34,12 @@ rest of the app usable.
 
 1. Download the official Windows x64 **dynamic release** ZIP from
    <https://github.com/ethindp/prism/releases>.
-2. Verify the release hash before unpacking.
+2. Verify the release hash before unpacking. The updater checks it against the ZIP, copies only
+   the five supported DLLs and regenerates `SHA256SUMS`; CI verifies that file before building.
 3. Run:
 
    ```powershell
-   scripts/update-prism.ps1 -Zip <path> -Version <version>
+   scripts/update-prism.ps1 -Zip <path> -Version <version> -Sha256 <release-sha256>
    ```
 
 4. Update `BundledPrismVersion` in `internal/speech/prismdata_windows.go`.

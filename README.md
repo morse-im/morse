@@ -131,9 +131,10 @@ $env:MORSE_DB_KEY = "<64-hex-characters>"
 go run ./cmd/morse login
 ```
 
-The login code and two-step password are read without terminal echo. The command prompts for the
-phone number, login code and two-step password when needed. The
-session is written to `data/morse.db`; the archive is encrypted, but the session record does not
+The login code and two-step password are read without terminal echo. If stdin is not a real
+terminal, MORSE refuses to read a secret rather than echoing it. The command prompts for the
+phone number, login code and two-step password when needed. The session is written to
+`data/morse.db`; the archive is encrypted, but the session record does not
 have an application-level MAC yet. Do not use a production account for early testing.
 
 After signing in, list the first dialogs without opening the UI:

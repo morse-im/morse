@@ -8,8 +8,8 @@ a substitute for the manual screen-reader check.
 | Item | Status | Evidence | Remaining |
 | --- | --- | --- | --- |
 | Prism through purego | DONE | Bundled 0.18.4 loads and speaks; NVDA and SAPI controls tested; feature mask and voices | None |
-| Encrypted SQLite | DONE | DB and open-WAL plaintext scans, wrong-key rejection, restart, `temp_store=MEMORY` | None |
-| Pure-Go Opus codec/Ogg | DONE | Encoder/decoder round-trip and Ogg/Opus container | Capture, playback and CPU measurement are Phase 4 work |
+| Encrypted SQLite | DONE | DB and open-WAL plaintext scans, wrong-key rejection, restart, `temp_store=MEMORY` | VFS temp-file bytes are not directly tested; tracked in BACKLOG |
+| Pure-Go Opus codec/Ogg | PARTIAL | Encoder/decoder round-trip and Ogg/Opus container | Encoder lookahead flush, capture, playback and CPU are Phase 4 work |
 | Wails window + SSE | PARTIAL | Shell smoke test; `morse wails -demo`; local SSE page tests | Wails window with live SSE under NVDA/Narrator |
 | htmx 4 live region | PARTIAL | Finite SSE with ids; Chromium appended 3 messages and kept focus on a link | NVDA/Narrator announcement check |
 | gotd login + chats | PARTIAL | Encrypted session login, `morse chats`, unit tests | Live sign-in with real credentials; send/receive; fetch proof |
@@ -32,7 +32,8 @@ does not expose.
 
 `go test ./internal/store -v` proves encrypted DB bytes, requires an open WAL and scans it for
 plaintext, then proves restart, session storage and wrong-key rejection. `PRAGMA temp_store`
-reads 2 (MEMORY), so SQLite does not create plaintext temporary files.
+reads 2 (MEMORY); the VFS also documents temporary-file encryption, but its temp-file bytes are
+not directly tested.
 
 ### Voice
 

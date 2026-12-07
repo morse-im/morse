@@ -33,8 +33,13 @@ is not enough; it may be sampling luck.
 
 | Round | Date | Scope | Result |
 | --- | --- | --- | --- |
-| 1 | 2026-12-07 | Phase 0-2 targeted start | Docs: 8 findings fixed in `27b413a`; code/security/a11y pending |
-| 2 | 2026-12-07 | Four blind whole-repository audits | In progress |
+| 1 | 2026-12-07 | Phase 0-2 targeted start | Docs 8, accessibility 7 and security 7 findings fixed; code review 6 fixed, Ogg lookahead tracked |
+| 2 | 2026-12-07 | Docs re-check | 8 new findings fixed |
+| 3 | 2026-12-07 | Four blind whole-repository audits | In progress; one agent failed with `uv_spawn`, relaunch pending |
+
+The fixes from rounds 1-2 are in `244650d`, `259e925`, `4f96131`, `0921b55`, `061b8c1`
+and the accompanying docs commit. The blind round is independent: its reports are compared
+against these fixes, not merged into their scope.
 
 Every fixed finding gets a normal commit with its proof. Unfixed items are added to
 [BACKLOG.md](BACKLOG.md); they do not disappear because a reviewer stopped mentioning them.

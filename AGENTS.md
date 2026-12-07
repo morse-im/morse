@@ -52,7 +52,7 @@ go build -trimpath ./...
 # CI runs the equivalent of:
 git ls-files '*.go' | grep -v '_templ.go' | xargs go tool gofumpt -l
 
-# Linting and security (install golangci-lint for the first command)
+# Linting and security (Go 1.27.4, golangci-lint v2.15.0 and Node/npx are required)
 golangci-lint run --timeout=5m
 go tool actionlint
 go tool govulncheck ./...
@@ -63,12 +63,6 @@ go run ./cmd/morse -open=false -log-dir=logs -log-level=debug
 # Run the native Windows shell (CGO_ENABLED=0)
 go run ./cmd/morse wails -log-dir=logs -log-level=debug
 
-# Sign in (prompts for phone/code/2FA). Use your own my.telegram.org app.
-$env:MORSE_API_ID = "123456"
-$env:MORSE_API_HASH = "..."
-$env:MORSE_DB_KEY = "64-hex-characters"
-go run ./cmd/morse login
-
 # Build the binary
 go build -trimpath -o bin/morse.exe ./cmd/morse
 
@@ -76,6 +70,15 @@ go build -trimpath -o bin/morse.exe ./cmd/morse
 go test ./internal/store -v
 go test ./internal/voice -run TestOggOpusRoundTrip -v
 go test ./internal/ui -run TestHome -v
+```
+
+Sign in on Windows PowerShell (prompts for phone/code/2FA; use your own my.telegram.org app):
+
+```powershell
+$env:MORSE_API_ID = "123456"
+$env:MORSE_API_HASH = "..."
+$env:MORSE_DB_KEY = "64-hex-characters"
+go run ./cmd/morse login
 ```
 
 Prism smoke test on Windows (this actually speaks through the active screen reader or TTS):
