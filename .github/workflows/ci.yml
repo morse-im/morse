@@ -46,8 +46,10 @@ jobs:
               - '.goreleaser.yaml'
             docs:
               - '**/*.md'
+              - 'docs/**'
               - 'LICENSE'
               - 'NOTICE.md'
+              - '.markdownlint-cli2.jsonc'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'

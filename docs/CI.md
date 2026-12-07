@@ -28,7 +28,7 @@ This keeps documentation changes fast without weakening the code path.
 The filters live at the top of [.github/workflows/ci.yml](../.github/workflows/ci.yml):
 
 - `code`: Go, templ, web assets, module files, lint and release configuration.
-- `docs`: Markdown, LICENSE and NOTICE.
+- `docs`: Markdown, documentation assets, LICENSE, NOTICE and the Markdown lint config.
 - `workflows`: GitHub workflow and local action files.
 
 When a new file type becomes part of the product, add it to `code` and to the relevant job.
