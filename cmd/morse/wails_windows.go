@@ -10,7 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func runWails(addr, logDir, logLevel string) error {
+func runWails(addr, logDir, logLevel string, demo bool) error {
 	logger, err := logging.New(logging.Config{Dir: logDir, Level: logLevel})
 	if err != nil {
 		return err
@@ -29,7 +29,11 @@ func runWails(addr, logDir, logLevel string) error {
 	}
 	defer func() { _ = local.Close() }()
 
-	logger.Info().Str("version", version).Str("url", local.URL).Msg("MORSE Wails shell listening")
+	windowURL := local.URL
+	if demo {
+		windowURL += "/demo/live"
+	}
+	logger.Info().Str("version", version).Str("url", windowURL).Msg("MORSE Wails shell listening")
 
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
@@ -47,7 +51,7 @@ func runWails(addr, logDir, logLevel string) error {
 		},
 	})
 
-	window = newWailsWindow(app, local.URL)
+	window = newWailsWindow(app, windowURL)
 	shortcut := registerWailsShortcut(app, window, logger)
 	configureWailsTray(app, window, shortcut)
 
