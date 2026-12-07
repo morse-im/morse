@@ -71,6 +71,9 @@ func newWailsWindow(app *application.App, url string) *application.WebviewWindow
 		URL:    url,
 		Width:  1200,
 		Height: 800,
+		Windows: application.WindowsWindow{
+			WebView2CompositionHosting: false,
+		},
 	})
 	window.Center()
 	window.Show()
@@ -102,5 +105,8 @@ func configureWailsTray(app *application.App, window *application.WebviewWindow,
 		app.Quit()
 	})
 	tray.SetMenu(menu)
-	tray.AttachWindow(window)
+	tray.OnClick(func() {
+		window.Show()
+		window.Focus()
+	})
 }
