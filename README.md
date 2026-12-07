@@ -12,8 +12,9 @@ settings — can be completed with a keyboard and a screen reader alone.
 
 Accessibility is not a feature added at the end. It is the acceptance criterion for every change.
 
-> **Status: pre-alpha.** The architecture, accessibility contract and delivery plan are written
-> down; the first runnable build does not exist yet. See [docs/PLAN.md](docs/PLAN.md).
+> **Status: pre-alpha.** Phase 0 is not signed off. A runnable local server, encrypted session
+> store, Prism bridge, gotd login/chats command, Wails shell and htmx SSE demo exist. See
+> [docs/PHASE0.md](docs/PHASE0.md) for proof and remaining blockers.
 
 ## What MORSE aims to be
 
@@ -54,7 +55,9 @@ not supported because the chosen Telegram stack (gotd/td) does not implement the
 - **Speech through Prism.** MORSE does not ship a screen reader. It uses
   [Prism](https://github.com/ethindp/prism) to speak through the screen reader the user already
   runs, or a system TTS engine when none is active. Prism is the only speech backend; if it is
-  unavailable, read-aloud is disabled and the rest of the client keeps working.
+  unavailable, read-aloud is disabled and the rest of the client keeps working. The official
+  Prism 0.18.4 DLLs are embedded in the Windows build and extracted to the user cache; set
+  `MORSE_PRISM_LIB` only to override them during development.
 - **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
   reduced motion.
 - **Designed for screen readers.** NVDA and Narrator on Windows are the primary test
@@ -71,7 +74,7 @@ morse.exe
 ├── Telegram client (gotd/td MTProto; gotgproto deferred)
 ├── local HTTP server on 127.0.0.1
 ├── server-rendered HTML (templ) + htmx + SSE
-├── encrypted SQLite cache and session (pure-Go VFS encryption)
+├── encrypted SQLite session store (cache and archive are planned)
 ├── speech bridge (Prism through purego)
 └── shells: browser app mode + Wails v3 native window
 ```
@@ -81,7 +84,11 @@ Two shells share one `http.Handler`:
 - **browser app mode** — `morse serve` opens Edge/Chrome with `--app=http://127.0.0.1:PORT`;
 - **Wails v3** — `morse wails` puts the same local server in a native Windows window, with tray,
   global shortcut and single-instance behavior. The Wails shell is Windows-only for now; other
-  platforms use the browser shell.
+  platforms use the browser shell. `morse wails -miniapp-url <url>` opens a separate Mini App
+  window; it is a transport window only until Telegram `initData` handling lands.
+
+The local server refuses non-loopback bind addresses and rejects non-loopback `Host` headers.
+It does not yet have a per-session token or CSRF protection; keep it on loopback.
 
 Wails' built-in AssetServer is not used for the UI because it does not support streaming
 responses; Wails loads the real local server instead, so SSE is available in both shells. The
@@ -119,10 +126,13 @@ $env:MORSE_API_ID = "123456"
 $env:MORSE_API_HASH = "your-api-hash"
 # 64 hex characters (32 bytes). Development bridge until the OS keystore lands.
 $env:MORSE_DB_KEY = "<64-hex-characters>"
+# Or read the key from a file so it never enters shell history:
+# $env:MORSE_DB_KEY_FILE = "C:\path\to\morse.key"
 go run ./cmd/morse login
 ```
 
-The command prompts for the phone number, login code and two-step password when needed. The
+The login code and two-step password are read without terminal echo. The command prompts for the
+phone number, login code and two-step password when needed. The
 session is written to `data/morse.db`; the archive is encrypted, but the session record does not
 have an application-level MAC yet. Do not use a production account for early testing.
 
@@ -157,16 +167,16 @@ go test ./...
 go tool govulncheck ./...
 ```
 
-CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0` every day and on every
-push. CodeQL runs on every push and daily. Releases are built by GoReleaser for Windows, Linux and macOS on amd64 and
-arm64; see [docs/RELEASING.md](docs/RELEASING.md).
+CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0` on every code push and
+on a daily schedule. CodeQL runs on code pushes and daily. Releases are built by GoReleaser for
+Windows, Linux and macOS on amd64 and arm64; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Roadmap
 
 The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
 
 - **Phase 0** — feasibility spikes: Prism via purego, encrypted pure-Go SQLite, pure-Go Opus,
-  Wails + localhost + SSE + NVDA, htmx SSE, gotgproto login, Mini App window.
+  Wails + localhost + SSE + NVDA, htmx SSE, gotd login/chats, Mini App window.
 - **Phase 1** — repository foundation, local server, templ layout, accessible shell, CI.
 - **Phase 2** — up to 12 accounts, encrypted sessions, account switching.
 - **Phase 3** — chats, history, sending, receiving, forums, media, search, message actions.
@@ -183,25 +193,24 @@ without touching a mouse.
 ## Repository layout
 
 ```text
-cmd/morse/          entry point and commands
+cmd/morse/          entry point, account commands and Wails shell
 internal/
-  app/              wiring, lifecycle, configuration, logging
-  telegram/         gotd/td, auth, updates, peers, media (gotgproto deferred)
-  domain/           chats, messages, peers, forums, business
-  store/            SQLite, encryption VFS, migrations, FTS, archive
-  speech/           Prism through purego, queue, voices, braille
-  ghost/            read receipts, online, typing, anti-recall
-  notify/           notification center, rules, sounds
-  ui/               HTTP handlers, view models, SSE
+  logging/          zerolog and rotating file writer
+  speech/           Prism through purego, feature gating, voices
+  store/            encrypted SQLite, migrations, session storage
+  telegram/         gotd/td auth, session adapter, dialogs proof
+  ui/               HTTP handlers, templ views, SSE demo
+  voice/            pure-Go Opus and Ogg container
 web/
   templates/        templ components
-  static/           CSS, JS and icons
-docs/               architecture, accessibility, plan and decisions
+  static/           vendored CSS and JavaScript
+docs/               status, architecture, accessibility, CI and decisions
 ```
 
 ## Documentation
 
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
+- [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure
 - [Manual test runbook](docs/MANUAL-TESTS.md) - NVDA, Narrator, Prism, Wails and Telegram checks
 - [CI](docs/CI.md) - path filters, required gate and local checks
 - [Plan](docs/PLAN.md) - scope, phases, risks and open questions

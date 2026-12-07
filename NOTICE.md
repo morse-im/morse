@@ -33,13 +33,13 @@ MORSE depends on the following projects. Their licenses apply to their code:
 - [htmx](https://htmx.org/) — BSD-2-Clause.
 - [gotd/td](https://github.com/gotd/td) — MIT.
 - [Prism](https://github.com/ethindp/prism) — MPL-2.0. Prism routes speech to the active screen
-  reader or system TTS.
+  reader or system TTS. The official Windows x64 DLLs are bundled under
+  `internal/speech/binaries` with their license and SHA-256 hashes.
 - [Wails](https://github.com/wailsapp/wails) — MIT. The Windows shell uses Wails v3 with a real
   local HTTP server instead of the Wails AssetServer.
 - [gosqlite](https://gosqlite.org/) and `gosqlite.org/vfs/crypto` — Apache-2.0.
 - [purego](https://github.com/ebitengine/purego) — Apache-2.0.
 - [opus-go](https://github.com/kazzmir/opus-go) — BSD-3-Clause.
-- [go-i18n](https://github.com/nicksnyder/go-i18n) — MIT.
 - [zerolog](https://github.com/rs/zerolog) — MIT.
 - [lumberjack](https://github.com/natefinch/lumberjack) — MIT.
 

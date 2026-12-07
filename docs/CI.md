@@ -11,7 +11,7 @@ were intentionally skipped.
 | Markdown, LICENSE, NOTICE | yes | skipped | skipped | skipped | skipped | skipped | yes | yes |
 | Go, templ, web, go.mod | yes | yes | yes | yes | skipped | yes | if docs changed | yes |
 | Workflow or local action | yes | skipped | skipped | skipped | yes | skipped | if docs changed | yes |
-| Schedule or manual run | skipped | yes | yes | yes | yes | yes | skipped | yes |
+| Schedule or manual run | skipped | yes | yes | yes | yes | yes | yes | yes |
 
 `CodeQL` ignores documentation-only pushes and pull requests. Dependency review runs only when
 `go.mod`, `go.sum` or `.github/dependabot.yml` changes. Both are advisory; **CI gate** is the
@@ -20,8 +20,10 @@ required check.
 ## Why a gate
 
 A path-filtered workflow that never starts leaves its required checks pending. The gate always
-starts, accepts `skipped` for jobs that do not apply, and fails on `failure` or `cancelled`.
-This keeps documentation changes fast without weakening the code path.
+starts, requires `success` from every job that the event/path outputs say should run, and fails on
+`failure` or `cancelled`. Schedule and manual runs require the complete suite; they do not report
+green when everything was skipped. This keeps documentation changes fast without weakening the
+code path.
 
 ## Path filters
 
@@ -32,23 +34,32 @@ The filters live at the top of [.github/workflows/ci.yml](../.github/workflows/c
 - `workflows`: GitHub workflow and local action files.
 
 When a new file type becomes part of the product, add it to `code` and to the relevant job.
-When it is documentation, add it to `docs`.
+When it is documentation, add it to `docs`. Every new job must be added to the gate's `needs`,
+its expected-result check, and the `docs/CI.md` matrix.
+
+## Concurrency
+
+Every run gets a unique group (`github.run_id`). MORSE deliberately does **not** cancel older
+runs. GitHub can still drop a queued duplicate when a newer run is queued, so do not treat the
+queue as durable.
+
+## Branch protection
+
+Require **only** the job `CI gate`. Do not require the workflow name, individual matrix legs,
+`Analyze Go` or `Dependency review`: those are path-filtered or advisory and would leave a
+documentation-only PR pending. Fork PRs must be approved by a maintainer before workflows run.
+A merge queue is not enabled; if it is enabled, add a `merge_group` trigger and the gate to its
+required checks.
 
 ## Local checks
 
 Run the same checks before pushing:
 
 ```bash
-go tool templ generate
-go vet ./...
-go test -count=1 -shuffle=on ./...
-go build -trimpath ./...
-go tool gofumpt -l .
-go tool govulncheck ./...
-go tool actionlint
-npx --yes markdownlint-cli2@0.24.2
+bash scripts/check.sh
+bash scripts/check-race.sh
 ```
 
-Race tests need cgo: `CGO_ENABLED=1 go test -race ./...`. The SQLite and Opus packages use
-`-gcflags=...=-d=checkptr=0` in CI because their generated code trips checkptr, not because the
-race detector is disabled.
+The canonical local commands are `bash scripts/check.sh` and `bash scripts/check-race.sh`.
+The race script uses cgo and the same checkptr exceptions as CI: modernc SQLite and the
+transpiled Opus codec. It is not `go test -race ./...`, because those exclusions matter.

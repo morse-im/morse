@@ -72,19 +72,37 @@ the commit history and tests carry the details.
 - **Why:** docs-only and workflow-only changes should not pay for a three-OS Go matrix, and
   path-filtered required checks must not leave pull requests pending.
 - **What:** a `detect changes` job feeds code, docs and workflow filters; `CI gate` is the
-  single required check and treats skipped jobs as intentional. CodeQL ignores docs and
-  dependency review runs only for dependency files.
-- **Proof:** docs/workflow-only run `47797170913` skipped the Go jobs and passed; full manual
-  run `47797435506` passed. `actionlint` and `markdownlint-cli2` report zero issues.
+  single required check and now asserts that every job expected for the event actually succeeded.
+  CodeQL ignores docs and dependency review runs only for dependency files.
+- **Proof:** docs/workflow-only run `47797170913` skipped the Go jobs and passed. Manual run
+  `47797435506` exposed a bug: dependent jobs inherited the skipped `changes` job, so the whole
+  suite was skipped and the gate stayed green. The workflow now uses `always()` and the gate
+  checks expected results. Manual run `47803022950` then exposed a real race/checkptr failure in
+  `internal/telegram`; the modernc gcflags were added. Run `47804795163` then ran the full
+  schedule-style suite on all three OSes and the gate passed. `actionlint` and
+  `markdownlint-cli2` report zero issues.
 
 ### Proved htmx SSE in a real browser
 
 - **Why:** markup tests cannot prove that htmx opens the EventSource, swaps each message and
   leaves focus alone.
 - **What:** loaded `/demo/live` in Chromium, captured the `/demo/events` fetch, and focused the
-  return link before new messages arrived.
-- **Proof:** messages 1–14 appended to the log; `role="log"`, `aria-live="polite"` and
+  return link before new messages arrived. The demo now sends three finite events with ids and
+  honors `Last-Event-ID`.
+- **Proof:** messages appended as list items; `role="log"`, `aria-live="polite"` and
   `hx-ext="sse"` remained; focus stayed on the link. Screen-reader announcement is still manual.
+
+### Bundled Prism and added the security/a11y fixes
+
+- **Why:** a portable build cannot ask users to install five DLLs; the terminal echoed 2FA
+  passwords; SQLite temp tables could bypass the crypto VFS; the server accepted non-loopback
+  binds and arbitrary Host headers; the live demo never stopped or resumed safely.
+- **What:** embedded Prism 0.18.4 with a versioned cache/extractor and update script; switched
+  code/password prompts to `term.ReadPassword`; forced `temp_store=MEMORY`; validated account
+  IDs; enforced loopback bind/Host and HTTP timeouts; capped live streams; made the demo finite
+  and resumable; removed the tray popover attachment; raised high-contrast muted text.
+- **Proof:** bundled Prism test speaks with `MORSE_PRISM_LIB` unset; store/server/prompt tests
+  pass; `go test ./...` and `golangci-lint` are clean.
 
 ### Proved Prism backend selection and SAPI controls
 

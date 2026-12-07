@@ -102,13 +102,14 @@ phases.
 Desktop builds are designed to avoid cgo:
 
 - **Prism** is a C library loaded at runtime through
-  [purego](https://github.com/ebitengine/purego). The Prism shared library ships next to the
-  application; no C toolchain is needed to build MORSE.
+  [purego](https://github.com/ebitengine/purego). The official Windows x64 DLLs are embedded in
+  the build and extracted to the user cache; no C toolchain is needed to build MORSE.
 - **SQLite** uses a pure-Go driver. Encryption at rest is provided by a page-level encryption VFS
-  (`gosqlite.org/vfs/crypto`, Adiantum by default) that encrypts the database, WAL, journals and
-  temporary files.
+  (`gosqlite.org/vfs/crypto`, Adiantum by default) for the database and WAL. SQLite temporary
+  storage is forced to memory, so it does not create plaintext temp files.
 - **Opus** encoding and decoding use pure-Go codecs.
-- **OS keystore** access uses platform APIs (DPAPI, Keychain, libsecret) without cgo.
+- **OS keystore** access is planned; the current development path reads `MORSE_DB_KEY` from the
+  environment.
 
 Mobile is out of scope for the desktop builds. Wails mobile is experimental and requires cgo; that
 is accepted when the mobile phase starts.
@@ -129,30 +130,27 @@ not be reused in a third-party client.
 The login flow supports phone number, login code and 2FA password entirely from the keyboard. QR
 login, if added, is an additional option and never the only path.
 
-Each account has its own encrypted session and archive. Up to 12 accounts are supported, all
-connected at the same time.
+**Current:** one encrypted `data/morse.db` holds a `settings` table and a `sessions` table
+keyed by validated account IDs. `morse login` and `morse chats` operate on one account per
+process. The client sets `NoUpdates: true`; it fetches dialogs on demand and does not run an
+update pipeline.
 
-Updates flow from gotd update handlers into domain events, then into the local archive and the SSE
-stream. Reconnects, sequence gaps and duplicate updates are handled explicitly.
-
-## Storage
-
-One encrypted database per account:
+**Planned:** one encrypted database per account, up to 12 simultaneous connections, an update
+pipeline into domain events, and per-account media directories. Do not describe these as
+implemented until the code and tests exist.
 
 ```text
-accounts/<account_id>/
-  morse.db          SQLite + Adiantum encryption VFS; settings and session blob
-  media/            media files, encrypted separately
-  logs/
+accounts/<account_id>/       planned
+  morse.db                   one encrypted archive per account
+  media/                     encrypted media on demand
 ```
 
-The database schema stores accounts, peers, users, chats, forums, topics, messages, message
-versions, deleted messages and dialogs, media metadata, notifications, folders, drafts, scheduled
-messages, business settings and read/ghost state.
+**Planned schema:** accounts, peers, users, chats, forums, topics, messages, versions, deleted
+messages, media metadata, notifications, folders, drafts, scheduled messages, business settings
+and read/ghost state. The current schema contains only settings and session blobs.
 
-Text and metadata are retained indefinitely by default. Media is downloaded on demand, follows
-Telegram-style auto-download rules, and is evicted by cache limits. Anti-recall and edit history
-are stored locally before the server-side deletion/edit is applied to the visible history.
+Text and metadata retention, media auto-download, anti-recall and edit history are product
+requirements, not current behavior.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
 relies on SQLite and the operating system's disk integrity. Before 1.0, credentials and session
@@ -165,9 +163,10 @@ reader interface that routes speech to the screen reader already running on the 
 TTS engine when no screen reader is active. It is licensed under MPL-2.0, compatible with this
 project's GPL-3.0 license.
 
-Prism is loaded through purego. There is no Web Speech fallback: if the Prism library or a
-required backend is unavailable, read-aloud is disabled and the UI says so. The HTML interface and
-the screen reader continue to work normally.
+Prism is loaded through purego. The official Windows x64 dynamic release is embedded in the
+binary and extracted to a versioned cache directory; `MORSE_PRISM_LIB` overrides it. There is no
+Web Speech fallback: if the Prism library or a required backend is unavailable, read-aloud is
+disabled and the UI says so. The HTML interface and the screen reader continue to work normally.
 
 Read-aloud is an addition to the screen reader, never a replacement. On screen-reader
 backends, speech rate, volume, voice, interruption behavior, queueing and per-chat rules belong
@@ -176,6 +175,9 @@ the backend does not implement. Screen-reader announcements use `prism_backend_o
 plus braille); standalone TTS backends use `prism_backend_speak`.
 
 ## Accessibility architecture
+
+The current shell implements the landmarks, skip link, focus styles and the demo log. Roving
+tabindex, dialogs, the composer and the full announcement pipeline are planned.
 
 - Landmarks and a correct heading outline on every page.
 - A skip link to the main content.
@@ -192,22 +194,24 @@ See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the full contract and test plan.
 ## Logging
 
 Logs are structured JSON written through zerolog to a lumberjack-rotated file. Rotation is
-configurable by size, backup count, age and compression. The command exposes `-log-dir` and
-`-log-level`. Message text, session material and encryption keys must never be logged; use
-`logging.Redact` for any value that could contain them. Logs are local and are never uploaded.
+configurable in the logging package by size, backup count, age and compression; the command
+currently exposes only `-log-dir` and `-log-level`. Message text, session material and
+encryption keys must never be logged. `logging.Redact` is caller-applied, not an automatic hook.
+Logs are local and are never uploaded.
 
 ## Security and privacy
 
-- The local server binds to `127.0.0.1` by default, uses a random port and sends a restrictive
-  CSP plus standard browser hardening headers. A per-session token, CSRF protection and
-  `Host`/`Origin` validation are required before the multi-account UI; they are not implemented
-  yet. `-addr` is an explicit development override.
+- The local server refuses non-loopback bind addresses, checks the request `Host` against
+  loopback names, uses a random port and sends a restrictive CSP plus standard browser hardening
+  headers and HTTP timeouts. A per-session token and CSRF protection are required before the
+  multi-account UI; they are not implemented yet.
 - API credentials are supplied through environment variables and are never stored. The Telegram
   session is stored in the encrypted archive.
-- Message content is never logged by default; logs redact message text.
-- Dependencies are pinned and reviewed; release artifacts are built from tagged commits.
+- Message content is never logged by default; callers must apply `logging.Redact`.
+- Go modules are pinned and reviewed. GitHub Actions and release tools currently use major
+  version tags; SHA pinning is planned.
 - There is no telemetry. Crash reports, if added later, are opt-in.
-- Updates are signed and verified before installation.
+- Updates are not implemented; signing and verification are planned.
 - Security reports go through GitHub private advisories, as described in
   [SECURITY.md](../SECURITY.md).
 
@@ -219,8 +223,9 @@ Go version and its migration notes instead of copying versions from documentatio
 
 ## Open questions
 
-- Mini Apps: dedicated Wails window versus an embedded view; accessibility limits inside
-  third-party Web Apps.
+- Mini Apps: a separate Wails window now exists behind `-miniapp-url`, but Telegram
+  `initData` validation and the transparent-webview bridge are not implemented. Accessibility
+  inside third-party Web Apps remains unknown.
 - Telegram Business API coverage: which methods are available through MTProto.
 - Notification sounds: which Telegram APIs expose custom sounds and how to cache them.
 - FTS5 support in the selected pure-Go SQLite driver.

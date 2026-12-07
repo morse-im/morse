@@ -11,22 +11,24 @@ constraints change.
   `docs/PHASE0.md`.
 - Notifications, bots, Business features, packaging and mobile are not implemented yet.
 - Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
-  `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/DEVLOG.md`
-  and `NOTICE.md` before large changes.
+  `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/PRISM.md`,
+  `docs/DEVLOG.md` and `NOTICE.md` before large changes.
 - Do not claim an unimplemented feature works.
 
 ## Hard constraints
 
 - **No cgo on desktop.** Run Go commands with `CGO_ENABLED=0`. Do not add dependencies that need
   cgo.
-- **Prism is the only speech backend.** There is no Web Speech or browser-TTS fallback. Prism is
-  loaded through purego from `MORSE_PRISM_LIB` or from next to the executable.
+- **Prism is the only speech backend.** There is no Web Speech or browser-TTS fallback. The
+  official Windows x64 Prism 0.18.4 DLLs are embedded in the binary and extracted to a versioned
+  user-cache directory. `MORSE_PRISM_LIB` overrides the bundle for development.
 - **SQLite is pure Go and encrypted** with `gosqlite.org/vfs/crypto` (Adiantum by default). The
   key is 32 bytes for Adiantum, 64 for AES-XTS.
 - **Voice is 48 kHz mono Opus.** `voice.OggWriter.WritePCM` requires `eos=true` on the final
   frame.
-- **The local server binds `127.0.0.1`.** The Wails shell must load that server, not Wails'
-  AssetServer, because the AssetServer does not support streaming/SSE.
+- **The local server refuses non-loopback binds** and validates the request `Host`. A
+  per-session token and CSRF protection are planned, not implemented. The Wails shell must load
+  that server, not Wails' AssetServer, because the AssetServer does not support streaming/SSE.
 - **Docs are English.** The UI will be English and Russian.
 - **License is GPL-3.0.** Preserve attribution to Telegram Desktop, AyuGram Desktop and
   SleepyGram in `NOTICE.md`. Never remove source links.
@@ -114,13 +116,17 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   workflow lint, coverage upload and `govulncheck`.
 - golangci-lint uses `default: all` with a short, reasoned disable list in `.golangci.yml`.
   Do not add a blanket disable; fix the finding or document why the linter conflicts.
-- The race job excludes `internal/voice` and `internal/store` from the main run. Opus is
-  tested with `-gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0'`; SQLite is tested with
-  `-gcflags='modernc.org/...=-d=checkptr=0'`. Both codecs are transpiled C and are not
-  checkptr-clean. The race detector stays enabled on MORSE code.
-- `cancel-in-progress: false` is intentional. The user wants concurrent runs to queue, not cancel
-  each other. Do not flip it to `true`.
-- CI and CodeQL also run daily on a schedule. Dependency review runs on PRs.
+- The race job excludes `internal/voice` and `internal/store` from the main run. Every
+  application package that imports SQLite also needs
+  `-gcflags='modernc.org/...=-d=checkptr=0'`; Opus uses the equivalent
+  `github.com/kazzmir/opus-go/...` flag. Both codecs are transpiled C and are not checkptr-clean.
+  The race detector stays enabled on MORSE code.
+- Every run gets a unique `github.run_id` concurrency group and `cancel-in-progress: false`.
+  The user wants runs to queue, not cancel each other. GitHub can still drop a queued duplicate;
+  do not treat the queue as durable.
+- CI and CodeQL run daily. Schedule/manual CI runs the complete suite. Dependency review runs only
+  for `go.mod`, `go.sum` or Dependabot config changes. Branch protection must require **only**
+  the `CI gate` job, never the individual matrix legs, CodeQL or dependency review.
 - Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
   squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
 - Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives,
