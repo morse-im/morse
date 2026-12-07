@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -187,6 +188,25 @@ func openBrowserIfRequested(enabled bool, url string, logger *logging.Logger) {
 	}
 }
 
+func sanitizedEnv() []string {
+	environment := os.Environ()
+	filtered := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		key, _, _ := strings.Cut(entry, "=")
+		if strings.HasPrefix(key, "MORSE_") {
+			continue
+		}
+		filtered = append(filtered, entry)
+	}
+	return filtered
+}
+
+func startBrowser(path string, args ...string) error {
+	cmd := exec.CommandContext(context.Background(), path, args...) //nolint:gosec // fixed candidate path.
+	cmd.Env = sanitizedEnv()
+	return cmd.Start()
+}
+
 func openAppWindow(url string) error {
 	switch runtime.GOOS {
 	case "windows":
@@ -200,25 +220,25 @@ func openAppWindow(url string) error {
 			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
 		)
 		if path := findExecutable(candidates); path != "" {
-			return exec.CommandContext(context.Background(), path, "--app="+url, "--new-window").Start() // #nosec G204,G702 -- path comes from a fixed browser candidate list.
+			return startBrowser(path, "--app="+url, "--new-window")
 		}
-		return exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", url).Start() // #nosec G204,G702 -- fixed Windows URL handler.
+		return startBrowser("rundll32", "url.dll,FileProtocolHandler", url)
 	case "darwin":
 		for _, app := range []string{"Microsoft Edge", "Google Chrome", "Chromium"} {
-			startErr := exec.CommandContext(context.Background(), "open", "-na", app, "--args", "--app="+url).Start() // #nosec G204,G702 -- fixed macOS application names.
+			startErr := startBrowser("open", "-na", app, "--args", "--app="+url)
 			if startErr == nil {
 				return nil
 			}
 		}
-		return exec.CommandContext(context.Background(), "open", url).Start() // #nosec G204,G702 -- fixed macOS URL handler.
+		return startBrowser("open", url)
 	default:
 		for _, name := range []string{"google-chrome", "chromium", "chromium-browser"} {
 			path, lookErr := exec.LookPath(name)
 			if lookErr == nil {
-				return exec.CommandContext(context.Background(), path, "--app="+url, "--new-window").Start() // #nosec G204,G702 -- path comes from a fixed browser name list.
+				return startBrowser(path, "--app="+url, "--new-window")
 			}
 		}
-		return exec.CommandContext(context.Background(), "xdg-open", url).Start() // #nosec G204,G702 -- fixed Linux URL handler.
+		return startBrowser("xdg-open", url)
 	}
 }
 

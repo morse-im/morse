@@ -18,11 +18,18 @@ config.local.*
 api_id
 api_hash
 
-# Sessions and logs
+# Sessions, archives and logs
 /logs/
+/data/
+/accounts/
 *.session
 *.session-journal
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.db-wal2
+*.db-shm2
 *.log
 diagnostics/
 
