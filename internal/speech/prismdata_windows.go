@@ -39,18 +39,28 @@ func bundledPrismPath() (string, error) {
 		if readErr != nil {
 			return "", fmt.Errorf("speech: read embedded %s: %w", entry.Name(), readErr)
 		}
-		target := filepath.Join(dir, entry.Name())
-		info, statErr := os.Stat(target)
-		if statErr == nil && info.Size() == int64(len(data)) {
-			continue
-		}
-		temp := target + ".tmp"
-		if writeErr := os.WriteFile(temp, data, 0o600); writeErr != nil {
-			return "", fmt.Errorf("speech: write %s: %w", entry.Name(), writeErr)
-		}
-		if renameErr := os.Rename(temp, target); renameErr != nil {
-			return "", fmt.Errorf("speech: install %s: %w", entry.Name(), renameErr)
+		installErr := installBundledFile(dir, entry.Name(), data)
+		if installErr != nil {
+			return "", installErr
 		}
 	}
 	return filepath.Join(dir, "prism.dll"), nil
+}
+
+func installBundledFile(dir, name string, data []byte) error {
+	target := filepath.Join(dir, name)
+	info, statErr := os.Stat(target)
+	if statErr == nil && info.Size() == int64(len(data)) {
+		return nil
+	}
+	temp := target + ".tmp"
+	writeErr := os.WriteFile(temp, data, 0o600)
+	if writeErr != nil {
+		return fmt.Errorf("speech: write %s: %w", name, writeErr)
+	}
+	renameErr := os.Rename(temp, target)
+	if renameErr != nil {
+		return fmt.Errorf("speech: install %s: %w", name, renameErr)
+	}
+	return nil
 }

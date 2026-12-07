@@ -186,6 +186,24 @@ func OpenDefault() (*Engine, error) {
 	}
 	dir := filepath.Dir(executable)
 
+	engine, lastErr := openAdjacent(dir)
+	if engine != nil {
+		return engine, nil
+	}
+	bundled, bundleErr := bundledPrismPath()
+	if bundleErr == nil {
+		engine, lastErr = Open(bundled)
+		if engine != nil {
+			return engine, nil
+		}
+	}
+	if lastErr != nil {
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, lastErr)
+	}
+	return nil, ErrUnavailable
+}
+
+func openAdjacent(dir string) (*Engine, error) {
 	var names []string
 	switch runtime.GOOS {
 	case "windows":
@@ -199,25 +217,16 @@ func OpenDefault() (*Engine, error) {
 	for _, name := range names {
 		path := filepath.Join(dir, name)
 		_, statErr := os.Stat(path)
-		if statErr == nil {
-			engine, openErr := Open(path)
-			if openErr == nil {
-				return engine, nil
-			}
-			lastErr = openErr
+		if statErr != nil {
+			continue
 		}
-	}
-	if bundled, bundleErr := bundledPrismPath(); bundleErr == nil {
-		engine, openErr := Open(bundled)
+		engine, openErr := Open(path)
 		if openErr == nil {
 			return engine, nil
 		}
 		lastErr = openErr
 	}
-	if lastErr != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, lastErr)
-	}
-	return nil, ErrUnavailable
+	return nil, lastErr
 }
 
 // BackendName reports the backend Prism selected.

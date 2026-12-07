@@ -19,8 +19,9 @@ func TestPrismBundled(t *testing.T) {
 	if engine.Version() != BundledPrismVersion {
 		t.Fatalf("version = %q, want %q", engine.Version(), BundledPrismVersion)
 	}
-	if err := engine.Speak("MORSE bundled Prism test.", true); err != nil {
-		t.Fatal(err)
+	speakErr := engine.Speak("MORSE bundled Prism test.", true)
+	if speakErr != nil {
+		t.Fatal(speakErr)
 	}
 }
 
