@@ -79,8 +79,11 @@ jobs:
       - name: Generate templ
         run: go tool templ generate
 
-      - name: Race test
-        run: go test -race -count=1 ./...
+      - name: Race test (application packages)
+        run: go list ./... | grep -v '/internal/voice$' | xargs -r go test -race -count=1
+
+      - name: Race test (Opus; checkptr disabled for the transpiled codec)
+        run: go test -race -count=1 -gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0' ./internal/voice
 
   lint:
     name: Lint
@@ -99,8 +102,8 @@ jobs:
 
       - name: Check formatting
         run: |
-          files=$(git ls-files '*.go' | grep -v '_templ.go' || true)
-          test -z "$(go tool gofumpt -l $files)" || { go tool gofumpt -l $files; exit 1; }
+          git ls-files -z '*.go' | grep -zv '_templ.go' | xargs -0 -r go tool gofumpt -l | tee gofumpt.txt
+          test ! -s gofumpt.txt
 
       - name: Check go.mod and go.sum
         run: |
