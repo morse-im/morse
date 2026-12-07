@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func runWails(addr, logDir, logLevel string, demo bool, miniAppURL string) error {
+func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
 	logger, err := logging.New(logging.Config{Dir: logDir, Level: logLevel})
 	if err != nil {
 		return err
@@ -43,7 +44,7 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL string) error
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "com.morse-im.morse",
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
-				logger.Info().Strs("args", data.Args).Msg("second instance requested focus")
+				logger.Info().Int("args_count", len(data.Args)).Msg("second instance requested focus")
 				if window != nil {
 					window.Show()
 					window.Focus()
@@ -53,15 +54,12 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL string) error
 	})
 
 	window = newWailsWindow(app, windowURL)
-	if miniAppURL != "" {
-		if strings.HasPrefix(miniAppURL, "/") {
-			miniAppURL = local.URL + miniAppURL
-		}
-		logger.Info().Str("url", miniAppURL).Msg("opening Mini App window")
-		newWailsMiniAppWindow(app, miniAppURL)
+	if demo {
+		window.SetTitle("MORSE — Live updates")
 	}
-	shortcut := registerWailsShortcut(app, window, logger)
-	configureWailsTray(app, window, shortcut)
+	openMiniAppWindow(app, local.URL, miniAppURL, logger)
+	registeredShortcut := registerWailsShortcut(app, window, logger, shortcut)
+	configureWailsTray(app, window, registeredShortcut)
 
 	err = app.Run()
 	if err != nil {
@@ -70,6 +68,31 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL string) error
 	}
 	logger.Info().Msg("Wails shell stopped")
 	return nil
+}
+
+func openMiniAppWindow(app *application.App, localURL, miniAppURL string, logger *logging.Logger) {
+	if miniAppURL == "" {
+		return
+	}
+	if strings.HasPrefix(miniAppURL, "/") {
+		miniAppURL = localURL + miniAppURL
+	}
+	logger.Info().Str("url", redactedURL(miniAppURL)).Msg("opening Mini App window")
+	newWailsMiniAppWindow(app, miniAppURL)
+}
+
+func redactedURL(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme == "" {
+		return "<invalid URL>"
+	}
+	parsed.User = nil
+	parsed.RawQuery = ""
+	parsed.Fragment = ""
+	parsed.Path = ""
+	parsed.RawPath = ""
+	parsed.Opaque = ""
+	return parsed.String()
 }
 
 func newWailsMiniAppWindow(app *application.App, url string) *application.WebviewWindow {
@@ -102,14 +125,17 @@ func newWailsWindow(app *application.App, url string) *application.WebviewWindow
 	return window
 }
 
-func registerWailsShortcut(app *application.App, window *application.WebviewWindow, logger *logging.Logger) string {
-	const shortcut = "Ctrl+Shift+M"
+func registerWailsShortcut(app *application.App, window *application.WebviewWindow, logger *logging.Logger, shortcut string) string {
+	if shortcut == "" {
+		return ""
+	}
 	shortcutErr := app.GlobalShortcut.Register(shortcut, func() {
 		window.Show()
 		window.Focus()
 	})
 	if shortcutErr != nil {
 		logger.Warn().Err(shortcutErr).Str("shortcut", shortcut).Msg("global shortcut unavailable")
+		return ""
 	}
 	return shortcut
 }
@@ -118,10 +144,13 @@ func configureWailsTray(app *application.App, window *application.WebviewWindow,
 	tray := app.SystemTray.New()
 	tray.SetTooltip("MORSE")
 	menu := application.NewMenu()
-	menu.Add("Show MORSE").OnClick(func(_ *application.Context) {
+	item := menu.Add("Show MORSE").OnClick(func(_ *application.Context) {
 		window.Show()
 		window.Focus()
-	}).SetAccelerator(shortcut)
+	})
+	if shortcut != "" {
+		item.SetAccelerator(shortcut)
+	}
 	menu.AddSeparator()
 	menu.Add("Quit").OnClick(func(_ *application.Context) {
 		app.Quit()

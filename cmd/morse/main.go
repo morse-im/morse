@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -23,10 +24,17 @@ import (
 
 var version = "0.1.0-dev"
 
+//nolint:cyclop // top-level command dispatch is intentionally linear.
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "version" {
-		fmt.Println("morse", version)
-		return
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "version":
+			fmt.Println("morse", version)
+			return
+		case "help", "-h", "--help":
+			printUsage(os.Stdout)
+			return
+		}
 	}
 	if handleCommands(os.Args[1:]) {
 		return
@@ -51,14 +59,20 @@ func main() {
 	logLevel := flags.String("log-level", "info", "log level: trace, debug, info, warn, error")
 	demo := flags.Bool("demo", false, "open the SSE live demo in the Wails shell")
 	miniAppURL := flags.String("miniapp-url", "", "open a separate Wails window for a Mini App URL")
+	shortcut := flags.String("shortcut", "Ctrl+Alt+M", "global Wails shortcut; empty disables it")
 	err := flags.Parse(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
+	if flags.NArg() > 0 {
+		fmt.Fprintf(os.Stderr, "morse: unknown command or argument %q\n", flags.Arg(0))
+		printUsage(os.Stderr)
+		os.Exit(2)
+	}
 
 	if wailsMode {
-		err = runWails(*addr, *logDir, *logLevel, *demo, *miniAppURL)
+		err = runWails(*addr, *logDir, *logLevel, *demo, *miniAppURL, *shortcut)
 	} else {
 		err = serve(*addr, *openWindow, *logDir, *logLevel)
 	}
@@ -66,6 +80,21 @@ func main() {
 		fmt.Fprintln(os.Stderr, "morse:", err)
 		os.Exit(1)
 	}
+}
+
+func printUsage(out io.Writer) {
+	_, _ = fmt.Fprintln(out, "MORSE - screen-reader-first Telegram client")
+	_, _ = fmt.Fprintln(out)
+	_, _ = fmt.Fprintln(out, "Usage:")
+	_, _ = fmt.Fprintln(out, "  morse [flags]                 start the local browser shell")
+	_, _ = fmt.Fprintln(out, "  morse wails [flags]           start the native Windows shell")
+	_, _ = fmt.Fprintln(out, "  morse login [flags]           sign in an account")
+	_, _ = fmt.Fprintln(out, "  morse chats [flags]           list dialogs for an account")
+	_, _ = fmt.Fprintln(out, "  morse accounts [flags]        list local accounts")
+	_, _ = fmt.Fprintln(out, "  morse version                 print the version")
+	_, _ = fmt.Fprintln(out, "  morse help                    show this help")
+	_, _ = fmt.Fprintln(out)
+	_, _ = fmt.Fprintln(out, `Run "morse <command> -h" for command flags.`)
 }
 
 type localServer struct {
