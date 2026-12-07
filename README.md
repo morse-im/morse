@@ -140,9 +140,15 @@ After signing in, list the first dialogs without opening the UI:
 
 ```powershell
 go run ./cmd/morse chats --limit 50
+# A second account uses its own encrypted session bucket:
+go run ./cmd/morse login --account work
+go run ./cmd/morse chats --account work --limit 50
+# List the local account registry (needs only the archive key):
+go run ./cmd/morse accounts
 ```
 
-This path is implemented and unit-tested, but a live Telegram sign-in is still pending real test
+Login, chats and the account registry are implemented and unit-tested, but a live Telegram
+sign-in is still pending a real test
 credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the exact exit criteria.
 
 ## Building
