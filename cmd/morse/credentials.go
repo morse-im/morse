@@ -27,23 +27,31 @@ func readCredentials() (credentials, error) {
 	if apiHash == "" {
 		return credentials{}, errors.New("MORSE_API_HASH is missing; create an app at https://my.telegram.org/apps")
 	}
+	key, err := readKey()
+	if err != nil {
+		return credentials{}, err
+	}
+	return credentials{APIID: apiID, APIHash: apiHash, Key: key}, nil
+}
+
+func readKey() ([]byte, error) {
 	keyHex := strings.TrimSpace(os.Getenv("MORSE_DB_KEY"))
 	if keyHex == "" {
 		keyFile := strings.TrimSpace(os.Getenv("MORSE_DB_KEY_FILE"))
 		if keyFile == "" {
-			return credentials{}, errors.New("MORSE_DB_KEY or MORSE_DB_KEY_FILE is required")
+			return nil, errors.New("MORSE_DB_KEY or MORSE_DB_KEY_FILE is required")
 		}
 		data, readErr := os.ReadFile(keyFile) //nolint:gosec // path is explicitly supplied by the user.
 		if readErr != nil {
-			return credentials{}, fmt.Errorf("read MORSE_DB_KEY_FILE: %w", readErr)
+			return nil, fmt.Errorf("read MORSE_DB_KEY_FILE: %w", readErr)
 		}
 		keyHex = strings.TrimSpace(string(data))
 	}
 	key, err := hex.DecodeString(keyHex)
 	if err != nil || len(key) != 32 {
-		return credentials{}, errors.New("the archive key must be exactly 64 hexadecimal characters (32 bytes)")
+		return nil, errors.New("the archive key must be exactly 64 hexadecimal characters (32 bytes)")
 	}
-	return credentials{APIID: apiID, APIHash: apiHash, Key: key}, nil
+	return key, nil
 }
 
 func openArchive(path string, key []byte) (*store.Store, error) {

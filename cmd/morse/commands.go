@@ -10,6 +10,8 @@ func handleCommands(args []string) bool {
 		return handleLogin(args)
 	case "chats":
 		return handleChats(args)
+	case "accounts":
+		return handleAccounts(args)
 	default:
 		return false
 	}

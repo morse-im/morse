@@ -47,6 +47,10 @@ func runChats(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	touchErr := database.TouchAccount(ctx, *accountID)
+	if touchErr != nil {
+		return touchErr
+	}
 	return telegram.Run(ctx, telegram.Config{
 		APIID:      credentials.APIID,
 		APIHash:    credentials.APIHash,

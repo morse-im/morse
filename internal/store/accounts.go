@@ -1,0 +1,121 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+)
+
+// ErrAccountLimit is returned when the local 12-account limit is reached.
+var ErrAccountLimit = errors.New("store: the 12-account limit is reached")
+
+// Account is the local metadata for a signed-in Telegram account.
+type Account struct {
+	ID          string
+	UserID      int64
+	DisplayName string
+	Username    string
+	CreatedAt   string
+	LastUsedAt  string
+}
+
+const accountsSchema = "CREATE TABLE IF NOT EXISTS accounts (\n" +
+	"  account_id TEXT PRIMARY KEY,\n" +
+	"  user_id INTEGER NOT NULL,\n" +
+	"  display_name TEXT NOT NULL,\n" +
+	"  username TEXT NOT NULL DEFAULT '',\n" +
+	"  created_at TEXT NOT NULL,\n" +
+	"  last_used_at TEXT NOT NULL\n" +
+	")"
+
+func (s *Store) ensureAccounts(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, accountsSchema)
+	if err != nil {
+		return fmt.Errorf("store: create accounts table: %w", err)
+	}
+	_, err = s.db.ExecContext(ctx, "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, datetime('now'))")
+	if err != nil {
+		return fmt.Errorf("store: record accounts migration: %w", err)
+	}
+	return nil
+}
+
+// UpsertAccount records account metadata and enforces the 12-account limit.
+func (s *Store) UpsertAccount(ctx context.Context, account Account) error {
+	err := validateAccountID(account.ID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(account.DisplayName) == "" {
+		return errors.New("store: account display name is required")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin account upsert: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var count int
+	err = tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM accounts WHERE account_id <> ?", account.ID).Scan(&count)
+	if err != nil {
+		return fmt.Errorf("store: count accounts: %w", err)
+	}
+	if count >= 12 {
+		return ErrAccountLimit
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO accounts (account_id, user_id, display_name, username, created_at, last_used_at)
+		VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+		ON CONFLICT(account_id) DO UPDATE SET
+			user_id = excluded.user_id,
+			display_name = excluded.display_name,
+			username = excluded.username,
+			last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+	`, account.ID, account.UserID, account.DisplayName, account.Username)
+	if err != nil {
+		return fmt.Errorf("store: upsert account %q: %w", account.ID, err)
+	}
+	return tx.Commit()
+}
+
+// ListAccounts returns local accounts, most recently used first.
+func (s *Store) ListAccounts(ctx context.Context) ([]Account, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT account_id, user_id, display_name, username, created_at, last_used_at
+		FROM accounts
+		ORDER BY last_used_at DESC, display_name COLLATE NOCASE
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("store: list accounts: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	accounts := make([]Account, 0, 12)
+	for rows.Next() {
+		var account Account
+		err = rows.Scan(&account.ID, &account.UserID, &account.DisplayName, &account.Username, &account.CreatedAt, &account.LastUsedAt)
+		if err != nil {
+			return nil, fmt.Errorf("store: scan account: %w", err)
+		}
+		accounts = append(accounts, account)
+	}
+	err = rows.Err()
+	if err != nil {
+		return nil, fmt.Errorf("store: iterate accounts: %w", err)
+	}
+	return accounts, nil
+}
+
+// TouchAccount marks an account as recently used.
+func (s *Store) TouchAccount(ctx context.Context, accountID string) error {
+	err := validateAccountID(accountID)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, "UPDATE accounts SET last_used_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id = ?", accountID)
+	if err != nil {
+		return fmt.Errorf("store: touch account %q: %w", accountID, err)
+	}
+	return nil
+}

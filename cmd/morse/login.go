@@ -9,6 +9,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 )
 
@@ -47,6 +48,15 @@ func runLogin(args []string) error {
 		return err
 	}
 
+	err = database.UpsertAccount(ctx, store.Account{
+		ID:          *accountID,
+		UserID:      account.User.ID,
+		DisplayName: displayName(account),
+		Username:    account.User.Username,
+	})
+	if err != nil {
+		return err
+	}
 	fmt.Printf("Signed in as %s (id %d, account %q)\n", displayName(account), account.User.ID, *accountID)
 	return nil
 }

@@ -67,6 +67,11 @@ func Open(ctx context.Context, cfg Config) (*Store, error) {
 		_ = store.Close()
 		return nil, err
 	}
+	err = store.ensureAccounts(ctx)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
 	return store, nil
 }
 
