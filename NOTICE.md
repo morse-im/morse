@@ -32,7 +32,6 @@ MORSE depends on the following projects. Their licenses apply to their code:
 - [templ](https://github.com/a-h/templ) — MIT.
 - [htmx](https://htmx.org/) — BSD-2-Clause.
 - [gotd/td](https://github.com/gotd/td) — MIT.
-- [gotgproto](https://github.com/celestix/gotgproto) — GPL-3.0.
 - [Prism](https://github.com/ethindp/prism) — MPL-2.0. Prism routes speech to the active screen
   reader or system TTS.
 - [Wails](https://github.com/wailsapp/wails) — MIT. The Windows shell uses Wails v3 with a real

@@ -115,10 +115,12 @@ is accepted when the mobile phase starts.
 
 ## Telegram
 
-- **gotgproto** is the high-level wrapper: authentication, peer storage, update dispatcher,
-  message and media helpers, raw access to gotd/td.
-- **gotd/td** is used directly for features gotgproto does not cover: forums and topics, search,
-  message actions, media, bots, business methods and later calls.
+- **gotd/td** is the MTProto engine. MORSE uses it directly, including authentication and
+  session storage, so the session blob lives in the encrypted archive.
+- **gotgproto was evaluated and deferred.** Its beta22 release pins gotd v0.132.0 and persists
+  sessions and peers in a plaintext SQLite database. It does not expose an injectable
+  `session.Storage`, so using it now would bypass the encrypted-VFS design. Revisit it when it
+  supports custom storage, or keep the small set of helpers we need in this repository.
 
 Users provide their own `api_id` and `api_hash` from `my.telegram.org`. They are never
 committed, never logged and never bundled in releases. Official Telegram Desktop credentials must
@@ -130,8 +132,8 @@ login, if added, is an additional option and never the only path.
 Each account has its own encrypted session and archive. Up to 12 accounts are supported, all
 connected at the same time.
 
-Updates flow from the gotgproto dispatcher into domain events, then into the local archive and the
-SSE stream. Reconnects, sequence gaps and duplicate updates are handled explicitly.
+Updates flow from gotd update handlers into domain events, then into the local archive and the SSE
+stream. Reconnects, sequence gaps and duplicate updates are handled explicitly.
 
 ## Storage
 
@@ -139,8 +141,7 @@ One encrypted database per account:
 
 ```text
 accounts/<account_id>/
-  morse.db          SQLite + Adiantum encryption VFS
-  session.db        Telegram session, encrypted
+  morse.db          SQLite + Adiantum encryption VFS; settings and session blob
   media/            media files, encrypted separately
   logs/
 ```
@@ -154,8 +155,8 @@ Telegram-style auto-download rules, and is evicted by cache limits. Anti-recall 
 are stored locally before the server-side deletion/edit is applied to the visible history.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
-relies on SQLite and the operating system's disk integrity. Credentials and session material get
-an additional application-level MAC.
+relies on SQLite and the operating system's disk integrity. Before 1.0, credentials and session
+records must get an additional application-level MAC; that protection is not implemented yet.
 
 ## Speech
 

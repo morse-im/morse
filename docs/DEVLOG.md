@@ -54,6 +54,17 @@ the commit history and tests carry the details.
 - **Proof:** `CGO_ENABLED=0 go build ./...` passes; with the Prism 0.18.4 Windows x64 library,
   `go test ./internal/speech -run TestPrismSpeaks -v` passes and reports backend NVDA.
 
+### Chose gotd directly for encrypted sessions
+
+- **Why:** gotgproto beta22 pins gotd v0.132.0, persists sessions and peers in its own plaintext
+  SQLite database, and does not expose a `session.Storage` injection point. That conflicts with
+  the encrypted-VFS requirement.
+- **What:** implemented `internal/telegram` on gotd v0.179.0 with a `session.Storage` adapter over
+  `internal/store`; added `morse login` and an interactive terminal prompter. Session blobs are
+  stored in the encrypted archive, not a separate plaintext file.
+- **Proof:** session-storage round-trip and plaintext-scan tests pass. A live Telegram sign-in is
+  pending real API credentials; it is not claimed as tested yet.
+
 ### Integrated the Windows Wails v3 shell
 
 - **Why:** the browser app mode is not a native desktop experience, and Wails' AssetServer cannot

@@ -105,6 +105,23 @@ that phase starts.
 
 The Windows build uses the Edge WebView2 runtime that ships with Windows.
 
+## Sign in (early)
+
+`morse login` stores the Telegram session in the encrypted archive. API credentials come from
+your own application at <https://my.telegram.org/apps>; they are never committed.
+
+```powershell
+$env:MORSE_API_ID = "123456"
+$env:MORSE_API_HASH = "your-api-hash"
+# 64 hex characters (32 bytes). Development bridge until the OS keystore lands.
+$env:MORSE_DB_KEY = "<64-hex-characters>"
+go run ./cmd/morse login
+```
+
+The command prompts for the phone number, login code and two-step password when needed. The
+session is written to `data/morse.db`; the archive is encrypted, but the session record does not
+have an application-level MAC yet. Do not use a production account for early testing.
+
 ## Building
 
 MORSE requires Go 1.27.4 or newer. No C toolchain is needed.

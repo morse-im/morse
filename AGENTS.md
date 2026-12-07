@@ -57,6 +57,12 @@ go run ./cmd/morse -open=false -log-dir=logs -log-level=debug
 # Run the native Windows shell (CGO_ENABLED=0)
 go run ./cmd/morse wails -log-dir=logs -log-level=debug
 
+# Sign in (prompts for phone/code/2FA). Use your own my.telegram.org app.
+$env:MORSE_API_ID = "123456"
+$env:MORSE_API_HASH = "..."
+$env:MORSE_DB_KEY = "64-hex-characters"
+go run ./cmd/morse login
+
 # Build the binary
 go build -trimpath -o bin/morse.exe ./cmd/morse
 
@@ -83,6 +89,10 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   `-open`, `-log-dir` and `-log-level`.
 - `cmd/morse/wails_windows.go` — Windows Wails v3 shell; loads the local server URL, adds tray and
   a global shortcut. `cmd/morse/wails_other.go` returns a clear error on other platforms.
+- `cmd/morse/login.go` — `morse login`, reads API credentials and the archive key from the
+  environment and stores the Telegram session in the encrypted archive.
+- `internal/telegram` — gotd client, interactive Prompter and `session.Storage` backed by
+  `internal/store`. gotgproto is deliberately not used; see ARCHITECTURE.
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.

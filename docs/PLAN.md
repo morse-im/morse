@@ -44,7 +44,8 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
 - Server-rendered HTML with templ, htmx and SSE.
 - Two shells: browser app mode and Wails v3. Both load the local HTTP server; Wails AssetServer
   is not used because it cannot stream responses.
-- gotgproto for auth, peers, updates and helpers; raw gotd/td for the rest.
+- gotd/td directly for authentication, sessions, updates and raw API access. gotgproto is
+  deferred: beta22 cannot inject the encrypted session storage and pins an older gotd.
 - Pure-Go SQLite with a page-level encryption VFS (Adiantum); keys in the OS keystore.
 - Prism loaded through purego; no fallback speech backend.
 - Pure-Go Opus for voice messages.
@@ -54,8 +55,10 @@ edit-history ideas are credited to those projects. See [NOTICE.md](../NOTICE.md)
 ## Phase 0 status
 
 Completed spikes: Prism through purego, encrypted pure-Go SQLite, pure-Go Opus with an Ogg
-container, Wails v3 loading the local server, htmx 4 SSE with an accessible live region.
-Remaining: gotgproto sign-in and a Mini App window.
+container, Wails v3 loading the local server, htmx 4 SSE with an accessible live region, and a
+gotd sign-in command with the session stored in the encrypted archive.
+Remaining: a live sign-in with real credentials and a Mini App window. gotgproto was deferred
+because it cannot inject our encrypted session storage; gotd is used directly.
 
 ## Phases
 
