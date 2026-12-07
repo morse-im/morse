@@ -10,9 +10,11 @@ constraints change.
   the htmx SSE demo exist. Phase 0 is not signed off. The exact blockers are in
   `docs/PHASE0.md`.
 - Notifications, bots, Business features, packaging and mobile are not implemented yet.
-- Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/ARCHITECTURE.md`,
+- Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/BACKLOG.md`, `docs/ARCHITECTURE.md`,
   `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/PRISM.md`,
   `docs/DEVLOG.md` and `NOTICE.md` before large changes.
+- The single remaining-work checklist is `docs/BACKLOG.md`; update it when an item is completed
+  or explicitly waived.
 - Do not claim an unimplemented feature works.
 
 ## Hard constraints

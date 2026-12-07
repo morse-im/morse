@@ -5,6 +5,16 @@ the commit history and tests carry the details.
 
 ## 2026-12-07
 
+### Finished the Phase 1 shell and opened Phase 2
+
+- **Why:** Phase 1 needed an auditable exit checklist, and the user explicitly allowed later
+  phases to proceed while Phase 0's live/human blockers remain open.
+- **What:** added a labeled main landmark, a styled 404 page, a home link to the live demo and safe
+  external-link hints; documented Phase 1 in `docs/PHASE1.md`; added the `accounts` migration,
+  `UpsertAccount`/12-account limit, `morse accounts` and `docs/BACKLOG.md`.
+- **Proof:** UI and store tests pass; golangci-lint and markdownlint report zero issues.
+- **Open:** account switcher UI, per-session token/CSRF and live Telegram credentials.
+
 ### Published the organization and repositories
 
 - **Why:** MORSE needed a public home and an English project description before implementation

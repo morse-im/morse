@@ -1,0 +1,105 @@
+# Remaining work
+
+This is the single checklist for finishing MORSE. It records what is done, what is partial and
+what must still be verified. It is deliberately blunt: a phase is not done because code exists.
+
+## Current state
+
+- Phase 0: Prism, encrypted SQLite, htmx SSE and basic gotd login/chats exist. Live Telegram,
+  manual screen-reader, Opus capture/playback and the Mini App bridge remain open.
+- Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
+- Phase 2: account metadata storage and a local account list are in progress; tests and UI are
+  still being added.
+- Phases 3–9: not started.
+
+## Phase 0 — feasibility blockers
+
+- [ ] Live Telegram: sign in with a dedicated test account, reuse the encrypted session, list
+      chats, send a text message and receive one. Never use the primary account.
+- [ ] Run the NVDA/Narrator checklist in [MANUAL-TESTS.md](MANUAL-TESTS.md): live announcements,
+      focus retention, Wails focus after Alt+Tab, login prompts.
+- [ ] Opus: capture a WAV, encode Ogg/Opus, play it, measure CPU and verify the pure-Go path.
+- [ ] Mini App: resolve `initData` and the transparent webview bridge; otherwise record an explicit
+      product waiver and keep the external-window fallback.
+
+## Phase 2 — accounts
+
+- [x] Store tests for account metadata, 12-account limit and most-recent ordering.
+- [ ] `morse accounts` command tests and docs.
+- [ ] Account switcher in the UI, keyboard and screen-reader accessible.
+- [ ] Per-account settings, last-used account and explicit sign-out/removal.
+- [ ] Enforce the 12-account limit in the UI, not only the store.
+- [ ] Per-session token and CSRF protection for local HTTP routes.
+- [ ] Session isolation tests across two accounts.
+
+## Phase 3 — messaging
+
+- [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
+- [ ] Conversation history, pagination, date separators and stable focus on new messages.
+- [ ] Send text, reply, forward, edit, delete and react.
+- [ ] Media, files, voice notes, video notes, downloads and upload progress.
+- [ ] Search, drafts, pins, forums and topics.
+- [ ] Receive/update loop, reconnect, gap recovery and duplicate suppression.
+- [ ] Offline archive reads; media cache limits.
+- [ ] Accessible names, roles and announcements for every message action.
+- [ ] Tests: unit, command, browser focus and screen-reader notes.
+
+## Phase 4 — voice and speech
+
+- [ ] Voice message playback and recording through the pure-Go Opus path.
+- [ ] Prism queue, stop/pause/resume, rate, volume, voice and braille settings.
+- [ ] Auto-read rules, per-chat overrides and “read from here”.
+- [ ] Microphone permission/error states and device selection.
+- [ ] CPU/latency measurements on a low-end machine.
+
+## Phase 5 — privacy and preservation
+
+- [ ] Ghost Mode: read receipts, online, typing, upload progress, story views and send without
+      sound.
+- [ ] Anti-recall: deleted messages, deleted chats, disappearing media and bot messages.
+- [ ] Edit history and archive retention.
+- [ ] Per-chat overrides and clear warnings about what Telegram still sees.
+- [ ] Tests for each mode and a privacy review.
+
+## Phase 6 — notifications, bots and business
+
+- [ ] Notification center, per-chat rules, Telegram sounds, grouping and Prism read-aloud.
+- [ ] Bot keyboards, inline bots, commands and Mini Apps.
+- [ ] Business: quick replies, greeting/away, business hours, location/links, auto-answers and
+      business profile.
+- [ ] Accessibility review of bot and business forms.
+
+## Phase 7 — 1.0 hardening
+
+- [ ] Full accessibility audit with NVDA and Narrator.
+- [ ] Performance and memory profile with several accounts.
+- [ ] Security review, local token/CSRF, secret handling and dependency audit.
+- [ ] Signed updates and a reproducible portable Windows release.
+- [ ] Release notes, installer checks, rollback and support docs.
+- [ ] Final [PHASE0.md](PHASE0.md) and phase evidence review.
+
+## Phase 8 — macOS and Linux
+
+- [ ] Wails purego build or Chromium fallback.
+- [ ] Orca and VoiceOver manual checks.
+- [ ] Packaging and update path.
+
+## Phase 9 — Android and iOS
+
+- [ ] Wails mobile experiment; cgo is allowed only here.
+- [ ] TalkBack/VoiceOver checks.
+- [ ] Decide the App Store/GPL conflict before any iOS release.
+
+## Cross-cutting
+
+- [ ] Keep English docs and English/Russian UI strings in sync.
+- [ ] Run `scripts/check.sh` and the manual checklist before every release.
+- [ ] Keep CI green on Windows, Linux and macOS; never accept skipped jobs as success.
+- [ ] Never ship API credentials, keys or unencrypted sessions.
+- [ ] Update this file whenever a phase starts or an item is waived.
+
+## Definition of done
+
+A phase is done only when its code, automated tests, docs, accessibility notes and CI evidence
+exist, and any item that needs a human screen reader or a live Telegram account is marked
+verified or explicitly waived. “It compiles” is not done.

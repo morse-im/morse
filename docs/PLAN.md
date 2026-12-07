@@ -59,8 +59,8 @@ selection and braille output; encrypted pure-Go SQLite; pure-Go Opus with an Ogg
 Wails v3 loading the local server; htmx 4 SSE with an accessible live region; and a gotd sign-in
 command plus `morse chats` with the session stored in the encrypted archive.
 
-The honest exit checklist lives in [PHASE0.md](PHASE0.md). Phase 1 must not start until its four
-blockers are closed or explicitly waived. gotgproto was deferred because it cannot inject our
+The honest exit checklist lives in [PHASE0.md](PHASE0.md). Phase 1 was explicitly allowed to
+start on 2026-12-07 while the four blockers remain tracked in [BACKLOG.md](BACKLOG.md). gotgproto was deferred because it cannot inject our
 encrypted session storage; gotd is used directly.
 
 ## Phases
