@@ -19,13 +19,15 @@ templ Layout(title string, content templ.Component) {
 					<span class="tagline">Message-Oriented Relay &amp; Speech Engine</span>
 				</p>
 			</header>
-			<main id="main" tabindex="-1">
+			<main id="main" tabindex="-1" aria-label="Main content">
 				@content
 			</main>
 			<footer class="site-footer">
 				<p>
 					Free software under GPL-3.0.
-					<a href="https://github.com/morse-im/morse">Source code</a>.
+					<a href="https://github.com/morse-im/morse" target="_blank" rel="noopener noreferrer">
+						Source code <span class="visually-hidden">(opens in a new tab)</span>
+					</a>.
 				</p>
 			</footer>
 		</body>

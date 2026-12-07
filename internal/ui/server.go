@@ -2,6 +2,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"net"
@@ -24,6 +25,7 @@ func New() http.Handler {
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
+	mux.HandleFunc("GET /{path...}", notFound)
 
 	assets, err := fs.Sub(static.FS, ".")
 	if err != nil {
@@ -53,6 +55,16 @@ func livePage(w http.ResponseWriter, r *http.Request) {
 }
 
 const liveMessageCount = 3
+
+func notFound(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNotFound)
+	err := templates.NotFound().Render(context.Background(), w)
+	if err != nil {
+		http.Error(w, "page not found", http.StatusNotFound)
+	}
+}
 
 func liveEvents(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)

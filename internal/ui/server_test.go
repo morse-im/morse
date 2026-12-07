@@ -32,7 +32,7 @@ func TestHome(t *testing.T) {
 	}
 	page := string(body)
 	for _, want := range []string{
-		`<main id="main" tabindex="-1">`,
+		`<main id="main" tabindex="-1" aria-label="Main content">`,
 		"<h1>MORSE</h1>",
 		"Skip to main content",
 	} {
@@ -133,6 +133,27 @@ func TestLiveEventsResumeFromLastEventID(t *testing.T) {
 		}
 	}
 	t.Fatal("no resumed SSE data event received")
+}
+
+func TestNotFound(t *testing.T) {
+	server := httptest.NewServer(New())
+	t.Cleanup(server.Close)
+
+	response, err := http.Get(server.URL + "/missing")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusNotFound)
+	}
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "Page not found") || !strings.Contains(string(body), "href=\"/\"") {
+		t.Fatalf("unexpected 404 page: %s", body)
+	}
 }
 
 func TestRejectsNonLoopbackHost(t *testing.T) {

@@ -1,0 +1,11 @@
+package templates
+
+templ NotFound() {
+	@Layout("Page not found", notFoundContent())
+}
+
+templ notFoundContent() {
+	<h1 id="page-title">Page not found</h1>
+	<p class="lead">That page does not exist in MORSE.</p>
+	<p><a href="/">Go to the home page</a></p>
+}

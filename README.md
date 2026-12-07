@@ -210,6 +210,7 @@ docs/               status, architecture, accessibility, CI and decisions
 ## Documentation
 
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
+- [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure
 - [Manual test runbook](docs/MANUAL-TESTS.md) - NVDA, Narrator, Prism, Wails and Telegram checks
 - [CI](docs/CI.md) - path filters, required gate and local checks

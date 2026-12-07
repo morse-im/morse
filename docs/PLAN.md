@@ -79,7 +79,7 @@ encrypted session storage; gotd is used directly.
 ### Phase 1 — foundation
 
 Repository layout, configuration, logging with rotation, migrations, local server, templ layout,
-accessible shell and CI.
+accessible shell and CI. Status and evidence: [PHASE1.md](PHASE1.md).
 
 ### Phase 2 — accounts
 
