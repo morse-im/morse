@@ -144,6 +144,9 @@ go run ./cmd/morse chats --limit 50
 # A second account uses its own encrypted session bucket:
 go run ./cmd/morse login --account work
 go run ./cmd/morse chats --account work --limit 50
+# Send and read recent messages (peer: @username or me):
+go run ./cmd/morse send --peer @username --text-file message.txt
+go run ./cmd/morse history --peer @username --limit 20
 # List the local account registry (needs only the archive key):
 go run ./cmd/morse accounts
 ```
@@ -175,9 +178,11 @@ go test ./...
 go tool govulncheck ./...
 ```
 
-CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0` on every code push and
-on a daily schedule. CodeQL runs on code pushes and daily. Releases are built by GoReleaser for
-Windows, Linux and macOS on amd64 and arm64; see [docs/RELEASING.md](docs/RELEASING.md).
+CI runs vet, tests and builds on Windows, Linux and macOS with `CGO_ENABLED=0` on pushes
+to `main`, pull requests and a daily schedule; `govulncheck` runs on Linux. CodeQL runs on
+pushes, pull requests and daily. Releases are built by GoReleaser for Windows amd64 and for
+Linux/macOS amd64 and arm64; Windows arm64 is excluded until Prism ships arm64 DLLs. See
+[docs/RELEASING.md](docs/RELEASING.md).
 
 ## Roadmap
 
@@ -188,6 +193,7 @@ The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
 - **Phase 1** — repository foundation, local server, templ layout, accessible shell, CI.
 - **Phase 2** — up to 12 accounts, encrypted sessions, account switching.
 - **Phase 3** — chats, history, sending, receiving, forums, media, search, message actions.
+  See [docs/PHASE3.md](docs/PHASE3.md) for the current CLI core and remaining UI work.
 - **Phase 4** — voice messages and Prism read-aloud.
 - **Phase 5** — Ghost Mode, anti-recall, edit history, local archive.
 - **Phase 6** — notifications, bots, Mini Apps, Business features.

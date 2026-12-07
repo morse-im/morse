@@ -87,9 +87,12 @@ func printUsage(out io.Writer) {
 	_, _ = fmt.Fprintln(out)
 	_, _ = fmt.Fprintln(out, "Usage:")
 	_, _ = fmt.Fprintln(out, "  morse [flags]                 start the local browser shell")
+	_, _ = fmt.Fprintln(out, "  morse serve [flags]           start the browser shell")
 	_, _ = fmt.Fprintln(out, "  morse wails [flags]           start the native Windows shell")
 	_, _ = fmt.Fprintln(out, "  morse login [flags]           sign in an account")
 	_, _ = fmt.Fprintln(out, "  morse chats [flags]           list dialogs for an account")
+	_, _ = fmt.Fprintln(out, "  morse send [flags]            send one text message")
+	_, _ = fmt.Fprintln(out, "  morse history [flags]         print recent messages")
 	_, _ = fmt.Fprintln(out, "  morse accounts [flags]        list local accounts")
 	_, _ = fmt.Fprintln(out, "  morse version                 print the version")
 	_, _ = fmt.Fprintln(out, "  morse help                    show this help")
@@ -239,19 +242,7 @@ func startBrowser(path string, args ...string) error {
 func openAppWindow(url string) error {
 	switch runtime.GOOS {
 	case "windows":
-		candidates := make([]string, 0, 6)
-		candidates = append(candidates,
-			"msedge.exe",
-			"chrome.exe",
-			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Microsoft", "Edge", "Application", "msedge.exe"),
-			filepath.Join(os.Getenv("ProgramFiles"), "Microsoft", "Edge", "Application", "msedge.exe"),
-			filepath.Join(os.Getenv("ProgramFiles"), "Google", "Chrome", "Application", "chrome.exe"),
-			filepath.Join(os.Getenv("ProgramFiles(x86)"), "Google", "Chrome", "Application", "chrome.exe"),
-		)
-		if path := findExecutable(candidates); path != "" {
-			return startBrowser(path, "--app="+url, "--new-window")
-		}
-		return startBrowser("rundll32", "url.dll,FileProtocolHandler", url)
+		return openWindowsWindow(url)
 	case "darwin":
 		for _, app := range []string{"Microsoft Edge", "Google Chrome", "Chromium"} {
 			startErr := startBrowser("open", "-na", app, "--args", "--app="+url)
@@ -271,9 +262,30 @@ func openAppWindow(url string) error {
 	}
 }
 
+func openWindowsWindow(url string) error {
+	candidates := make([]string, 0, 4)
+	for _, base := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles")} {
+		if base == "" {
+			continue
+		}
+		candidates = append(candidates,
+			filepath.Join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+			filepath.Join(base, "Google", "Chrome", "Application", "chrome.exe"),
+		)
+	}
+	if path := findExecutable(candidates); path != "" {
+		return startBrowser(path, "--app="+url, "--new-window")
+	}
+	systemRoot := os.Getenv("SystemRoot")
+	if systemRoot == "" {
+		return errors.New("windows: SystemRoot is not set")
+	}
+	return startBrowser(filepath.Join(systemRoot, "System32", "rundll32.exe"), "url.dll,FileProtocolHandler", url)
+}
+
 func findExecutable(candidates []string) string {
 	for _, candidate := range candidates {
-		if candidate == "" {
+		if candidate == "" || !filepath.IsAbs(candidate) {
 			continue
 		}
 		path, lookErr := exec.LookPath(candidate)

@@ -65,8 +65,8 @@ credentials were supplied.
 ## Exit blockers
 
 1. **Live Telegram proof.** A dedicated test account and its own API ID/hash are needed for
-   login, chat list, send and receive. The send/receive proof will be the first Phase 3 command
-   (morse send plus a receive path); Phase 0 stays open until it runs. Never use a primary
+   login, chat list, send and receive. The send/history commands now exist; a live receive path
+   still needs an update loop. Phase 0 stays open until the live proof runs. Never use a primary
    account.
 2. **Mini App bridge.** A separate Wails window exists, but Telegram `initData`, the
    transparent-webview bridge and third-party accessibility limits are unresolved.

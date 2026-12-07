@@ -1,0 +1,25 @@
+package telegram
+
+import "testing"
+
+func TestSanitizeTerminal(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "plain", input: "hello", want: "hello"},
+		{name: "newline and tab", input: "a\nb\tc", want: "a\nb\tc"},
+		{name: "escape sequence", input: "\x1b[2J", want: "?[2J"},
+		{name: "osc", input: "x\x1b]0;title\x07y", want: "x?]0;title?y"},
+		{name: "bidi", input: "a\u202eb", want: "a?b"},
+		{name: "c1", input: "a\u009bb", want: "a?b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := SanitizeTerminal(test.input); got != test.want {
+				t.Fatalf("SanitizeTerminal(%q) = %q, want %q", test.input, got, test.want)
+			}
+		})
+	}
+}

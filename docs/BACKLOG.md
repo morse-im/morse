@@ -37,7 +37,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 ## Phase 3 — messaging
 
-- [ ] First live Phase 0 proof: `morse send` one text and receive one through an update/poll path.
+- [x] CLI `morse send` and `morse history` with peer/limit validation; live proof still pending.
+- [ ] First live Phase 0 proof: send one text and receive one through an update/poll path.
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
 - [ ] Conversation history, pagination, date separators and stable focus on new messages.
 - [ ] Send text, reply, forward, edit, delete and react.
@@ -104,6 +105,24 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Wails mobile experiment; cgo is allowed only here.
 - [ ] TalkBack/VoiceOver checks.
 - [ ] Decide the App Store/GPL conflict before any iOS release.
+
+## Review follow-ups
+
+- [x] CI path filters cover scripts, bundled Prism DLLs and shell/PowerShell files.
+- [x] Windows arm64 release is excluded until Prism ships arm64 DLLs.
+- [x] Browser and release paths use absolute executables; Windows PATH hijack removed.
+- [x] Ogg granule includes the Opus pre-skip; writes after EOS and close without EOS fail.
+- [x] Store rejects newer schemas, first-run DDL is idempotent and backfill respects 12 accounts.
+- [x] Prism cache verifies SHA-256; Prism version is cached before unload.
+- [x] Terminal output sanitizes remote control and bidi characters.
+- [x] Release archives include the Prism MPL and htmx BSD licenses.
+- [x] Wails single-instance window pointer is synchronized; Mini App URLs are HTTP(S)-only.
+- [x] send -text-file avoids private text in process arguments.
+- [ ] Flush the Opus encoder lookahead so the final 312 input samples are not trimmed.
+- [ ] Test Prism cache extraction under two concurrent instances and a locked DLL.
+- [ ] Implement Windows notification worker without the known COM RoInitialize thread-mode error.
+- [ ] Add a cipher flag if AES-XTS should be reachable from the CLI; otherwise keep Adiantum-only.
+- [ ] Live NVDA/Narrator and Telegram proofs remain user-dependent.
 
 ## Cross-cutting
 
