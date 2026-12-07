@@ -101,7 +101,7 @@ The Prism DLL and its dependencies are not committed. Put `prism.dll`, `SpeechCo
   checkptr-clean; this is the narrowest exception that keeps the race detector on our code.
 - `cancel-in-progress: false` is intentional. The user wants concurrent runs to queue, not cancel
   each other. Do not flip it to `true`.
-- CodeQL runs on push, PR and weekly. Dependency review runs on PRs.
+- CI and CodeQL also run daily on a schedule. Dependency review runs on PRs.
 - Dependabot checks daily for Go modules and GitHub Actions. The auto-merge workflow enables
   squash auto-merge for Dependabot PRs. Branch protection requires the CI checks.
 - Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes six archives,

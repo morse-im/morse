@@ -125,8 +125,8 @@ go test ./...
 go tool govulncheck ./...
 ```
 
-CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0`. CodeQL runs on every
-push and weekly. Releases are built by GoReleaser for Windows, Linux and macOS on amd64 and
+CI runs these checks on Windows, Linux and macOS with `CGO_ENABLED=0` every day and on every
+push. CodeQL runs on every push and daily. Releases are built by GoReleaser for Windows, Linux and macOS on amd64 and
 arm64; see [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Roadmap
