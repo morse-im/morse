@@ -34,6 +34,11 @@ jobs:
       - name: Generate templ
         run: go tool templ generate
 
+      - name: Verify bundled asset hashes
+        run: |
+          (cd internal/speech/binaries && sha256sum -c SHA256SUMS)
+          (cd web/static && sha256sum -c SHA256SUMS)
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: goreleaser/goreleaser-action@v7

@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Zip,
-    [Parameter(Mandatory = $true)][string]$Version
+    [Parameter(Mandatory = $true)][string]$Version,
+    [Parameter(Mandatory = $true)][string]$Sha256
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,13 +11,22 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("morse-prism-" + [guid]::NewGuid()
 New-Item -ItemType Directory -Path $work | Out-Null
 
 try {
+    $actual = (Get-FileHash -LiteralPath $Zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -ne $Sha256.ToLowerInvariant()) {
+        throw "Prism archive SHA256 mismatch: got $actual"
+    }
     Expand-Archive -LiteralPath $Zip -DestinationPath $work
     $prism = Get-ChildItem $work -Recurse -Filter prism.dll |
         Where-Object { $_.DirectoryName -match 'release[\\/]bin$' } |
         Select-Object -First 1
     if (-not $prism) { throw "release prism.dll not found in $Zip" }
     $bin = $prism.DirectoryName
-    Get-ChildItem $bin -Filter *.dll | Copy-Item -Destination $target -Force
+    $allowed = @("prism.dll", "SpeechCore.dll", "SRAL.dll", "tolk.dll", "UniversalSpeech.dll")
+    foreach ($name in $allowed) {
+        $source = Join-Path $bin $name
+        if (-not (Test-Path -LiteralPath $source)) { throw "required Prism file missing: $name" }
+        Copy-Item -LiteralPath $source -Destination (Join-Path $target $name) -Force
+    }
     Set-Content (Join-Path $target "VERSION") $Version -NoNewline
     Get-ChildItem $target -Filter *.dll | Get-FileHash -Algorithm SHA256 |
         ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |

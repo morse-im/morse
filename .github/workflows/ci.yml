@@ -162,10 +162,15 @@ jobs:
           go mod tidy
           git diff --exit-code go.mod go.sum
 
+      - name: Verify bundled asset hashes
+        run: |
+          (cd internal/speech/binaries && sha256sum -c SHA256SUMS)
+          (cd web/static && sha256sum -c SHA256SUMS)
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          version: v2.15.0
           args: --timeout=5m
 
   workflows:

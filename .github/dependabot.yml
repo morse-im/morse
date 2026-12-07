@@ -21,6 +21,9 @@ updates:
       go-dependencies:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
     ignore:
       # actionlint v1.7.12 imports the pre-release yaml API; v4.0.0 removes
       # ParserError and breaks the tool build. Remove this pin when a new
@@ -48,3 +51,6 @@ updates:
       github-actions:
         patterns:
           - "*"
+        update-types:
+          - minor
+          - patch
