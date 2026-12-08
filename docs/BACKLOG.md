@@ -12,7 +12,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF and handler
   tests exist; live two-account proof and account removal remain open.
 - Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
-  conversation view and send form exist. A Telegram update watcher streams new messages for the
+  conversation view and send form exist. Dialog and text-message pages are archived in the encrypted
+  database and used when Telegram is unreachable. A Telegram update watcher streams new messages for the
   selected peer, and older-message pages use a before-ID cursor. Reconnect/gap recovery, date
   separators, actions and media remain open. Phases 4–7 are not started; phases 8–9 are deferred.
 
@@ -52,7 +53,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Media, files, voice notes, video notes, downloads and upload progress.
 - [ ] Search, drafts, pins, forums and topics.
 - [ ] Receive/update loop, reconnect, gap recovery and duplicate suppression.
-- [ ] Offline archive reads; media cache limits.
+- [x] Encrypted local archive for dialogs and text messages, with an offline fallback.
+- [ ] Media cache limits and offline media.
 - [ ] Accessible names, roles and announcements for every message action.
 - [ ] Tests: unit, command, browser focus and screen-reader notes.
 - [ ] Automated accessibility checks: axe-core/Playwright, keyboard-only smoke, HTML and
