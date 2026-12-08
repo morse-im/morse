@@ -26,6 +26,7 @@ type ChatsView struct {
 	Peer             string
 	PeerTitle        string
 	Messages         []Message
+	SSEURL           string
 	Error            string
 }
 
@@ -75,27 +76,30 @@ templ chatsContent(view ChatsView) {
 		if view.Peer != "" {
 			<section aria-labelledby="conversation-heading">
 				<h2 id="conversation-heading">Conversation with { view.PeerTitle }</h2>
-				if len(view.Messages) == 0 {
-					<p>No recent messages.</p>
-				} else {
-					<ol class="message-list" aria-label="Recent messages">
-						for _, message := range view.Messages {
-							<li>
-								<p class="meta">
-									if message.Out {
-										<span>sent</span>
-									} else {
-										<span>received</span>
-									}
-									if message.Date != "" {
-										<span> { message.Date }</span>
-									}
-								</p>
-								<p class="message-text">{ message.Text }</p>
-							</li>
-						}
-					</ol>
-				}
+				<div
+					id="chat-live"
+					role="log"
+					aria-live="polite"
+					aria-relevant="additions"
+					aria-label="Conversation updates"
+					if view.SSEURL != "" {
+						hx-ext="sse"
+						hx-config='{"sse":{"reconnect":true}}'
+						hx-sse:connect={ view.SSEURL }
+						hx-target="#chat-messages"
+						hx-swap="beforeend"
+					}
+				>
+					if len(view.Messages) == 0 {
+						<p>No recent messages.</p>
+					} else {
+						<ol id="chat-messages" class="message-list" aria-label="Recent messages">
+							for _, message := range view.Messages {
+								@MessageItem(message)
+							}
+						</ol>
+					}
+				</div>
 
 				<form method="post" action="/chats/send">
 					<input type="hidden" name="csrf" value={ view.CSRF }/>
@@ -110,3 +114,20 @@ templ chatsContent(view ChatsView) {
 
 	<p><a href="/accounts">Switch account</a></p>
 }
+
+templ MessageItem(message Message) {
+	<li>
+		<p class="meta">
+			if message.Out {
+				<span>sent</span>
+			} else {
+				<span>received</span>
+			}
+			if message.Date != "" {
+				<span> { message.Date }</span>
+			}
+		</p>
+		<p class="message-text">{ message.Text }</p>
+	</li>
+}
+

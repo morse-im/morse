@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
@@ -85,6 +86,9 @@ func NewWithConfig(cfg Config) http.Handler {
 	})
 	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
 		sendChatMessage(w, r, cfg)
+	})
+	mux.HandleFunc("GET /chats/events", func(w http.ResponseWriter, r *http.Request) {
+		chatEvents(w, r, cfg)
 	})
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
@@ -278,11 +282,16 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 		return
 	}
 	view.Messages = make([]templates.Message, 0, len(messages))
+	lastID := 0
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
 			ID: item.ID, Out: item.Out, Text: item.Text, Date: item.Date,
 		})
+		if item.ID > lastID {
+			lastID = item.ID
+		}
 	}
+	view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer) + "&since=" + strconv.Itoa(lastID)
 }
 
 func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -315,6 +324,76 @@ func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		return
 	}
 	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer), http.StatusSeeOther)
+}
+
+func chatStreamTarget(w http.ResponseWriter, r *http.Request, cfg Config) (string, string, bool) {
+	if cfg.Chats == nil {
+		http.Error(w, "chat service is unavailable", http.StatusServiceUnavailable)
+		return "", "", false
+	}
+	active := activeAccount(r, cfg.Accounts)
+	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
+	if active == "" || peer == "" {
+		http.Error(w, "account and peer are required", http.StatusBadRequest)
+		return "", "", false
+	}
+	return active, peer, true
+}
+
+func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
+	active, peer, ok := chatStreamTarget(w, r, cfg)
+	if !ok {
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming is unavailable", http.StatusInternalServerError)
+		return
+	}
+	since, _ := strconv.Atoi(r.URL.Query().Get("since"))
+	lastID := since
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Connection", "keep-alive")
+	w.WriteHeader(http.StatusOK)
+	_, _ = fmt.Fprint(w, ": connected\n\n")
+	flusher.Flush()
+
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-ticker.C:
+			messages, err := cfg.Chats.History(r.Context(), active, peer, 50)
+			if err != nil {
+				_, _ = fmt.Fprint(w, ": retry\n\n")
+				flusher.Flush()
+				continue
+			}
+			for _, message := range messages {
+				if message.ID <= lastID {
+					continue
+				}
+				writeChatEvent(r.Context(), w, flusher, message)
+				lastID = message.ID
+			}
+		}
+	}
+}
+
+func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message) {
+	var body bytes.Buffer
+	err := templates.MessageItem(templates.Message{
+		ID: message.ID, Out: message.Out, Text: message.Text, Date: message.Date,
+	}).Render(ctx, &body)
+	if err != nil {
+		return
+	}
+	payload := strings.ReplaceAll(body.String(), "\n", "&#10;")
+	_, _ = fmt.Fprintf(w, "data: %s\n\n", payload)
+	flusher.Flush()
 }
 
 func home(w http.ResponseWriter, r *http.Request) {

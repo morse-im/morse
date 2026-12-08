@@ -73,7 +73,7 @@ func TestConversationPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`} {
+	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "since=7", "role=\"log\""} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}
