@@ -13,8 +13,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   tests exist; live two-account proof and account removal remain open.
 - Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
   conversation view and send form exist. A Telegram update watcher streams new messages for the
-  selected peer; reconnect/gap recovery, pagination, actions and media remain open. Phases 4–7
-  are not started; phases 8–9 are deferred.
+  selected peer, and older-message pages use a before-ID cursor. Reconnect/gap recovery, date
+  separators, actions and media remain open. Phases 4–7 are not started; phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
 
@@ -45,7 +45,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] CLI `morse send` and `morse history` with peer/limit validation; live proof still pending.
 - [ ] First live Phase 0 proof: send one text and receive one through an update/poll path.
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
-- [ ] Conversation history, pagination, date separators and stable focus on new messages.
+- [x] Older-message pagination with a before-ID cursor.
+- [ ] Date separators, thread/topic context and stable focus on new messages.
 - [ ] Send text, reply, forward, edit, delete and react.
 - [ ] Media, files, voice notes, video notes, downloads and upload progress.
 - [ ] Search, drafts, pins, forums and topics.
