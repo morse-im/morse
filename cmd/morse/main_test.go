@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"strings"
 	"testing"
 )
@@ -41,5 +42,28 @@ func TestLocalServerServesHealth(t *testing.T) {
 	}
 	if string(body) != "ok\n" {
 		t.Fatalf("health body = %q", body)
+	}
+
+	response, err = http.Get(server.BaseURL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("tokenless status = %d, want %d", response.StatusCode, http.StatusUnauthorized)
+	}
+
+	jar, jarErr := cookiejar.New(nil)
+	if jarErr != nil {
+		t.Fatal(jarErr)
+	}
+	client := &http.Client{Jar: jar}
+	response, err = client.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("token status = %d, want %d", response.StatusCode, http.StatusOK)
 	}
 }
