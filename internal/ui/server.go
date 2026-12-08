@@ -61,6 +61,7 @@ type ChatService interface {
 	History(ctx context.Context, accountID, peer string, limit int) ([]Message, error)
 	HistoryBefore(ctx context.Context, accountID, peer string, limit, beforeID int) ([]Message, error)
 	Send(ctx context.Context, accountID, peer, text string) error
+	Reply(ctx context.Context, accountID, peer, text string, replyToID int) error
 	Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, Message)) error
 }
 
@@ -291,7 +292,11 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 		if before < 0 {
 			before = 0
 		}
-		loadConversation(r.Context(), &view, cfg, active, peer, before, dialogs)
+		replyTo, _ := strconv.Atoi(r.URL.Query().Get("reply-to"))
+		if replyTo < 0 {
+			replyTo = 0
+		}
+		loadConversation(r.Context(), &view, cfg, active, peer, before, replyTo, dialogs)
 	}
 	renderHTML(r.Context(), w, templates.Chats(view))
 }
@@ -310,7 +315,7 @@ func chatRows(dialogs []Chat) []templates.Chat {
 	return rows
 }
 
-func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before int, dialogs []Chat) {
+func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before, replyTo int, dialogs []Chat) {
 	view.Peer = peer
 	view.PeerTitle = peer
 	for _, dialog := range dialogs {
@@ -331,10 +336,17 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 		return
 	}
 	view.Before = before
+	if replyTo > 0 {
+		view.ReplyTo = strconv.Itoa(replyTo)
+	}
 	view.Messages = make([]templates.Message, 0, len(messages))
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
-			ID: item.ID, Out: item.Out, Text: item.Text, Date: item.Date,
+			ID:       item.ID,
+			Out:      item.Out,
+			Text:     item.Text,
+			Date:     item.Date,
+			ReplyURL: replyURL(peer, item.ID),
 		})
 	}
 	if len(messages) == 50 {
@@ -345,6 +357,10 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 	} else {
 		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer)
 	}
+}
+
+func replyURL(peer string, messageID int) string {
+	return "/chats?peer=" + url.QueryEscape(peer) + "&reply-to=" + strconv.Itoa(messageID) + "#message-text"
 }
 
 func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -371,7 +387,17 @@ func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "message is longer than 4096 characters", http.StatusBadRequest)
 		return
 	}
-	err := cfg.Chats.Send(r.Context(), active, peer, text)
+	replyTo, _ := strconv.Atoi(r.FormValue("reply-to"))
+	if replyTo < 0 {
+		http.Error(w, "reply message id must not be negative", http.StatusBadRequest)
+		return
+	}
+	var err error
+	if replyTo > 0 {
+		err = cfg.Chats.Reply(r.Context(), active, peer, text, replyTo)
+	} else {
+		err = cfg.Chats.Send(r.Context(), active, peer, text)
+	}
 	if err != nil {
 		chatsPage(w, r, cfg, "Message was not sent. Check the network and the account session.")
 		return
@@ -414,7 +440,7 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	err := cfg.Chats.Watch(r.Context(), active, peer, func(ctx context.Context, message Message) {
 		writeMu.Lock()
 		defer writeMu.Unlock()
-		writeChatEvent(ctx, w, flusher, message)
+		writeChatEvent(ctx, w, flusher, message, peer)
 	})
 	if err != nil && !errors.Is(err, context.Canceled) {
 		_, _ = fmt.Fprint(w, ": stream-error\n\n")
@@ -422,10 +448,14 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	}
 }
 
-func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message) {
+func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message, peer string) {
 	var body bytes.Buffer
 	err := templates.MessageItem(templates.Message{
-		ID: message.ID, Out: message.Out, Text: message.Text, Date: message.Date,
+		ID:       message.ID,
+		Out:      message.Out,
+		Text:     message.Text,
+		Date:     message.Date,
+		ReplyURL: replyURL(peer, message.ID),
 	}).Render(ctx, &body)
 	if err != nil {
 		return

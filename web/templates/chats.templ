@@ -10,10 +10,11 @@ type Chat struct {
 
 // Message is one rendered conversation message.
 type Message struct {
-	ID   int
-	Out  bool
-	Text string
-	Date string
+	ID       int
+	Out      bool
+	Text     string
+	Date     string
+	ReplyURL string
 }
 
 // ChatsView carries all data for the chat list and optional conversation.
@@ -30,6 +31,7 @@ type ChatsView struct {
 	OlderURL         string
 	NewerURL         string
 	Before           int
+	ReplyTo          string
 	Error            string
 }
 
@@ -79,6 +81,11 @@ templ chatsContent(view ChatsView) {
 		if view.Peer != "" {
 			<section aria-labelledby="conversation-heading">
 				<h2 id="conversation-heading">Conversation with { view.PeerTitle }</h2>
+				if view.ReplyTo != "" {
+					<p>
+						Replying to message { view.ReplyTo }. <a href={ "/chats?peer=" + view.Peer }>Cancel reply</a>
+					</p>
+				}
 				if view.NewerURL != "" {
 					<p><a href={ view.NewerURL }>Back to latest messages</a></p>
 				}
@@ -113,6 +120,7 @@ templ chatsContent(view ChatsView) {
 				<form method="post" action="/chats/send">
 					<input type="hidden" name="csrf" value={ view.CSRF }/>
 					<input type="hidden" name="peer" value={ view.Peer }/>
+					<input type="hidden" name="reply-to" value={ view.ReplyTo }/>
 					<label for="message-text">Message</label>
 					<textarea id="message-text" name="text" rows="4" required></textarea>
 					<button type="submit">Send message</button>
@@ -134,6 +142,9 @@ templ MessageItem(message Message) {
 			}
 			if message.Date != "" {
 				<span> { message.Date }</span>
+			}
+			if message.ReplyURL != "" {
+				<a href={ message.ReplyURL }>Reply</a>
 			}
 		</p>
 		<p class="message-text">{ message.Text }</p>

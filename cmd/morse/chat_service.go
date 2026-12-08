@@ -82,12 +82,20 @@ func (s *chatService) HistoryBefore(ctx context.Context, accountID, peer string,
 }
 
 func (s *chatService) Send(ctx context.Context, accountID, peer, text string) error {
+	return s.send(ctx, accountID, peer, text, 0)
+}
+
+func (s *chatService) Reply(ctx context.Context, accountID, peer, text string, replyToID int) error {
+	return s.send(ctx, accountID, peer, text, replyToID)
+}
+
+func (s *chatService) send(ctx context.Context, accountID, peer, text string, replyToID int) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
 		return err
 	}
 	defer closeDatabase()
-	err = telegram.SendText(ctx, s.config(database, accountID), peer, text)
+	err = telegram.SendReply(ctx, s.config(database, accountID), peer, text, replyToID)
 	if err != nil {
 		return err
 	}

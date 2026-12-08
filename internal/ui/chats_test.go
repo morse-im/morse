@@ -22,6 +22,7 @@ type fakeChatService struct {
 	messages     []Message
 	sentPeer     string
 	sentText     string
+	sentReplyTo  int
 	watchMessage *Message
 }
 
@@ -40,6 +41,13 @@ func (f *fakeChatService) HistoryBefore(_ context.Context, _, _ string, _, _ int
 func (f *fakeChatService) Send(_ context.Context, _, peer, text string) error {
 	f.sentPeer = peer
 	f.sentText = text
+	return nil
+}
+
+func (f *fakeChatService) Reply(_ context.Context, _, peer, text string, replyToID int) error {
+	f.sentPeer = peer
+	f.sentText = text
+	f.sentReplyTo = replyToID
 	return nil
 }
 
@@ -90,7 +98,7 @@ func TestChatEventsStream(t *testing.T) {
 
 func TestWriteChatEvent(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	writeChatEvent(context.Background(), recorder, recorder, Message{ID: 9, Text: "live", Date: "12:30"})
+	writeChatEvent(context.Background(), recorder, recorder, Message{ID: 9, Text: "live", Date: "12:30"}, testPeer)
 	body := recorder.Body.String()
 	if !strings.Contains(body, "data: ") || !strings.Contains(body, "live") || !strings.Contains(body, "received") {
 		t.Fatalf("event body = %q", body)
@@ -112,7 +120,7 @@ func TestConversationPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "role=\"log\""} {
+	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "role=\"log\"", "reply-to=7"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}
@@ -157,6 +165,27 @@ func TestSendChatMessage(t *testing.T) {
 	}
 	if service.sentPeer != testPeer || service.sentText != "hello there" {
 		t.Fatalf("sent = %q/%q", service.sentPeer, service.sentText)
+	}
+}
+
+func TestSendChatReply(t *testing.T) {
+	service := &fakeChatService{}
+	handler := NewWithConfig(Config{
+		Token:    testToken,
+		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
+		Chats:    service,
+	})
+	form := url.Values{"peer": {testPeer}, "text": {"replying"}, "reply-to": {"7"}, formCSRF: {testToken}}
+	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusSeeOther)
+	}
+	if service.sentReplyTo != 7 {
+		t.Fatalf("reply-to = %d, want 7", service.sentReplyTo)
 	}
 }
 
