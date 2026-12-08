@@ -10,6 +10,9 @@ import (
 // ErrAccountLimit is returned when the local 12-account limit is reached.
 var ErrAccountLimit = errors.New("store: the 12-account limit is reached")
 
+// ErrAccountNotFound is returned when an account is not in the local archive.
+var ErrAccountNotFound = errors.New("store: account not found")
+
 // Account is the local metadata for a signed-in Telegram account.
 type Account struct {
 	ID          string
@@ -100,6 +103,42 @@ func (s *Store) ListAccounts(ctx context.Context) ([]Account, error) {
 }
 
 // TouchAccount marks an account as recently used.
+
+// RemoveAccount deletes the local account metadata and its session atomically.
+// It does not revoke the Telegram session on the server.
+func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
+	err := validateAccountID(accountID)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("store: begin account removal: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE account_id = ?", accountID)
+	if err != nil {
+		return fmt.Errorf("store: delete account session %q: %w", accountID, err)
+	}
+	result, err := tx.ExecContext(ctx, "DELETE FROM accounts WHERE account_id = ?", accountID)
+	if err != nil {
+		return fmt.Errorf("store: remove account %q: %w", accountID, err)
+	}
+	removed, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store: account removal rows %q: %w", accountID, err)
+	}
+	if removed == 0 {
+		return ErrAccountNotFound
+	}
+	err = tx.Commit()
+	if err != nil {
+		return fmt.Errorf("store: commit account removal %q: %w", accountID, err)
+	}
+	return nil
+}
+
+// TouchAccount records that an account was used most recently.
 func (s *Store) TouchAccount(ctx context.Context, accountID string) error {
 	err := validateAccountID(accountID)
 	if err != nil {

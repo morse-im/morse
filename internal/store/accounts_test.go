@@ -62,6 +62,39 @@ func TestAccountsRoundTripAndLimit(t *testing.T) {
 	}
 }
 
+func TestRemoveAccount(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: testKey(0x34)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+
+	err = database.UpsertAccount(ctx, Account{ID: "acct-1", DisplayName: "One"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveSession(ctx, "acct-1", []byte("session"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.RemoveAccount(ctx, "acct-1")
+	if err != nil {
+		t.Fatalf("remove account: %v", err)
+	}
+	accounts, err := database.ListAccounts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accounts) != 0 {
+		t.Fatalf("accounts = %d, want 0", len(accounts))
+	}
+	err = database.RemoveAccount(ctx, "acct-1")
+	if !errors.Is(err, ErrAccountNotFound) {
+		t.Fatalf("second removal error = %v, want ErrAccountNotFound", err)
+	}
+}
+
 func TestMigrationBackfillsLegacySessions(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "legacy.db")
