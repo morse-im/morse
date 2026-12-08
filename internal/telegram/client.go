@@ -120,7 +120,7 @@ func Run(ctx context.Context, cfg Config, fn func(context.Context, *tg.Client, *
 }
 
 func runClient(ctx context.Context, cfg Config, fn func(context.Context, *telegram.Client) error) error {
-	client, err := newClient(cfg)
+	client, err := newClient(cfg, nil)
 	if err != nil {
 		return err
 	}
@@ -129,7 +129,7 @@ func runClient(ctx context.Context, cfg Config, fn func(context.Context, *telegr
 	})
 }
 
-func newClient(cfg Config) (*telegram.Client, error) {
+func newClient(cfg Config, updateHandler telegram.UpdateHandler) (*telegram.Client, error) {
 	if cfg.APIID <= 0 {
 		return nil, errors.New("telegram: API ID is required")
 	}
@@ -152,6 +152,7 @@ func newClient(cfg Config) (*telegram.Client, error) {
 			SystemLangCode: "en",
 			LangCode:       "en",
 		},
-		NoUpdates: true,
+		NoUpdates:     updateHandler == nil,
+		UpdateHandler: updateHandler,
 	}), nil
 }

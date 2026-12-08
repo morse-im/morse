@@ -61,7 +61,7 @@ func dialogList(response tg.MessagesDialogsClass) []Dialog {
 		if !ok {
 			continue
 		}
-		key := peerKey{kind: "user", id: user.ID}
+		key := peerKey{kind: peerKindUser, id: user.ID}
 		titles[key] = userTitle(user)
 		if user.Username != "" {
 			usernames[key] = "@" + user.Username
@@ -70,9 +70,9 @@ func dialogList(response tg.MessagesDialogsClass) []Dialog {
 	for _, item := range chats {
 		switch chat := item.(type) {
 		case *tg.Chat:
-			titles[peerKey{kind: "chat", id: chat.ID}] = chat.Title
+			titles[peerKey{kind: peerKindChat, id: chat.ID}] = chat.Title
 		case *tg.Channel:
-			key := peerKey{kind: "channel", id: chat.ID}
+			key := peerKey{kind: peerKindChannel, id: chat.ID}
 			titles[key] = chat.Title
 			if chat.Username != "" {
 				usernames[key] = "@" + chat.Username
@@ -157,6 +157,12 @@ func dialogParts(result tg.MessagesDialogsClass) ([]tg.DialogClass, []tg.UserCla
 	}
 }
 
+const (
+	peerKindUser    = "user"
+	peerKindChat    = "chat"
+	peerKindChannel = "channel"
+)
+
 type peerKey struct {
 	kind string
 	id   int64
@@ -165,11 +171,11 @@ type peerKey struct {
 func dialogPeerKey(peer tg.PeerClass) peerKey {
 	switch value := peer.(type) {
 	case *tg.PeerUser:
-		return peerKey{kind: "user", id: value.UserID}
+		return peerKey{kind: peerKindUser, id: value.UserID}
 	case *tg.PeerChat:
-		return peerKey{kind: "chat", id: value.ChatID}
+		return peerKey{kind: peerKindChat, id: value.ChatID}
 	case *tg.PeerChannel:
-		return peerKey{kind: "channel", id: value.ChannelID}
+		return peerKey{kind: peerKindChannel, id: value.ChannelID}
 	default:
 		return peerKey{}
 	}
