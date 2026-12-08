@@ -25,6 +25,10 @@ func TestSendTextValidatesInput(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "text is required") {
 		t.Fatalf("empty text error = %v", err)
 	}
+	err = SendReply(ctx, Config{}, "me", "hello", -1)
+	if err == nil || !strings.Contains(err.Error(), "reply message id") {
+		t.Fatalf("negative reply error = %v", err)
+	}
 }
 
 func TestHistoryValidatesInput(t *testing.T) {

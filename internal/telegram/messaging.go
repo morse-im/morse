@@ -13,12 +13,20 @@ import (
 
 // SendText sends one text message to a username (with or without @) or to self.
 func SendText(ctx context.Context, cfg Config, peer, text string) error {
+	return SendReply(ctx, cfg, peer, text, 0)
+}
+
+// SendReply sends one text message, optionally replying to an earlier message.
+func SendReply(ctx context.Context, cfg Config, peer, text string, replyToID int) error {
 	peer = strings.TrimSpace(peer)
 	if peer == "" {
 		return errors.New("telegram: peer is required")
 	}
 	if strings.TrimSpace(text) == "" {
 		return errors.New("telegram: message text is required")
+	}
+	if replyToID < 0 {
+		return errors.New("telegram: reply message id must not be negative")
 	}
 	return Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
 		input, err := resolvePeer(ctx, client, peer)
@@ -29,11 +37,15 @@ func SendText(ctx context.Context, cfg Config, peer, text string) error {
 		if err != nil {
 			return fmt.Errorf("telegram: generate random id: %w", err)
 		}
-		_, err = client.MessagesSendMessage(ctx, &tg.MessagesSendMessageRequest{
+		request := &tg.MessagesSendMessageRequest{
 			Peer:     input,
 			Message:  text,
 			RandomID: messageID,
-		})
+		}
+		if replyToID > 0 {
+			request.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyToID}
+		}
+		_, err = client.MessagesSendMessage(ctx, request)
 		if err != nil {
 			return fmt.Errorf("telegram: send message: %w", err)
 		}
