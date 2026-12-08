@@ -47,7 +47,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
 - [x] Older-message pagination with a before-ID cursor.
 - [ ] Date separators, thread/topic context and stable focus on new messages.
-- [ ] Send text, reply, forward, edit, delete and react.
+- [x] Send text and reply to a message.
+- [ ] Forward, edit, delete and react.
 - [ ] Media, files, voice notes, video notes, downloads and upload progress.
 - [ ] Search, drafts, pins, forums and topics.
 - [ ] Receive/update loop, reconnect, gap recovery and duplicate suppression.

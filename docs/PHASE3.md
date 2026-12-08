@@ -20,6 +20,7 @@ conversation view and send form exist; the live receive loop and richer message 
   posts a message with the session token and CSRF check. The selected account comes from the
   account-switcher cookie.
 - Handler tests use a fake `ChatService` so the HTML flow is verified without network access.
+- Text can be sent as a reply through the `reply-to` form field; message rows expose a reply link.
 - Older pages load with `?before=<message-id>`; the latest page attaches the live stream and an
   older page offers a return link instead.
 - A conversation opens an SSE stream (`/chats/events`) backed by Telegram's update handler.
