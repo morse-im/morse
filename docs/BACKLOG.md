@@ -15,7 +15,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   conversation view and send form exist. Dialog and text-message pages are archived in the encrypted
   database and used when Telegram is unreachable. A Telegram update watcher streams new messages for the
   selected peer, and older-message pages use a before-ID cursor. Reconnect/gap recovery, date
-  separators, actions and media remain open. Phases 4–7 are not started; phases 8–9 are deferred.
+  separators, actions and media remain open. Phase 5 archive storage and offline fallback exist;
+  Ghost Mode, anti-recall semantics and media retention remain open. Phases 4, 6 and 7 are not
+  started; phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
 
