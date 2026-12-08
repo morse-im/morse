@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
@@ -34,8 +35,13 @@ func (s *chatService) Dialogs(ctx context.Context, accountID string) ([]ui.Chat,
 	defer closeDatabase()
 	dialogs, err := telegram.Dialogs(ctx, s.config(database, accountID), 50)
 	if err != nil {
-		return nil, err
+		archived, archiveErr := database.ArchivedChats(ctx, accountID)
+		if archiveErr != nil || len(archived) == 0 {
+			return nil, err
+		}
+		return archivedUIChats(archived), nil
 	}
+	_ = database.SaveChats(ctx, accountID, chatRecords(dialogs))
 	result := make([]ui.Chat, 0, len(dialogs))
 	for _, dialog := range dialogs {
 		result = append(result, ui.Chat{
@@ -120,8 +126,16 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 		messages, err = telegram.Messages(ctx, s.config(database, accountID), peer, limit)
 	}
 	if err != nil {
-		return nil, err
+		if beforeID > 0 {
+			return nil, err
+		}
+		archived, archiveErr := database.ArchivedMessages(ctx, accountID, peer, limit)
+		if archiveErr != nil || len(archived) == 0 {
+			return nil, err
+		}
+		return archivedUIMessages(archived), nil
 	}
+	_ = database.SaveMessages(ctx, accountID, peer, messageRecords(messages))
 	result := make([]ui.Message, 0, len(messages))
 	for _, message := range messages {
 		result = append(result, ui.Message{
@@ -132,6 +146,49 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 		})
 	}
 	return result, nil
+}
+
+func chatRecords(dialogs []telegram.Dialog) []store.ChatRecord {
+	records := make([]store.ChatRecord, 0, len(dialogs))
+	now := time.Now()
+	for _, dialog := range dialogs {
+		records = append(records, store.ChatRecord{
+			Peer: dialog.Peer, Title: dialog.Title, Kind: dialog.Kind,
+			Unread: dialog.Unread, UpdatedAt: now,
+		})
+	}
+	return records
+}
+
+func archivedUIChats(chats []store.ChatRecord) []ui.Chat {
+	result := make([]ui.Chat, 0, len(chats))
+	for _, chat := range chats {
+		result = append(result, ui.Chat{
+			Peer: chat.Peer, Title: chat.Title, Kind: chat.Kind, Unread: chat.Unread,
+		})
+	}
+	return result
+}
+
+func messageRecords(messages []telegram.Message) []store.MessageRecord {
+	records := make([]store.MessageRecord, 0, len(messages))
+	for _, message := range messages {
+		records = append(records, store.MessageRecord{
+			ID: message.ID, Out: message.Out, Text: message.Text, Date: message.Date,
+		})
+	}
+	return records
+}
+
+func archivedUIMessages(messages []store.MessageRecord) []ui.Message {
+	result := make([]ui.Message, 0, len(messages))
+	for _, message := range messages {
+		result = append(result, ui.Message{
+			ID: message.ID, Out: message.Out, Text: message.Text,
+			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+		})
+	}
+	return result
 }
 
 func (s *chatService) open(ctx context.Context) (*store.Store, func(), error) {
