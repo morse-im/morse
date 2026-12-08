@@ -230,8 +230,8 @@ docs/               status, architecture, accessibility, CI and decisions
 
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
-- [Phase 2 status](docs/PHASE2.md) - account core and open UI work
-- [Phase 3 status](docs/PHASE3.md) - send/history CLI and the remaining chat UI
+- [Phase 2 status](docs/PHASE2.md) - account switcher, session token and local removal
+- [Phase 3 status](docs/PHASE3.md) - chat list, live updates, pagination, replies and archive fallback
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure
