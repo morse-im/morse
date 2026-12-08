@@ -21,6 +21,12 @@ legacy sessions while respecting the 12-account limit.
   in the URL or the session cookie. State-changing POSTs require the same CSRF value.
 - Handler tests cover token entry, cookie access, CSRF rejection and account selection.
 
+## Removing a local account
+
+The account page can forget the active account after an explicit confirmation. This deletes the
+encrypted Telegram session and account metadata from the local archive. It does **not** call
+Telegram's logout API, so the server-side authorization remains until it is revoked separately.
+
 ## Still open
 
 - Per-account settings and an explicit "last used account on startup" preference.

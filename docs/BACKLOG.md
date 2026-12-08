@@ -31,7 +31,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Store tests for account metadata, 12-account limit and most-recent ordering.
 - [x] `morse accounts` command tests (the command is documented in README and PHASE2).
 - [x] Account switcher in the UI, keyboard and screen-reader accessible.
-- [ ] Per-account settings, last-used account and explicit sign-out/removal.
+- [x] Explicit local account removal from the account page, with confirmation; it does not revoke
+      the server-side Telegram session.
+- [ ] Per-account settings and a server-side sign-out that revokes the Telegram session.
 - [ ] Enforce the 12-account limit in the UI, not only the store.
 - [x] Per-session token and CSRF protection for local HTTP routes.
 - [ ] Session isolation tests across two accounts.
