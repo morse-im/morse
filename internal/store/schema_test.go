@@ -15,7 +15,7 @@ func TestRejectsNewerSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = database.db.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES (5, datetime('now'))")
+	_, err = database.db.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES (6, datetime('now'))")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestMigrationBackfillDoesNotExceedLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = database.db.ExecContext(ctx, "DELETE FROM schema_migrations WHERE version >= 4")
+	_, err = database.db.ExecContext(ctx, "DELETE FROM schema_migrations WHERE version >= 5")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -241,7 +241,7 @@ func (s *Store) Setting(ctx context.Context, key string) (string, error) {
 	return value, nil
 }
 
-//nolint:cyclop // one branch per schema version is clearer than a migration table.
+//nolint:cyclop,funlen // one branch per schema version is clearer than a migration table.
 func (s *Store) migrate(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -258,8 +258,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("store: read migration state: %w", err)
 	}
-	if version > 4 {
-		return fmt.Errorf("store: database schema version %d is newer than supported version 4", version)
+	if version > 5 {
+		return fmt.Errorf("store: database schema version %d is newer than supported version 5", version)
 	}
 
 	if version < 1 {
@@ -293,6 +293,12 @@ func (s *Store) migrate(ctx context.Context) error {
 	}
 	if version < 4 {
 		err = s.applyMigration(ctx, 4, accountsBackfill)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 5 {
+		err = s.applyMigration(ctx, 5, archiveSchema)
 		if err != nil {
 			return err
 		}
