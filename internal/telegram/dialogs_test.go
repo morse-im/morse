@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"context"
 	"testing"
 
 	"github.com/gotd/td/tg"
@@ -30,6 +31,13 @@ func TestDialogList(t *testing.T) {
 	}
 	if dialogs[1].Peer != "@team" || dialogs[1].Title != "Team" || dialogs[1].Kind != "channel" {
 		t.Fatalf("channel dialog = %#v", dialogs[1])
+	}
+}
+
+func TestMessagesBeforeRejectsNegativeCursor(t *testing.T) {
+	_, err := MessagesBefore(context.Background(), Config{}, "@team", 10, -1)
+	if err == nil {
+		t.Fatal("negative cursor accepted")
 	}
 }
 

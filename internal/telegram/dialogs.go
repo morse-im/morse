@@ -99,12 +99,21 @@ func dialogList(response tg.MessagesDialogsClass) []Dialog {
 
 // Messages returns recent messages for a peer.
 func Messages(ctx context.Context, cfg Config, peer string, limit int) ([]Message, error) {
+	return MessagesBefore(ctx, cfg, peer, limit, 0)
+}
+
+// MessagesBefore returns messages older than beforeID, or the latest page when
+// beforeID is zero.
+func MessagesBefore(ctx context.Context, cfg Config, peer string, limit, beforeID int) ([]Message, error) {
 	peer = strings.TrimSpace(peer)
 	if peer == "" {
 		return nil, errors.New("telegram: peer is required")
 	}
 	if limit < 1 || limit > 100 {
 		return nil, errors.New("telegram: history limit must be between 1 and 100")
+	}
+	if beforeID < 0 {
+		return nil, errors.New("telegram: history cursor must not be negative")
 	}
 	var messages []Message
 	err := Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
@@ -113,8 +122,9 @@ func Messages(ctx context.Context, cfg Config, peer string, limit int) ([]Messag
 			return err
 		}
 		response, err := client.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
-			Peer:  input,
-			Limit: limit,
+			Peer:     input,
+			Limit:    limit,
+			OffsetID: beforeID,
 		})
 		if err != nil {
 			return fmt.Errorf("telegram: get history: %w", err)
