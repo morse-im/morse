@@ -1,6 +1,7 @@
 # Phase 2 — accounts status
 
-Last checked: 2026-12-07. Phase 2 is not complete as a user-facing feature yet.
+Last checked: 2026-12-08. The account switcher and local-session security are implemented;
+live two-account proof and account management remain open.
 
 ## Implemented
 
@@ -14,15 +15,18 @@ legacy sessions while respecting the 12-account limit.
 - `morse login --account work` and `morse chats --account work` switch the encrypted session
   bucket.
 - Store tests cover round-trip, ordering, limit and update-at-limit.
+- `/accounts` provides a keyboard/screen-reader account switcher; the selected account is stored
+  in an HttpOnly cookie and shown on the page.
+- Every local server process gets a random session token; `/` and other routes require the token
+  in the URL or the session cookie. State-changing POSTs require the same CSRF value.
+- Handler tests cover token entry, cookie access, CSRF rejection and account selection.
 
 ## Still open
 
-- Account switcher UI with keyboard and screen-reader semantics.
-- Per-account settings and last-used account on startup.
+- Per-account settings and an explicit "last used account on startup" preference.
 - Explicit sign-out/removal and session revocation.
-- Per-session token and CSRF protection for local HTTP routes.
 - End-to-end tests with two live accounts.
-- UI indication of which Telegram account is active.
+- Reconnect the selected account into the chat UI (Phase 3).
 
 These items are tracked in [BACKLOG.md](BACKLOG.md). Phase 3 can start on the CLI/backend, but
 the account UI is required before 1.0.

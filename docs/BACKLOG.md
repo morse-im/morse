@@ -9,8 +9,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   send/receive, manual screen-reader and the Mini App bridge remain open. Phase 1 was started
   under the user's explicit 2026-12-07 waiver; this does not sign off Phase 0.
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
-- Phase 2: account metadata storage and a local account list are in progress; tests and UI are
-  still being added.
+- Phase 2: account metadata, the `/accounts` switcher, session token/CSRF and handler tests
+  exist; live two-account proof and account removal remain open.
 - Phase 3: the headless send/history CLI exists; the receive loop and accessible chat UI are
   not started. Phases 4–9 are not started.
 
@@ -93,7 +93,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Release notes, installer checks, rollback and support docs.
 - [ ] Final [PHASE0.md](PHASE0.md) and phase evidence review.
 
-## Phase 8 — macOS and Linux
+## Phase 8 — macOS and Linux (deferred after Phase 7)
+
+These items are not part of the current 0-7 scope; they are recorded for later.
 
 - [ ] Wails purego build or Chromium fallback.
 - [ ] Bundle and test Prism shared libraries for Linux/macOS, or explicitly scope read-aloud to
@@ -101,7 +103,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Orca and VoiceOver manual checks, including Prism output if the platform bundle is added.
 - [ ] Packaging and update path.
 
-## Phase 9 — Android and iOS
+## Phase 9 — Android and iOS (deferred after Phase 7)
+
+These items are not part of the current 0-7 scope; they are recorded for later.
 
 - [ ] Wails mobile experiment; cgo is allowed only here.
 - [ ] TalkBack/VoiceOver checks.

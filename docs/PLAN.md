@@ -112,13 +112,14 @@ Mini Apps; Business features.
 
 Accessibility audit, performance, security, signed updates and the portable release.
 
-### Phase 8 — macOS and Linux
+### Phase 8 - macOS and Linux (deferred)
 
-Wails purego builds where available; Chromium shell fallback for Orca.
+Not part of the current 0-7 scope. Wails purego builds where available; Chromium shell fallback
+for Orca, when this phase starts.
 
-### Phase 9 — Android and iOS
+### Phase 9 - Android and iOS (deferred)
 
-Wails mobile (experimental, cgo allowed in this phase).
+Not part of the current 0-7 scope. Wails mobile is experimental and cgo is allowed only here.
 
 ## Acceptance
 

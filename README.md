@@ -202,8 +202,8 @@ The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
 - **Phase 5** — Ghost Mode, anti-recall, edit history, local archive.
 - **Phase 6** — notifications, bots, Mini Apps, Business features.
 - **Phase 7** — 1.0 hardening, accessibility audit, signed updates, portable release.
-- **Phase 8** — macOS and Linux.
-- **Phase 9** — Android and iOS.
+- **Phase 8** - macOS and Linux (deferred until after Phase 7).
+- **Phase 9** - Android and iOS (deferred; not part of the current scope).
 
 **1.0 is done** when a blind user running NVDA or Narrator can complete the full scenario above
 without touching a mouse.
