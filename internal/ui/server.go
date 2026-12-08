@@ -59,6 +59,7 @@ type AccountRemover interface {
 type ChatService interface {
 	Dialogs(ctx context.Context, accountID string) ([]Chat, error)
 	History(ctx context.Context, accountID, peer string, limit int) ([]Message, error)
+	HistoryBefore(ctx context.Context, accountID, peer string, limit, beforeID int) ([]Message, error)
 	Send(ctx context.Context, accountID, peer, text string) error
 	Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, Message)) error
 }
@@ -286,7 +287,11 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 	view.Chats = chatRows(dialogs)
 	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
 	if peer != "" {
-		loadConversation(r.Context(), &view, cfg, active, peer, dialogs)
+		before, _ := strconv.Atoi(r.URL.Query().Get("before"))
+		if before < 0 {
+			before = 0
+		}
+		loadConversation(r.Context(), &view, cfg, active, peer, before, dialogs)
 	}
 	renderHTML(r.Context(), w, templates.Chats(view))
 }
@@ -305,7 +310,7 @@ func chatRows(dialogs []Chat) []templates.Chat {
 	return rows
 }
 
-func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, dialogs []Chat) {
+func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before int, dialogs []Chat) {
 	view.Peer = peer
 	view.PeerTitle = peer
 	for _, dialog := range dialogs {
@@ -314,18 +319,32 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 			break
 		}
 	}
-	messages, err := cfg.Chats.History(ctx, active, peer, 50)
+	var messages []Message
+	var err error
+	if before > 0 {
+		messages, err = cfg.Chats.HistoryBefore(ctx, active, peer, 50, before)
+	} else {
+		messages, err = cfg.Chats.History(ctx, active, peer, 50)
+	}
 	if err != nil {
 		view.Error = "Could not load this conversation. Check the peer and the account session."
 		return
 	}
+	view.Before = before
 	view.Messages = make([]templates.Message, 0, len(messages))
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
 			ID: item.ID, Out: item.Out, Text: item.Text, Date: item.Date,
 		})
 	}
-	view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer)
+	if len(messages) == 50 {
+		view.OlderURL = fmt.Sprintf("/chats?peer=%s&before=%d", url.QueryEscape(peer), messages[0].ID)
+	}
+	if before > 0 {
+		view.NewerURL = "/chats?peer=" + url.QueryEscape(peer)
+	} else {
+		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer)
+	}
 }
 
 func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {

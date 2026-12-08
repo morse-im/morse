@@ -33,6 +33,10 @@ func (f *fakeChatService) History(_ context.Context, _, _ string, _ int) ([]Mess
 	return f.messages, nil
 }
 
+func (f *fakeChatService) HistoryBefore(_ context.Context, _, _ string, _, _ int) ([]Message, error) {
+	return f.messages, nil
+}
+
 func (f *fakeChatService) Send(_ context.Context, _, peer, text string) error {
 	f.sentPeer = peer
 	f.sentText = text
@@ -112,6 +116,26 @@ func TestConversationPage(t *testing.T) {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}
+	}
+}
+
+func TestConversationOlderPage(t *testing.T) {
+	service := &fakeChatService{
+		dialogs:  []Chat{{Peer: testPeer, Title: testChatTitle}},
+		messages: []Message{{ID: 3, Text: "older", Date: "09:00"}},
+	}
+	handler := NewWithConfig(Config{
+		Token:    testToken,
+		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
+		Chats:    service,
+	})
+	response := withSession(t, handler, "/chats?peer=%40team&before=4")
+	body, _ := io.ReadAll(response.Body)
+	if !strings.Contains(string(body), "Back to latest messages") {
+		t.Fatalf("older page has no return link: %q", body)
+	}
+	if strings.Contains(string(body), "hx-sse:connect=") {
+		t.Fatal("older page must not open a live stream")
 	}
 }
 

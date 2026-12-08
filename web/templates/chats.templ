@@ -27,6 +27,9 @@ type ChatsView struct {
 	PeerTitle        string
 	Messages         []Message
 	SSEURL           string
+	OlderURL         string
+	NewerURL         string
+	Before           int
 	Error            string
 }
 
@@ -76,6 +79,12 @@ templ chatsContent(view ChatsView) {
 		if view.Peer != "" {
 			<section aria-labelledby="conversation-heading">
 				<h2 id="conversation-heading">Conversation with { view.PeerTitle }</h2>
+				if view.NewerURL != "" {
+					<p><a href={ view.NewerURL }>Back to latest messages</a></p>
+				}
+				if view.OlderURL != "" {
+					<p><a href={ view.OlderURL }>Load older messages</a></p>
+				}
 				<div
 					id="chat-live"
 					role="log"

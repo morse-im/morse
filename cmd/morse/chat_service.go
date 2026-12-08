@@ -49,25 +49,7 @@ func (s *chatService) Dialogs(ctx context.Context, accountID string) ([]ui.Chat,
 }
 
 func (s *chatService) History(ctx context.Context, accountID, peer string, limit int) ([]ui.Message, error) {
-	database, closeDatabase, err := s.open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer closeDatabase()
-	messages, err := telegram.Messages(ctx, s.config(database, accountID), peer, limit)
-	if err != nil {
-		return nil, err
-	}
-	result := make([]ui.Message, 0, len(messages))
-	for _, message := range messages {
-		result = append(result, ui.Message{
-			ID:   message.ID,
-			Out:  message.Out,
-			Text: message.Text,
-			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
-		})
-	}
-	return result, nil
+	return s.history(ctx, nil, accountID, peer, limit, 0)
 }
 
 func (s *chatService) RemoveAccount(ctx context.Context, accountID string) error {
@@ -95,6 +77,10 @@ func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver
 	})
 }
 
+func (s *chatService) HistoryBefore(ctx context.Context, accountID, peer string, limit, beforeID int) ([]ui.Message, error) {
+	return s.history(ctx, nil, accountID, peer, limit, beforeID)
+}
+
 func (s *chatService) Send(ctx context.Context, accountID, peer, text string) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
@@ -107,6 +93,37 @@ func (s *chatService) Send(ctx context.Context, accountID, peer, text string) er
 	}
 	touchAccount(ctx, database, accountID)
 	return nil
+}
+
+func (s *chatService) history(ctx context.Context, database *store.Store, accountID, peer string, limit, beforeID int) ([]ui.Message, error) {
+	var closeDatabase func()
+	var err error
+	if database == nil {
+		database, closeDatabase, err = s.open(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer closeDatabase()
+	}
+	var messages []telegram.Message
+	if beforeID > 0 {
+		messages, err = telegram.MessagesBefore(ctx, s.config(database, accountID), peer, limit, beforeID)
+	} else {
+		messages, err = telegram.Messages(ctx, s.config(database, accountID), peer, limit)
+	}
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ui.Message, 0, len(messages))
+	for _, message := range messages {
+		result = append(result, ui.Message{
+			ID:   message.ID,
+			Out:  message.Out,
+			Text: message.Text,
+			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+		})
+	}
+	return result, nil
 }
 
 func (s *chatService) open(ctx context.Context) (*store.Store, func(), error) {
