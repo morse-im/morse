@@ -70,6 +70,15 @@ func (s *chatService) History(ctx context.Context, accountID, peer string, limit
 	return result, nil
 }
 
+func (s *chatService) RemoveAccount(ctx context.Context, accountID string) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	return database.RemoveAccount(ctx, accountID)
+}
+
 func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, ui.Message)) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {

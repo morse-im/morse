@@ -49,6 +49,11 @@ type Message struct {
 	Date string
 }
 
+// AccountRemover removes a local account and its session metadata.
+type AccountRemover interface {
+	RemoveAccount(ctx context.Context, accountID string) error
+}
+
 // ChatService is the Telegram-facing boundary used by the HTML UI. Tests use
 // a fake implementation; production wires the gotd adapter.
 type ChatService interface {
@@ -64,6 +69,7 @@ type Config struct {
 	Token    string
 	Accounts []Account
 	Chats    ChatService
+	Remover  AccountRemover
 }
 
 // New returns the handler used by tests and by callers that do not need a
@@ -83,6 +89,9 @@ func NewWithConfig(cfg Config) http.Handler {
 	})
 	mux.HandleFunc("POST /accounts/select", func(w http.ResponseWriter, r *http.Request) {
 		selectAccount(w, r, cfg)
+	})
+	mux.HandleFunc("POST /accounts/remove", func(w http.ResponseWriter, r *http.Request) {
+		removeAccount(w, r, cfg)
 	})
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, cfg, "")
@@ -177,6 +186,32 @@ func activeAccount(r *http.Request, accounts []Account) string {
 func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
 	active := activeAccount(r, cfg.Accounts)
 	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token))
+}
+
+func removeAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
+	if cfg.Remover == nil {
+		http.Error(w, "account removal is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	active := activeAccount(r, cfg.Accounts)
+	if active == "" {
+		http.Error(w, "no active account", http.StatusBadRequest)
+		return
+	}
+	if r.FormValue("confirm") != "yes" {
+		http.Error(w, "confirmation is required", http.StatusBadRequest)
+		return
+	}
+	err := cfg.Remover.RemoveAccount(r.Context(), active)
+	if err != nil {
+		http.Error(w, "could not remove the local account", http.StatusInternalServerError)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP cannot use Secure.
+		Name: accountCookie, Value: "", Path: "/", MaxAge: -1,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+	http.Redirect(w, r, "/accounts", http.StatusSeeOther)
 }
 
 func selectAccount(w http.ResponseWriter, r *http.Request, cfg Config) {

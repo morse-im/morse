@@ -57,6 +57,23 @@ templ accountsContent(accounts []Account, active, csrf string) {
 					</li>
 				}
 			</ul>
+
+			if active != "" {
+				<h2>Remove local account</h2>
+				<p>
+					Forgetting <strong>{ active }</strong> deletes the encrypted session and metadata from
+					this archive. It does not revoke the login on Telegram's servers.
+				</p>
+				<form method="post" action="/accounts/remove">
+					<input type="hidden" name="csrf" value={ csrf }/>
+					<input type="hidden" name="account" value={ active }/>
+					<label>
+						<input type="checkbox" name="confirm" value="yes" required/>
+						I understand that this removes the local session.
+					</label>
+					<button type="submit">Forget this account locally</button>
+				</form>
+			}
 		</section>
 	}
 

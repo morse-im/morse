@@ -11,6 +11,7 @@ import (
 )
 
 const (
+	formCSRF        = "csrf"
 	testPeer        = "@team"
 	testDisplayName = "Default"
 	testChatTitle   = "Team chat"
@@ -121,7 +122,7 @@ func TestSendChatMessage(t *testing.T) {
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 		Chats:    service,
 	})
-	form := url.Values{"peer": {testPeer}, "text": {"hello there"}, "csrf": {testToken}}
+	form := url.Values{"peer": {testPeer}, "text": {"hello there"}, formCSRF: {testToken}}
 	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
