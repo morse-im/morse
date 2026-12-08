@@ -43,41 +43,17 @@ func SendText(ctx context.Context, cfg Config, peer, text string) error {
 
 // History returns a short text transcript of recent messages in a peer.
 func History(ctx context.Context, cfg Config, peer string, limit int) (string, error) {
-	peer = strings.TrimSpace(peer)
-	if peer == "" {
-		return "", errors.New("telegram: peer is required")
-	}
-	if limit < 1 || limit > 100 {
-		return "", errors.New("telegram: history limit must be between 1 and 100")
-	}
-	var transcript strings.Builder
-	err := Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
-		input, err := resolvePeer(ctx, client, peer)
-		if err != nil {
-			return err
-		}
-		response, err := client.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
-			Peer:  input,
-			Limit: limit,
-		})
-		if err != nil {
-			return fmt.Errorf("telegram: get history: %w", err)
-		}
-		for _, item := range messageList(response) {
-			message, ok := item.(*tg.Message)
-			if !ok {
-				continue
-			}
-			prefix := "in "
-			if message.Out {
-				prefix = "out"
-			}
-			fmt.Fprintf(&transcript, "%s %d: %s\n", prefix, message.ID, transcriptText(message.Message))
-		}
-		return nil
-	})
+	messages, err := Messages(ctx, cfg, peer, limit)
 	if err != nil {
 		return "", err
+	}
+	var transcript strings.Builder
+	for _, message := range messages {
+		prefix := "in "
+		if message.Out {
+			prefix = "out"
+		}
+		fmt.Fprintf(&transcript, "%s %d: %s\n", prefix, message.ID, transcriptText(message.Text))
 	}
 	return transcript.String(), nil
 }

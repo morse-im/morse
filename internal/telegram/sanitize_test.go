@@ -14,7 +14,7 @@ func TestSanitizeTerminal(t *testing.T) {
 		input string
 		want  string
 	}{
-		{name: "plain", input: "hello", want: "hello"},
+		{name: "plain", input: testHello, want: testHello},
 		{name: "newline and tab", input: "a\nb\tc", want: "a\nb\tc"},
 		{name: "escape sequence", input: "\x1b[2J", want: "?[2J"},
 		{name: "osc", input: "x\x1b]0;title\x07y", want: "x?]0;title?y"},
