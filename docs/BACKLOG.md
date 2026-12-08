@@ -9,11 +9,12 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   send/receive, manual screen-reader and the Mini App bridge remain open. Phase 1 was started
   under the user's explicit 2026-12-07 waiver; this does not sign off Phase 0.
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
-- Phase 2: account metadata, the `/accounts` switcher, session token/CSRF and handler tests
-  exist; live two-account proof and account removal remain open.
-- Phase 3: the headless send/history core, dialog/message mapping, and a basic accessible chat
-  list, conversation view and send form exist. Live receive, pagination, actions and media remain
-  open. Phases 4–7 are not started; phases 8–9 are deferred.
+- Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF and handler
+  tests exist; live two-account proof and account removal remain open.
+- Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
+  conversation view and send form exist. A Telegram update watcher streams new messages for the
+  selected peer; reconnect/gap recovery, pagination, actions and media remain open. Phases 4–7
+  are not started; phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
 
@@ -28,11 +29,11 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 ## Phase 2 — accounts
 
 - [x] Store tests for account metadata, 12-account limit and most-recent ordering.
-- [ ] `morse accounts` command tests (the command is documented in README and PHASE2).
-- [ ] Account switcher in the UI, keyboard and screen-reader accessible.
+- [x] `morse accounts` command tests (the command is documented in README and PHASE2).
+- [x] Account switcher in the UI, keyboard and screen-reader accessible.
 - [ ] Per-account settings, last-used account and explicit sign-out/removal.
 - [ ] Enforce the 12-account limit in the UI, not only the store.
-- [ ] Per-session token and CSRF protection for local HTTP routes.
+- [x] Per-session token and CSRF protection for local HTTP routes.
 - [ ] Session isolation tests across two accounts.
 - [ ] Two live-account end-to-end test: login, switch, read and send from each account.
 - [ ] Visible and announced indicator of the active Telegram account.

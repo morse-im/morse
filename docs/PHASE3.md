@@ -20,13 +20,13 @@ conversation view and send form exist; the live receive loop and richer message 
   posts a message with the session token and CSRF check. The selected account comes from the
   account-switcher cookie.
 - Handler tests use a fake `ChatService` so the HTML flow is verified without network access.
-- A conversation opens a 10-second polling SSE stream (`/chats/events`) that appends new messages
-  into a polite live region. This is a refresh loop, not Telegram's push update manager.
+- A conversation opens an SSE stream (`/chats/events`) backed by Telegram's update handler.
+  New messages for the selected peer are appended into a polite live region.
 
 ## Not implemented
 
-- Real Telegram update dispatch; the current live region polls history every 10 seconds.
-- Reconnect and backoff behavior for that stream.
+- Reconnect and backoff behavior for the update stream.
+- Update-gap recovery (`UpdatesTooLong`) and edited/deleted message events.
 - Accessible chat list, conversation view, focus restore, pagination and date separators.
 - Reply, forward, edit, delete, reactions, folders, pins, mute state and unread counts.
 - Media, files, voice notes, upload/download progress and search.
