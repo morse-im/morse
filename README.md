@@ -13,8 +13,9 @@ settings — can be completed with a keyboard and a screen reader alone.
 Accessibility is not a feature added at the end. It is the acceptance criterion for every change.
 
 > **Status: pre-alpha.** Phase 0 is not signed off. A runnable local server, encrypted session
-> store, Prism bridge, gotd login/chats command, Wails shell and htmx SSE demo exist. See
-> [docs/PHASE0.md](docs/PHASE0.md) for proof and remaining blockers.
+> store, Prism bridge, gotd login/chats/send/history commands, basic accessible chat view, Wails
+> shell and htmx SSE demo exist. See [docs/PHASE0.md](docs/PHASE0.md) for proof and remaining
+> blockers.
 
 ## What MORSE aims to be
 

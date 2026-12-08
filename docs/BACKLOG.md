@@ -11,8 +11,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
 - Phase 2: account metadata, the `/accounts` switcher, session token/CSRF and handler tests
   exist; live two-account proof and account removal remain open.
-- Phase 3: the headless send/history CLI exists; the receive loop and accessible chat UI are
-  not started. Phases 4–9 are not started.
+- Phase 3: the headless send/history core, dialog/message mapping, and a basic accessible chat
+  list, conversation view and send form exist. Live receive, pagination, actions and media remain
+  open. Phases 4–7 are not started; phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
 

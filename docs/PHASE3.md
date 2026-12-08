@@ -1,7 +1,7 @@
 # Phase 3 — chats, history and sending
 
-Status: partial. The headless messaging core and CLI exist; the accessible chat UI and live
-receive loop are next.
+Status: partial. The headless messaging core, CLI, and a basic accessible chat list,
+conversation view and send form exist; the live receive loop and richer message actions are next.
 
 ## Implemented
 
@@ -12,8 +12,14 @@ receive loop are next.
     forms are planned but not implemented yet.
 - `cmd/morse send -peer <peer> -text-file <file>` and
   `cmd/morse history -peer <peer> -limit <n>`.
-- Tests cover required fields, limit validation and unsupported references.
+- Tests cover required fields, limit validation, unsupported references, dialog mapping and
+  message mapping.
 - README and `morse help` document both commands.
+- `internal/telegram/dialogs.go` adds structured `Dialogs` and `Messages` for the UI.
+- The local `/chats` page lists dialogs, opens a conversation through `?peer=@username`, and
+  posts a message with the session token and CSRF check. The selected account comes from the
+  account-switcher cookie.
+- Handler tests use a fake `ChatService` so the HTML flow is verified without network access.
 
 ## Not implemented
 
