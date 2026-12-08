@@ -3,12 +3,15 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -123,12 +126,22 @@ func printUsage(out io.Writer) {
 
 type localServer struct {
 	server  *http.Server
+	BaseURL string
 	URL     string
 	errors  <-chan error
 	closeFn func() error
 }
 
-func newLocalServer(addr string) (*localServer, error) {
+func newSessionToken() (string, error) {
+	var raw [32]byte
+	_, err := rand.Read(raw[:])
+	if err != nil {
+		return "", fmt.Errorf("generate session token: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
+}
+
+func newLocalServer(addr string, accounts []ui.Account) (*localServer, error) {
 	validateErr := validateLoopbackAddr(addr)
 	if validateErr != nil {
 		return nil, validateErr
@@ -144,8 +157,13 @@ func newLocalServer(addr string) (*localServer, error) {
 		return nil, fmt.Errorf("listen: refusing non-loopback address %q", listener.Addr())
 	}
 
+	token, tokenErr := newSessionToken()
+	if tokenErr != nil {
+		_ = listener.Close()
+		return nil, tokenErr
+	}
 	server := &http.Server{
-		Handler:           ui.New(),
+		Handler:           ui.NewWithConfig(ui.Config{Token: token, Accounts: accounts}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
@@ -156,16 +174,28 @@ func newLocalServer(addr string) (*localServer, error) {
 		serverErrors <- server.Serve(listener)
 	}()
 
+	baseURL := "http://" + listener.Addr().String()
 	return &localServer{
-		server: server,
-		URL:    "http://" + listener.Addr().String(),
-		errors: serverErrors,
+		server:  server,
+		BaseURL: baseURL,
+		URL:     baseURL + "/?token=" + token,
+		errors:  serverErrors,
 		closeFn: func() error {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			return server.Shutdown(shutdownCtx)
 		},
 	}, nil
+}
+
+func (s *localServer) URLFor(path string) string {
+	parsed, err := url.Parse(s.URL)
+	if err != nil {
+		return s.URL
+	}
+	parsed.Path = path
+	parsed.RawPath = ""
+	return parsed.String()
 }
 
 func (s *localServer) Close() error {
@@ -202,7 +232,11 @@ func serve(addr string, openWindow bool, logDir, logLevel string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	local, err := newLocalServer(addr)
+	accounts, accountErr := loadUIAccounts()
+	if accountErr != nil {
+		logger.Warn().Err(accountErr).Msg("account switcher unavailable")
+	}
+	local, err := newLocalServer(addr, accounts)
 	if err != nil {
 		logger.Error().Err(err).Msg("listen failed")
 		return err
@@ -210,7 +244,7 @@ func serve(addr string, openWindow bool, logDir, logLevel string) error {
 	defer func() { _ = local.Close() }()
 
 	fmt.Fprintf(os.Stderr, "MORSE %s listening on %s\n", version, local.URL)
-	logger.Info().Str("version", version).Str("url", local.URL).Msg("MORSE listening")
+	logger.Info().Str("version", version).Str("url", local.BaseURL).Msg("MORSE listening")
 
 	openBrowserIfRequested(openWindow, local.URL, logger)
 

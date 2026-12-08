@@ -3,6 +3,8 @@ package ui
 
 import (
 	"bytes"
+	"context"
+	"crypto/subtle"
 	"fmt"
 	"io/fs"
 	"net"
@@ -11,18 +13,46 @@ import (
 	"strings"
 	"time"
 
+	"github.com/a-h/templ"
 	"github.com/morse-im/morse/web/static"
 	"github.com/morse-im/morse/web/templates"
 )
 
 var liveStreams = make(chan struct{}, 32)
 
-// New returns the application HTTP handler. It is shared by the browser shell
-// and the Wails shell.
+// Account is one locally known Telegram account.
+type Account struct {
+	ID          string
+	DisplayName string
+	Username    string
+	LastUsed    string
+}
+
+// Config controls the local UI. Token is the per-process session token. When
+// it is empty, for example in isolated handler tests, the token check is off.
+type Config struct {
+	Token    string
+	Accounts []Account
+}
+
+// New returns the handler used by tests and by callers that do not need a
+// session token.
 func New() http.Handler {
+	return NewWithConfig(Config{})
+}
+
+// NewWithConfig returns the application handler used by the browser and Wails
+// shells.
+func NewWithConfig(cfg Config) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", home)
 	mux.HandleFunc("GET /healthz", health)
+	mux.HandleFunc("GET /accounts", func(w http.ResponseWriter, r *http.Request) {
+		accountsPage(w, r, cfg)
+	})
+	mux.HandleFunc("POST /accounts/select", func(w http.ResponseWriter, r *http.Request) {
+		selectAccount(w, r, cfg)
+	})
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
 	mux.HandleFunc("GET /{path...}", notFound)
@@ -33,7 +63,123 @@ func New() http.Handler {
 	}
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.FS(assets))))
 
-	return securityHeaders(mux)
+	return securityHeaders(requireSession(cfg.Token, mux))
+}
+
+const (
+	sessionCookie = "morse_session"
+	accountCookie = "morse_account"
+)
+
+func tokensEqual(left, right string) bool {
+	if left == "" || right == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
+}
+
+func requireSession(token string, next http.Handler) http.Handler {
+	if token == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if queryToken := r.URL.Query().Get("token"); queryToken != "" {
+			if !tokensEqual(queryToken, token) {
+				http.Error(w, "invalid session", http.StatusUnauthorized)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP cannot use Secure.
+				Name:     sessionCookie,
+				Value:    token,
+				Path:     "/",
+				HttpOnly: true,
+				SameSite: http.SameSiteStrictMode,
+			})
+			target := *r.URL
+			query := target.Query()
+			query.Del("token")
+			target.RawQuery = query.Encode()
+			http.Redirect(w, r, target.String(), http.StatusSeeOther) //nolint:gosec // same-origin path, token removed.
+			return
+		}
+		cookie, err := r.Cookie(sessionCookie)
+		if err != nil || !tokensEqual(cookie.Value, token) {
+			http.Error(w, "open the URL printed by the server", http.StatusUnauthorized)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokensEqual(r.FormValue("csrf"), token) {
+			http.Error(w, "invalid CSRF token", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func activeAccount(r *http.Request, accounts []Account) string {
+	cookie, err := r.Cookie(accountCookie)
+	if err == nil {
+		for _, account := range accounts {
+			if account.ID == cookie.Value {
+				return account.ID
+			}
+		}
+	}
+	if len(accounts) == 0 {
+		return ""
+	}
+	return accounts[0].ID
+}
+
+func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
+	view := make([]templates.Account, 0, len(cfg.Accounts))
+	for _, account := range cfg.Accounts {
+		view = append(view, templates.Account{
+			ID:          account.ID,
+			DisplayName: account.DisplayName,
+			Username:    account.Username,
+			LastUsed:    account.LastUsed,
+		})
+	}
+	active := activeAccount(r, cfg.Accounts)
+	renderHTML(r.Context(), w, http.StatusOK, templates.Accounts(view, active, cfg.Token))
+}
+
+func selectAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
+	selected := r.FormValue("account")
+	for _, account := range cfg.Accounts {
+		if account.ID != selected {
+			continue
+		}
+		http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP cannot use Secure.
+			Name:     accountCookie,
+			Value:    account.ID,
+			Path:     "/",
+			HttpOnly: true,
+			SameSite: http.SameSiteStrictMode,
+		})
+		http.Redirect(w, r, "/accounts", http.StatusSeeOther)
+		return
+	}
+	http.Error(w, "unknown account", http.StatusBadRequest)
+}
+
+func renderHTML(ctx context.Context, w http.ResponseWriter, status int, component templ.Component) {
+	var body bytes.Buffer
+	err := component.Render(ctx, &body)
+	if err != nil {
+		http.Error(w, "render error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	if status != http.StatusOK {
+		w.WriteHeader(status)
+	}
+	_, _ = body.WriteTo(w)
 }
 
 func home(w http.ResponseWriter, r *http.Request) {

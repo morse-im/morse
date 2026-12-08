@@ -16,6 +16,7 @@ import (
 )
 
 func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
+	accounts, accountErr := loadUIAccounts()
 	stripMorseEnvironment()
 	logger, closeLogger, err := newWailsLogger(logDir, logLevel)
 	if err != nil {
@@ -23,7 +24,10 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	}
 	defer closeLogger()
 
-	local, err := newLocalServer(addr)
+	if accountErr != nil {
+		logger.Warn().Err(accountErr).Msg("account switcher unavailable")
+	}
+	local, err := newLocalServer(addr, accounts)
 	if err != nil {
 		logger.Error().Err(err).Msg("listen failed")
 		return err
@@ -32,9 +36,9 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 
 	windowURL := local.URL
 	if demo {
-		windowURL += "/demo/live"
+		windowURL = local.URLFor("/demo/live")
 	}
-	logger.Info().Str("version", version).Str("url", windowURL).Msg("MORSE Wails shell listening")
+	logger.Info().Str("version", version).Str("url", local.BaseURL).Msg("MORSE Wails shell listening")
 
 	var window *application.WebviewWindow
 	var windowMu sync.Mutex
@@ -50,7 +54,7 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	if demo {
 		createdWindow.SetTitle("MORSE — Live updates")
 	}
-	configureWailsShell(app, createdWindow, local.URL, miniAppURL, shortcut, logger)
+	configureWailsShell(app, createdWindow, local, miniAppURL, shortcut, logger)
 
 	err = app.Run()
 	if err != nil {
@@ -126,18 +130,18 @@ func watchLocalServer(app *application.App, local *localServer, logger *logging.
 	app.Quit()
 }
 
-func configureWailsShell(app *application.App, window *application.WebviewWindow, localURL, miniAppURL, shortcut string, logger *logging.Logger) {
-	openMiniAppWindow(app, localURL, miniAppURL, logger)
+func configureWailsShell(app *application.App, window *application.WebviewWindow, local *localServer, miniAppURL, shortcut string, logger *logging.Logger) {
+	openMiniAppWindow(app, local, miniAppURL, logger)
 	registeredShortcut := registerWailsShortcut(app, window, logger, shortcut)
 	configureWailsTray(app, window, registeredShortcut)
 }
 
-func openMiniAppWindow(app *application.App, localURL, miniAppURL string, logger *logging.Logger) {
+func openMiniAppWindow(app *application.App, local *localServer, miniAppURL string, logger *logging.Logger) {
 	if miniAppURL == "" {
 		return
 	}
 	if strings.HasPrefix(miniAppURL, "/") {
-		miniAppURL = localURL + miniAppURL
+		miniAppURL = local.URLFor(miniAppURL)
 	} else {
 		parsed, err := url.Parse(miniAppURL)
 		if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {

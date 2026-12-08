@@ -1,0 +1,71 @@
+package templates
+
+// Account is one locally known Telegram account shown in the switcher.
+type Account struct {
+	ID          string
+	DisplayName string
+	Username    string
+	LastUsed    string
+}
+
+templ Accounts(accounts []Account, active, csrf string) {
+	@Layout("Accounts", accountsContent(accounts, active, csrf))
+}
+
+templ accountsContent(accounts []Account, active, csrf string) {
+	<h1>Accounts</h1>
+	<p class="lead">
+		MORSE keeps up to 12 encrypted Telegram sessions in the local archive. Selecting an
+		account changes the active session; it does not reconnect a different Telegram account.
+	</p>
+
+	if len(accounts) == 0 {
+		<section aria-labelledby="empty-heading">
+			<h2 id="empty-heading">No local accounts</h2>
+			<p>
+				Set <code>MORSE_DB_KEY</code> (or <code>MORSE_DB_KEY_FILE</code>) and run
+				<code>morse login</code> first.
+			</p>
+		</section>
+	} else {
+		<section aria-labelledby="switch-heading">
+			<h2 id="switch-heading">Switch account</h2>
+			<p>Active account: <strong>{ active }</strong></p>
+			<form method="post" action="/accounts/select">
+				<input type="hidden" name="csrf" value={ csrf }/>
+				<label for="account-select">Account</label>
+				<select id="account-select" name="account">
+					for _, account := range accounts {
+						<option value={ account.ID }>{ accountLabel(account) }</option>
+					}
+				</select>
+				<button type="submit">Use this account</button>
+			</form>
+
+			<h2>Local accounts</h2>
+			<ul aria-label="Local Telegram accounts">
+				for _, account := range accounts {
+					<li>
+						<strong>{ account.DisplayName }</strong>
+						<span> ({ account.ID })</span>
+						if account.Username != "" {
+							<span> { "@" + account.Username }</span>
+						}
+						if account.LastUsed != "" {
+							<span> — last used { account.LastUsed }</span>
+						}
+					</li>
+				}
+			</ul>
+		</section>
+	}
+
+	<p><a href="/">Back to home</a></p>
+}
+
+func accountLabel(account Account) string {
+	if account.DisplayName == "" {
+		return account.ID
+	}
+	return account.DisplayName + " (" + account.ID + ")"
+}

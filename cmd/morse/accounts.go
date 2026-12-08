@@ -9,7 +9,42 @@ import (
 
 	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
+	"github.com/morse-im/morse/internal/ui"
 )
+
+func loadUIAccounts() ([]ui.Account, error) {
+	key, err := readKey()
+	if err != nil {
+		return nil, err
+	}
+	database, err := openExistingArchive("data/morse.db", key)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = database.Close() }()
+	accounts, err := database.ListAccounts(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ui.Account, 0, len(accounts))
+	for _, account := range accounts {
+		result = append(result, ui.Account{
+			ID:          account.ID,
+			DisplayName: account.DisplayName,
+			Username:    account.Username,
+			LastUsed:    formatLastUsed(account.LastUsedAt),
+		})
+	}
+	return result, nil
+}
+
+func formatLastUsed(value string) string {
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return value
+	}
+	return parsed.Local().Format("2006-01-02 15:04") //nolint:gosmopolitan // user-facing local time.
+}
 
 func openExistingArchive(path string, key []byte) (*store.Store, error) {
 	_, statErr := os.Stat(path)
@@ -69,12 +104,7 @@ func runAccounts(args []string) error {
 		if account.Username != "" {
 			name += " (@" + telegram.SanitizeLine(account.Username) + ")"
 		}
-		lastUsed := account.LastUsedAt
-		parsed, parseErr := time.Parse(time.RFC3339Nano, account.LastUsedAt)
-		if parseErr == nil {
-			lastUsed = parsed.Local().Format("2006-01-02 15:04") //nolint:gosmopolitan // local time is what the user expects here.
-		}
-		fmt.Printf("%s\t%s\tlast used %s\n", telegram.SanitizeLine(account.ID), name, lastUsed)
+		fmt.Printf("%s\t%s\tlast used %s\n", telegram.SanitizeLine(account.ID), name, formatLastUsed(account.LastUsedAt))
 	}
 	return nil
 }
