@@ -130,8 +130,8 @@ func Messages(ctx context.Context, cfg Config, peer string, limit int) ([]Messag
 func messageListItems(response tg.MessagesMessagesClass) []Message {
 	items := messageList(response)
 	messages := make([]Message, 0, len(items))
-	for _, item := range items {
-		message, ok := item.(*tg.Message)
+	for index := len(items) - 1; index >= 0; index-- {
+		message, ok := items[index].(*tg.Message)
 		if !ok {
 			continue
 		}

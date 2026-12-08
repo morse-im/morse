@@ -35,13 +35,17 @@ func TestDialogList(t *testing.T) {
 
 func TestMessageListItems(t *testing.T) {
 	response := &tg.MessagesMessages{Messages: []tg.MessageClass{
+		&tg.Message{ID: 8, Message: "newer", Date: 124},
 		&tg.Message{ID: 7, Message: testHello, Out: true, Date: 123},
 	}}
 	messages := messageListItems(response)
-	if len(messages) != 1 {
-		t.Fatalf("messages = %d, want 1", len(messages))
+	if len(messages) != 2 {
+		t.Fatalf("messages = %d, want 2", len(messages))
 	}
-	if messages[0].ID != 7 || messages[0].Text != "hello" || !messages[0].Out || messages[0].Date.Unix() != 123 {
-		t.Fatalf("message = %#v", messages[0])
+	if messages[0].ID != 7 || messages[0].Text != testHello || !messages[0].Out || messages[0].Date.Unix() != 123 {
+		t.Fatalf("first message = %#v", messages[0])
+	}
+	if messages[1].ID != 8 {
+		t.Fatalf("second message = %#v", messages[1])
 	}
 }
