@@ -1,0 +1,112 @@
+package templates
+
+// Chat is one dialog row in the chat list.
+type Chat struct {
+	Title  string
+	Kind   string
+	Href   string
+	Unread int
+}
+
+// Message is one rendered conversation message.
+type Message struct {
+	ID   int
+	Out  bool
+	Text string
+	Date string
+}
+
+// ChatsView carries all data for the chat list and optional conversation.
+type ChatsView struct {
+	Accounts         []Account
+	Active           string
+	CSRF             string
+	ServiceAvailable bool
+	Chats            []Chat
+	Peer             string
+	PeerTitle        string
+	Messages         []Message
+	Error            string
+}
+
+templ Chats(view ChatsView) {
+	@Layout("Chats", chatsContent(view))
+}
+
+templ chatsContent(view ChatsView) {
+	<h1>Chats</h1>
+	<p class="lead">
+		Read and send messages through the selected local account. Chat titles and message text
+		come from Telegram; they are escaped before rendering.
+	</p>
+
+	if view.Active != "" {
+		<p>Active account: <strong>{ view.Active }</strong></p>
+	}
+	if view.Error != "" {
+		<p role="alert">{ view.Error }</p>
+	}
+	if !view.ServiceAvailable {
+		<p>Set the Telegram API credentials and archive key, then restart the server.</p>
+	} else {
+		<section aria-labelledby="chat-list-heading">
+			<h2 id="chat-list-heading">Recent chats</h2>
+			if len(view.Chats) == 0 {
+				<p>No chats were returned.</p>
+			} else {
+				<ul class="chat-list" aria-label="Recent Telegram chats">
+					for _, chat := range view.Chats {
+						<li>
+							if chat.Href != "" {
+								<a href={ chat.Href }>{ chat.Title }</a>
+							} else {
+								<span>{ chat.Title }</span>
+								<span> (peer not supported yet)</span>
+							}
+							if chat.Unread > 0 {
+								<span> — { chat.Unread } unread</span>
+							}
+						</li>
+					}
+				</ul>
+			}
+		</section>
+
+		if view.Peer != "" {
+			<section aria-labelledby="conversation-heading">
+				<h2 id="conversation-heading">Conversation with { view.PeerTitle }</h2>
+				if len(view.Messages) == 0 {
+					<p>No recent messages.</p>
+				} else {
+					<ol class="message-list" aria-label="Recent messages">
+						for _, message := range view.Messages {
+							<li>
+								<p class="meta">
+									if message.Out {
+										<span>sent</span>
+									} else {
+										<span>received</span>
+									}
+									if message.Date != "" {
+										<span> { message.Date }</span>
+									}
+								</p>
+								<p class="message-text">{ message.Text }</p>
+							</li>
+						}
+					</ol>
+				}
+
+				<form method="post" action="/chats/send">
+					<input type="hidden" name="csrf" value={ view.CSRF }/>
+					<input type="hidden" name="peer" value={ view.Peer }/>
+					<label for="message-text">Message</label>
+					<textarea id="message-text" name="text" rows="4" required></textarea>
+					<button type="submit">Send message</button>
+				</form>
+			</section>
+		}
+	}
+
+	<p><a href="/accounts">Switch account</a></p>
+}

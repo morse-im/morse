@@ -1,0 +1,106 @@
+package main
+
+import (
+	"context"
+	"errors"
+
+	"github.com/morse-im/morse/internal/store"
+	"github.com/morse-im/morse/internal/telegram"
+	"github.com/morse-im/morse/internal/ui"
+)
+
+type chatService struct {
+	credentials
+
+	dbPath string
+}
+
+func newChatService() (*chatService, error) {
+	credentials, err := readCredentials()
+	if err != nil {
+		return nil, err
+	}
+	return &chatService{
+		credentials: credentials,
+		dbPath:      "data/morse.db",
+	}, nil
+}
+
+func (s *chatService) Dialogs(ctx context.Context, accountID string) ([]ui.Chat, error) {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer closeDatabase()
+	dialogs, err := telegram.Dialogs(ctx, s.config(database, accountID), 50)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ui.Chat, 0, len(dialogs))
+	for _, dialog := range dialogs {
+		result = append(result, ui.Chat{
+			Peer:   dialog.Peer,
+			Title:  dialog.Title,
+			Kind:   dialog.Kind,
+			Unread: dialog.Unread,
+		})
+	}
+	return result, nil
+}
+
+func (s *chatService) History(ctx context.Context, accountID, peer string, limit int) ([]ui.Message, error) {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer closeDatabase()
+	messages, err := telegram.Messages(ctx, s.config(database, accountID), peer, limit)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]ui.Message, 0, len(messages))
+	for _, message := range messages {
+		result = append(result, ui.Message{
+			ID:   message.ID,
+			Out:  message.Out,
+			Text: message.Text,
+			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+		})
+	}
+	return result, nil
+}
+
+func (s *chatService) Send(ctx context.Context, accountID, peer, text string) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	err = telegram.SendText(ctx, s.config(database, accountID), peer, text)
+	if err != nil {
+		return err
+	}
+	touchAccount(ctx, database, accountID)
+	return nil
+}
+
+func (s *chatService) open(ctx context.Context) (*store.Store, func(), error) {
+	if s.Key == nil {
+		return nil, nil, errors.New("chat service: archive key is missing")
+	}
+	database, err := openExistingArchiveContext(ctx, s.dbPath, s.Key)
+	if err != nil {
+		return nil, nil, err
+	}
+	return database, func() { _ = database.Close() }, nil
+}
+
+func (s *chatService) config(database *store.Store, accountID string) telegram.Config {
+	return telegram.Config{
+		APIID:      s.APIID,
+		APIHash:    s.APIHash,
+		AccountID:  accountID,
+		Store:      database,
+		AppVersion: version,
+	}
+}

@@ -141,7 +141,7 @@ func newSessionToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }
 
-func newLocalServer(addr string, accounts []ui.Account) (*localServer, error) {
+func newLocalServer(addr string, accounts []ui.Account, chats ui.ChatService) (*localServer, error) {
 	validateErr := validateLoopbackAddr(addr)
 	if validateErr != nil {
 		return nil, validateErr
@@ -163,7 +163,7 @@ func newLocalServer(addr string, accounts []ui.Account) (*localServer, error) {
 		return nil, tokenErr
 	}
 	server := &http.Server{
-		Handler:           ui.NewWithConfig(ui.Config{Token: token, Accounts: accounts}),
+		Handler:           ui.NewWithConfig(ui.Config{Token: token, Accounts: accounts, Chats: chats}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,
@@ -232,11 +232,9 @@ func serve(addr string, openWindow bool, logDir, logLevel string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	accounts, accountErr := loadUIAccounts()
-	if accountErr != nil {
-		logger.Warn().Err(accountErr).Msg("account switcher unavailable")
-	}
-	local, err := newLocalServer(addr, accounts)
+	accounts, chats, accountErr, chatErr := loadUIServices()
+	logUIServiceErrors(logger, accountErr, chatErr)
+	local, err := newLocalServer(addr, accounts, chats)
 	if err != nil {
 		logger.Error().Err(err).Msg("listen failed")
 		return err

@@ -68,7 +68,7 @@ func TestSessionCookieAllowsPage(t *testing.T) {
 func TestAccountSelectionRequiresCSRF(t *testing.T) {
 	handler := NewWithConfig(Config{
 		Token:    testToken,
-		Accounts: []Account{{ID: testAccountID, DisplayName: "Default"}},
+		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 	})
 	form := url.Values{"account": {testAccountID}}
 	request := loopbackRequest(http.MethodPost, "/accounts/select", strings.NewReader(form.Encode()))
@@ -98,7 +98,7 @@ func TestAccountsPage(t *testing.T) {
 	handler := NewWithConfig(Config{
 		Token: testToken,
 		Accounts: []Account{
-			{ID: testAccountID, DisplayName: "Default", Username: "default_user", LastUsed: "2026-12-08 10:00"},
+			{ID: testAccountID, DisplayName: testDisplayName, Username: "default_user", LastUsed: "2026-12-08 10:00"},
 		},
 	})
 	response := withSession(t, handler, "/accounts")

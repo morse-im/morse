@@ -16,7 +16,7 @@ import (
 )
 
 func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut string) error {
-	accounts, accountErr := loadUIAccounts()
+	accounts, chats, accountErr, chatErr := loadUIServices()
 	stripMorseEnvironment()
 	logger, closeLogger, err := newWailsLogger(logDir, logLevel)
 	if err != nil {
@@ -24,10 +24,8 @@ func runWails(addr, logDir, logLevel string, demo bool, miniAppURL, shortcut str
 	}
 	defer closeLogger()
 
-	if accountErr != nil {
-		logger.Warn().Err(accountErr).Msg("account switcher unavailable")
-	}
-	local, err := newLocalServer(addr, accounts)
+	logUIServiceErrors(logger, accountErr, chatErr)
+	local, err := newLocalServer(addr, accounts, chats)
 	if err != nil {
 		logger.Error().Err(err).Msg("listen failed")
 		return err

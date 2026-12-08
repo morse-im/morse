@@ -18,7 +18,7 @@ func TestSanitizedEnvDropsLowercaseMorseSecrets(t *testing.T) {
 }
 
 func TestLocalServerServesHealth(t *testing.T) {
-	server, err := newLocalServer("127.0.0.1:0", nil)
+	server, err := newLocalServer("127.0.0.1:0", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

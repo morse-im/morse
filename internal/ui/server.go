@@ -9,9 +9,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/a-h/templ"
 	"github.com/morse-im/morse/web/static"
@@ -28,11 +30,36 @@ type Account struct {
 	LastUsed    string
 }
 
+// Chat is one dialog shown in the chat list.
+type Chat struct {
+	Peer   string
+	Title  string
+	Kind   string
+	Unread int
+}
+
+// Message is one message shown in a conversation.
+type Message struct {
+	ID   int
+	Out  bool
+	Text string
+	Date string
+}
+
+// ChatService is the Telegram-facing boundary used by the HTML UI. Tests use
+// a fake implementation; production wires the gotd adapter.
+type ChatService interface {
+	Dialogs(ctx context.Context, accountID string) ([]Chat, error)
+	History(ctx context.Context, accountID, peer string, limit int) ([]Message, error)
+	Send(ctx context.Context, accountID, peer, text string) error
+}
+
 // Config controls the local UI. Token is the per-process session token. When
 // it is empty, for example in isolated handler tests, the token check is off.
 type Config struct {
 	Token    string
 	Accounts []Account
+	Chats    ChatService
 }
 
 // New returns the handler used by tests and by callers that do not need a
@@ -52,6 +79,12 @@ func NewWithConfig(cfg Config) http.Handler {
 	})
 	mux.HandleFunc("POST /accounts/select", func(w http.ResponseWriter, r *http.Request) {
 		selectAccount(w, r, cfg)
+	})
+	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
+		chatsPage(w, r, cfg, "")
+	})
+	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
+		sendChatMessage(w, r, cfg)
 	})
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
@@ -135,17 +168,8 @@ func activeAccount(r *http.Request, accounts []Account) string {
 }
 
 func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
-	view := make([]templates.Account, 0, len(cfg.Accounts))
-	for _, account := range cfg.Accounts {
-		view = append(view, templates.Account{
-			ID:          account.ID,
-			DisplayName: account.DisplayName,
-			Username:    account.Username,
-			LastUsed:    account.LastUsed,
-		})
-	}
 	active := activeAccount(r, cfg.Accounts)
-	renderHTML(r.Context(), w, http.StatusOK, templates.Accounts(view, active, cfg.Token))
+	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token))
 }
 
 func selectAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -167,7 +191,7 @@ func selectAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
 	http.Error(w, "unknown account", http.StatusBadRequest)
 }
 
-func renderHTML(ctx context.Context, w http.ResponseWriter, status int, component templ.Component) {
+func renderHTML(ctx context.Context, w http.ResponseWriter, component templ.Component) {
 	var body bytes.Buffer
 	err := component.Render(ctx, &body)
 	if err != nil {
@@ -176,10 +200,121 @@ func renderHTML(ctx context.Context, w http.ResponseWriter, status int, componen
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	if status != http.StatusOK {
-		w.WriteHeader(status)
-	}
 	_, _ = body.WriteTo(w)
+}
+
+func accountViews(accounts []Account) []templates.Account {
+	view := make([]templates.Account, 0, len(accounts))
+	for _, account := range accounts {
+		view = append(view, templates.Account{
+			ID:          account.ID,
+			DisplayName: account.DisplayName,
+			Username:    account.Username,
+			LastUsed:    account.LastUsed,
+		})
+	}
+	return view
+}
+
+func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message string) {
+	active := activeAccount(r, cfg.Accounts)
+	view := templates.ChatsView{
+		Accounts:         accountViews(cfg.Accounts),
+		Active:           active,
+		CSRF:             cfg.Token,
+		ServiceAvailable: cfg.Chats != nil,
+		Error:            message,
+	}
+	if cfg.Chats == nil {
+		view.Error = "Chat service is unavailable. Set MORSE_API_ID, MORSE_API_HASH and the archive key, then restart."
+		renderHTML(r.Context(), w, templates.Chats(view))
+		return
+	}
+	if active == "" {
+		view.Error = "No local account is selected. Sign in with morse login first."
+		renderHTML(r.Context(), w, templates.Chats(view))
+		return
+	}
+	dialogs, err := cfg.Chats.Dialogs(r.Context(), active)
+	if err != nil {
+		view.Error = "Could not load chats. Check the network and the account session."
+		renderHTML(r.Context(), w, templates.Chats(view))
+		return
+	}
+	view.Chats = chatRows(dialogs)
+	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
+	if peer != "" {
+		loadConversation(r.Context(), &view, cfg, active, peer, dialogs)
+	}
+	renderHTML(r.Context(), w, templates.Chats(view))
+}
+
+func chatRows(dialogs []Chat) []templates.Chat {
+	rows := make([]templates.Chat, 0, len(dialogs))
+	for _, dialog := range dialogs {
+		href := ""
+		if dialog.Peer != "" {
+			href = "/chats?peer=" + url.QueryEscape(dialog.Peer)
+		}
+		rows = append(rows, templates.Chat{
+			Title: dialog.Title, Kind: dialog.Kind, Unread: dialog.Unread, Href: href,
+		})
+	}
+	return rows
+}
+
+func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, dialogs []Chat) {
+	view.Peer = peer
+	view.PeerTitle = peer
+	for _, dialog := range dialogs {
+		if dialog.Peer == peer {
+			view.PeerTitle = dialog.Title
+			break
+		}
+	}
+	messages, err := cfg.Chats.History(ctx, active, peer, 50)
+	if err != nil {
+		view.Error = "Could not load this conversation. Check the peer and the account session."
+		return
+	}
+	view.Messages = make([]templates.Message, 0, len(messages))
+	for _, item := range messages {
+		view.Messages = append(view.Messages, templates.Message{
+			ID: item.ID, Out: item.Out, Text: item.Text, Date: item.Date,
+		})
+	}
+}
+
+func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
+	if cfg.Chats == nil {
+		http.Error(w, "chat service is unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	active := activeAccount(r, cfg.Accounts)
+	if active == "" {
+		http.Error(w, "no account is selected", http.StatusBadRequest)
+		return
+	}
+	peer := strings.TrimSpace(r.FormValue("peer"))
+	text := r.FormValue("text")
+	if peer == "" {
+		http.Error(w, "peer is required", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(text) == "" {
+		http.Error(w, "message text is required", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(text) > 4096 {
+		http.Error(w, "message is longer than 4096 characters", http.StatusBadRequest)
+		return
+	}
+	err := cfg.Chats.Send(r.Context(), active, peer, text)
+	if err != nil {
+		chatsPage(w, r, cfg, "Message was not sent. Check the network and the account session.")
+		return
+	}
+	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer), http.StatusSeeOther)
 }
 
 func home(w http.ResponseWriter, r *http.Request) {

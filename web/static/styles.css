@@ -53,6 +53,11 @@ body {
 	background: var(--surface);
 }
 
+.message-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .site-nav {
 	padding: 0.5rem 1rem;
 	background: var(--surface);

@@ -63,5 +63,9 @@ func readKey() ([]byte, error) {
 }
 
 func openArchive(path string, key []byte) (*store.Store, error) {
-	return store.Open(context.Background(), store.Config{Path: path, Key: key})
+	return openArchiveContext(context.Background(), path, key)
+}
+
+func openArchiveContext(ctx context.Context, path string, key []byte) (*store.Store, error) {
+	return store.Open(ctx, store.Config{Path: path, Key: key})
 }

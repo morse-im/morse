@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/morse-im/morse/internal/logging"
 	"github.com/morse-im/morse/internal/store"
 	"github.com/morse-im/morse/internal/telegram"
 	"github.com/morse-im/morse/internal/ui"
@@ -38,6 +39,22 @@ func loadUIAccounts() ([]ui.Account, error) {
 	return result, nil
 }
 
+//nolint:ireturn // the UI boundary is deliberately an interface.
+func loadUIServices() ([]ui.Account, ui.ChatService, error, error) {
+	accounts, accountErr := loadUIAccounts()
+	chats, chatErr := newChatService()
+	return accounts, chats, accountErr, chatErr
+}
+
+func logUIServiceErrors(logger *logging.Logger, accountErr, chatErr error) {
+	if accountErr != nil {
+		logger.Warn().Err(accountErr).Msg("account switcher unavailable")
+	}
+	if chatErr != nil {
+		logger.Warn().Err(chatErr).Msg("chat service unavailable")
+	}
+}
+
 func formatLastUsed(value string) string {
 	parsed, err := time.Parse(time.RFC3339Nano, value)
 	if err != nil {
@@ -47,11 +64,15 @@ func formatLastUsed(value string) string {
 }
 
 func openExistingArchive(path string, key []byte) (*store.Store, error) {
+	return openExistingArchiveContext(context.Background(), path, key)
+}
+
+func openExistingArchiveContext(ctx context.Context, path string, key []byte) (*store.Store, error) {
 	_, statErr := os.Stat(path)
 	if statErr != nil {
 		return nil, fmt.Errorf("archive %s is not available: %w", path, statErr)
 	}
-	return openArchive(path, key)
+	return openArchiveContext(ctx, path, key)
 }
 
 func touchAccount(ctx context.Context, database *store.Store, accountID string) {
