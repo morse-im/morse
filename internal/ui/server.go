@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -13,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -53,6 +55,7 @@ type ChatService interface {
 	Dialogs(ctx context.Context, accountID string) ([]Chat, error)
 	History(ctx context.Context, accountID, peer string, limit int) ([]Message, error)
 	Send(ctx context.Context, accountID, peer, text string) error
+	Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, Message)) error
 }
 
 // Config controls the local UI. Token is the per-process session token. When
@@ -282,16 +285,12 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 		return
 	}
 	view.Messages = make([]templates.Message, 0, len(messages))
-	lastID := 0
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
 			ID: item.ID, Out: item.Out, Text: item.Text, Date: item.Date,
 		})
-		if item.ID > lastID {
-			lastID = item.ID
-		}
 	}
-	view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer) + "&since=" + strconv.Itoa(lastID)
+	view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer)
 }
 
 func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -350,8 +349,6 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "streaming is unavailable", http.StatusInternalServerError)
 		return
 	}
-	since, _ := strconv.Atoi(r.URL.Query().Get("since"))
-	lastID := since
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
@@ -359,27 +356,15 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	_, _ = fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-r.Context().Done():
-			return
-		case <-ticker.C:
-			messages, err := cfg.Chats.History(r.Context(), active, peer, 50)
-			if err != nil {
-				_, _ = fmt.Fprint(w, ": retry\n\n")
-				flusher.Flush()
-				continue
-			}
-			for _, message := range messages {
-				if message.ID <= lastID {
-					continue
-				}
-				writeChatEvent(r.Context(), w, flusher, message)
-				lastID = message.ID
-			}
-		}
+	var writeMu sync.Mutex
+	err := cfg.Chats.Watch(r.Context(), active, peer, func(ctx context.Context, message Message) {
+		writeMu.Lock()
+		defer writeMu.Unlock()
+		writeChatEvent(ctx, w, flusher, message)
+	})
+	if err != nil && !errors.Is(err, context.Canceled) {
+		_, _ = fmt.Fprint(w, ": stream-error\n\n")
+		flusher.Flush()
 	}
 }
 

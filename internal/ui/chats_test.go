@@ -17,10 +17,11 @@ const (
 )
 
 type fakeChatService struct {
-	dialogs  []Chat
-	messages []Message
-	sentPeer string
-	sentText string
+	dialogs      []Chat
+	messages     []Message
+	sentPeer     string
+	sentText     string
+	watchMessage *Message
 }
 
 func (f *fakeChatService) Dialogs(_ context.Context, _ string) ([]Chat, error) {
@@ -34,6 +35,13 @@ func (f *fakeChatService) History(_ context.Context, _, _ string, _ int) ([]Mess
 func (f *fakeChatService) Send(_ context.Context, _, peer, text string) error {
 	f.sentPeer = peer
 	f.sentText = text
+	return nil
+}
+
+func (f *fakeChatService) Watch(ctx context.Context, _, _ string, deliver func(context.Context, Message)) error {
+	if f.watchMessage != nil {
+		deliver(ctx, *f.watchMessage)
+	}
 	return nil
 }
 
@@ -58,6 +66,32 @@ func TestChatsPage(t *testing.T) {
 	}
 }
 
+func TestChatEventsStream(t *testing.T) {
+	service := &fakeChatService{watchMessage: &Message{ID: 9, Text: "live update", Date: "12:30"}}
+	handler := NewWithConfig(Config{
+		Token:    testToken,
+		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
+		Chats:    service,
+	})
+	response := withSession(t, handler, "/chats/events?peer=%40team")
+	body, _ := io.ReadAll(response.Body)
+	if response.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
+	}
+	if !strings.Contains(string(body), "live update") || !strings.Contains(string(body), "data: ") {
+		t.Fatalf("stream body = %q", body)
+	}
+}
+
+func TestWriteChatEvent(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeChatEvent(context.Background(), recorder, recorder, Message{ID: 9, Text: "live", Date: "12:30"})
+	body := recorder.Body.String()
+	if !strings.Contains(body, "data: ") || !strings.Contains(body, "live") || !strings.Contains(body, "received") {
+		t.Fatalf("event body = %q", body)
+	}
+}
+
 func TestConversationPage(t *testing.T) {
 	service := &fakeChatService{
 		dialogs:  []Chat{{Peer: testPeer, Title: testChatTitle}},
@@ -73,7 +107,7 @@ func TestConversationPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "since=7", "role=\"log\""} {
+	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "role=\"log\""} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}

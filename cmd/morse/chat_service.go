@@ -70,6 +70,22 @@ func (s *chatService) History(ctx context.Context, accountID, peer string, limit
 	return result, nil
 }
 
+func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, ui.Message)) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	return telegram.WatchPeer(ctx, s.config(database, accountID), peer, func(ctx context.Context, message telegram.Message) {
+		deliver(ctx, ui.Message{
+			ID:   message.ID,
+			Out:  message.Out,
+			Text: message.Text,
+			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+		})
+	})
+}
+
 func (s *chatService) Send(ctx context.Context, accountID, peer, text string) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
