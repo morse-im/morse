@@ -15,6 +15,7 @@ import (
 // Dialog is one Telegram dialog with a peer reference usable by the CLI and
 // the local UI. Peer is empty when the current resolver cannot address it.
 type Dialog struct {
+	Cursor string
 	ID     int64
 	Peer   string
 	Title  string
@@ -32,19 +33,28 @@ type Message struct {
 
 // Dialogs returns recent dialogs for an authenticated account.
 func Dialogs(ctx context.Context, cfg Config, limit int) ([]Dialog, error) {
+	return DialogsAfter(ctx, cfg, limit, "")
+}
+
+// DialogsAfter continues from the last row's cursor, or starts with pinned dialogs.
+func DialogsAfter(ctx context.Context, cfg Config, limit int, after string) ([]Dialog, error) {
 	if limit < 1 || limit > 100 {
 		return nil, errors.New("telegram: chats limit must be between 1 and 100")
 	}
 	var result []Dialog
 	err := Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
-		response, err := client.MessagesGetDialogs(ctx, &tg.MessagesGetDialogsRequest{
-			OffsetPeer: &tg.InputPeerEmpty{},
-			Limit:      limit,
-		})
+		req, err := dialogRequest(ctx, client, cfg, limit, after)
+		if err != nil {
+			return err
+		}
+		response, err := client.MessagesGetDialogs(ctx, req)
 		if err != nil {
 			return fmt.Errorf("telegram: request dialogs: %w", err)
 		}
 		result, err = storedDialogs(ctx, cfg, response)
+		if n := len(result); n > 0 && result[n-1].Cursor == after && after != "" {
+			result[n-1].Cursor = ""
+		}
 		return err
 	})
 	if err != nil {
@@ -91,6 +101,9 @@ func (hashes peerHashes) dialogs(response tg.MessagesDialogsClass) []Dialog {
 			Kind:   key.kind,
 			Unread: dialog.UnreadCount,
 		})
+	}
+	if len(result) > 0 {
+		result[len(result)-1].Cursor = nextDialogCursor(response, peers)
 	}
 	return result
 }

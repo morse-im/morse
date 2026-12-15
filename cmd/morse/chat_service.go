@@ -34,13 +34,20 @@ func newChatService() (*chatService, error) {
 }
 
 func (s *chatService) Dialogs(ctx context.Context, accountID string) ([]ui.Chat, error) {
+	return s.MoreDialogs(ctx, accountID, "")
+}
+
+func (s *chatService) MoreDialogs(ctx context.Context, accountID, after string) ([]ui.Chat, error) {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer closeDatabase()
-	dialogs, err := telegram.Dialogs(ctx, s.config(database, accountID), 50)
+	dialogs, err := telegram.DialogsAfter(ctx, s.config(database, accountID), 50, after)
 	if err != nil {
+		if after != "" {
+			return nil, err
+		}
 		archived, archiveErr := database.ArchivedChats(ctx, accountID)
 		if archiveErr != nil || len(archived) == 0 {
 			return nil, err
@@ -51,6 +58,7 @@ func (s *chatService) Dialogs(ctx context.Context, accountID string) ([]ui.Chat,
 	result := make([]ui.Chat, 0, len(dialogs))
 	for _, dialog := range dialogs {
 		result = append(result, ui.Chat{
+			Cursor: dialog.Cursor,
 			Peer:   dialog.Peer,
 			Title:  dialog.Title,
 			Kind:   dialog.Kind,
@@ -172,6 +180,9 @@ func chatRecords(dialogs []telegram.Dialog) []store.ChatRecord {
 	records := make([]store.ChatRecord, 0, len(dialogs))
 	now := time.Now()
 	for _, dialog := range dialogs {
+		if dialog.Peer == "" {
+			continue
+		}
 		records = append(records, store.ChatRecord{
 			Peer: dialog.Peer, Title: dialog.Title, Kind: dialog.Kind,
 			Unread: dialog.Unread, UpdatedAt: now,
