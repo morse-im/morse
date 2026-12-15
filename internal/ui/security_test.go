@@ -89,8 +89,8 @@ func TestAccountSelectionRequiresCSRF(t *testing.T) {
 	if response.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusSeeOther)
 	}
-	if response.Header().Get("Location") != "/accounts" {
-		t.Fatalf("location = %q, want /accounts", response.Header().Get("Location"))
+	if response.Header().Get("Location") != "/chats" {
+		t.Fatalf("location = %q, want /chats", response.Header().Get("Location"))
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,6 +48,7 @@ type Message struct {
 	Out  bool
 	Text string
 	Date string
+	Day  string
 }
 
 // AccountRemover removes a local account and its session metadata.
@@ -83,28 +85,26 @@ func New() http.Handler {
 // NewWithConfig returns the application handler used by the browser and Wails
 // shells.
 func NewWithConfig(cfg Config) http.Handler {
+	cfg.Accounts = slices.Clone(cfg.Accounts)
+	reg := &accountRegistry{cfg: cfg, streams: make(map[*accountStream]struct{})}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", home)
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /accounts", func(w http.ResponseWriter, r *http.Request) {
-		accountsPage(w, r, cfg)
+		accountsPage(w, r, reg.snapshot())
 	})
 	mux.HandleFunc("POST /accounts/select", func(w http.ResponseWriter, r *http.Request) {
-		selectAccount(w, r, cfg)
+		selectAccount(w, r, reg.snapshot())
 	})
-	mux.HandleFunc("POST /accounts/remove", func(w http.ResponseWriter, r *http.Request) {
-		removeAccount(w, r, cfg)
-	})
+	mux.HandleFunc("POST /accounts/remove", reg.removeAccount)
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
-		chatsPage(w, r, cfg, "")
+		chatsPage(w, r, reg.snapshot(), "")
 	})
-	mux.HandleFunc("GET /chats/conversation", func(w http.ResponseWriter, r *http.Request) { conversationFragment(w, r, cfg) })
+	mux.HandleFunc("GET /chats/conversation", func(w http.ResponseWriter, r *http.Request) { conversationFragment(w, r, reg.snapshot()) })
 	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
-		sendChatMessage(w, r, cfg)
+		sendChatMessage(w, r, reg.snapshot())
 	})
-	mux.HandleFunc("GET /chats/events", func(w http.ResponseWriter, r *http.Request) {
-		chatEvents(w, r, cfg)
-	})
+	mux.HandleFunc("GET /chats/events", reg.events)
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
 	mux.HandleFunc("GET /{path...}", notFound)
@@ -171,6 +171,54 @@ func requireSession(token string, next http.Handler) http.Handler {
 	})
 }
 
+type accountStream struct {
+	account string
+	cancel  context.CancelFunc
+}
+
+type accountRegistry struct {
+	mu       sync.Mutex
+	removeMu sync.Mutex
+	cfg      Config
+	streams  map[*accountStream]struct{}
+}
+
+func (reg *accountRegistry) snapshot() Config {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	return reg.cfg
+}
+
+func (reg *accountRegistry) events(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithCancel(r.Context())
+	r = r.WithContext(ctx)
+	// Register and snapshot together so removal cannot miss a new stream.
+	reg.mu.Lock()
+	cfg := reg.cfg
+	stream := &accountStream{account: activeAccount(r, cfg.Accounts), cancel: cancel}
+	reg.streams[stream] = struct{}{}
+	reg.mu.Unlock()
+	defer func() {
+		cancel()
+		reg.mu.Lock()
+		delete(reg.streams, stream)
+		reg.mu.Unlock()
+	}()
+	chatEvents(w, r, cfg)
+}
+
+func (reg *accountRegistry) forget(id string) {
+	reg.mu.Lock()
+	defer reg.mu.Unlock()
+	for stream := range reg.streams {
+		if stream.account == id {
+			stream.cancel()
+		}
+	}
+	// Published slices are immutable while earlier requests finish.
+	reg.cfg.Accounts = slices.DeleteFunc(slices.Clone(reg.cfg.Accounts), func(account Account) bool { return account.ID == id })
+}
+
 func activeAccount(r *http.Request, accounts []Account) string {
 	cookie, err := r.Cookie(accountCookie)
 	if err == nil {
@@ -191,7 +239,10 @@ func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
 	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token))
 }
 
-func removeAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
+func (reg *accountRegistry) removeAccount(w http.ResponseWriter, r *http.Request) {
+	reg.removeMu.Lock()
+	defer reg.removeMu.Unlock()
+	cfg := reg.snapshot()
 	if cfg.Remover == nil {
 		http.Error(w, "account removal is unavailable", http.StatusServiceUnavailable)
 		return
@@ -201,7 +252,11 @@ func removeAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "no active account", http.StatusBadRequest)
 		return
 	}
-	if r.FormValue("confirm") != "yes" {
+	if r.PostFormValue("account") != active {
+		http.Error(w, "Account changed. Reopen accounts.", http.StatusConflict)
+		return
+	}
+	if r.PostFormValue("confirm") != "yes" {
 		http.Error(w, "confirmation is required", http.StatusBadRequest)
 		return
 	}
@@ -210,6 +265,7 @@ func removeAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "could not remove the local account", http.StatusInternalServerError)
 		return
 	}
+	reg.forget(active)
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP cannot use Secure.
 		Name: accountCookie, Value: "", Path: "/", MaxAge: -1,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode,
@@ -230,7 +286,7 @@ func selectAccount(w http.ResponseWriter, r *http.Request, cfg Config) {
 			HttpOnly: true,
 			SameSite: http.SameSiteStrictMode,
 		})
-		http.Redirect(w, r, "/accounts", http.StatusSeeOther)
+		http.Redirect(w, r, "/chats", http.StatusSeeOther)
 		return
 	}
 	http.Error(w, "unknown account", http.StatusBadRequest)
@@ -397,6 +453,7 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 			Out:      item.Out,
 			Text:     item.Text,
 			Date:     item.Date,
+			Day:      item.Day,
 			ReplyURL: replyURL(peer, item.ID),
 		})
 	}
@@ -495,11 +552,17 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	flusher.Flush()
 
 	var writeMu sync.Mutex
+	closed := false
 	err := cfg.Chats.Watch(r.Context(), active, peer, func(ctx context.Context, message Message) {
 		writeMu.Lock()
 		defer writeMu.Unlock()
-		writeChatEvent(ctx, w, flusher, message, peer)
+		if !closed && r.Context().Err() == nil {
+			writeChatEvent(ctx, w, flusher, message, peer)
+		}
 	})
+	writeMu.Lock()
+	defer writeMu.Unlock()
+	closed = true
 	if err != nil && !errors.Is(err, context.Canceled) {
 		_, _ = fmt.Fprint(w, ": stream-error\n\n")
 		flusher.Flush()
@@ -513,6 +576,7 @@ func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, mess
 		Out:      message.Out,
 		Text:     message.Text,
 		Date:     message.Date,
+		Day:      message.Day,
 		ReplyURL: replyURL(peer, message.ID),
 	}).Render(ctx, &body)
 	if err != nil {

@@ -15,8 +15,8 @@ templ Accounts(accounts []Account, active, csrf string) {
 templ accountsContent(accounts []Account, active, csrf string) {
 	<h1>Accounts</h1>
 	<p class="lead">
-		MORSE keeps up to 12 encrypted Telegram sessions in the local archive. Selecting an
-		account changes the active session; it does not reconnect a different Telegram account.
+		MORSE keeps up to 12 encrypted Telegram sessions in the local archive. Select an
+		account to open its chats.
 	</p>
 
 	if len(accounts) == 0 {
@@ -36,7 +36,7 @@ templ accountsContent(accounts []Account, active, csrf string) {
 				<label for="account-select">Account</label>
 				<select id="account-select" name="account">
 					for _, account := range accounts {
-						<option value={ account.ID }>{ accountLabel(account) }</option>
+						<option value={ account.ID } selected?={ account.ID == active }>{ accountLabel(account) }</option>
 					}
 				</select>
 				<button type="submit">Use this account</button>
