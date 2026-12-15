@@ -57,7 +57,7 @@ func assertOggSamples(t *testing.T, data []byte, want int) {
 	}
 	defer decoder.Close()
 
-	total := 0
+	var pcm []int16
 	for {
 		packet, err := reader.ReadAudioPacket()
 		if errors.Is(err, io.EOF) {
@@ -70,9 +70,17 @@ func assertOggSamples(t *testing.T, data []byte, want int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		total += len(samples)
+		pcm = append(pcm, samples...)
 	}
-	if total != want {
-		t.Fatalf("decoded %d samples, want %d", total, want)
+	start := int(reader.Head.PreSkip)
+	if len(pcm) < start+want {
+		t.Fatalf("only %d playable samples after pre-skip, want %d", len(pcm)-start, want)
+	}
+	var energy int64
+	for _, sample := range pcm[start+want-120 : start+want] {
+		energy += int64(sample) * int64(sample)
+	}
+	if energy < 120*100*100 {
+		t.Fatal("end of test tone is silent")
 	}
 }

@@ -18,6 +18,7 @@ type OggWriter struct {
 	encoder *Encoder
 	pages   *ogg.PageWriter
 	granule uint64
+	preSkip uint64
 	closed  bool
 	eos     bool
 }
@@ -66,7 +67,7 @@ func NewOggWriter(w io.Writer, bitrate int) (*OggWriter, error) {
 		_ = encoder.Close()
 		return nil, fmt.Errorf("voice: write opus tags: %w", err)
 	}
-	return &OggWriter{encoder: encoder, pages: pages, granule: uint64(preSkip)}, nil
+	return &OggWriter{encoder: encoder, pages: pages, preSkip: uint64(preSkip)}, nil
 }
 
 // WritePCM encodes one frame and appends it to the Ogg stream.
@@ -82,12 +83,26 @@ func (w *OggWriter) WritePCM(pcm []int16, eos bool) error {
 		return err
 	}
 	nextGranule := w.granule + FrameSize
-	err = w.pages.WritePacket(packet, nextGranule, eos)
+	err = w.pages.WritePacket(packet, nextGranule, eos && w.preSkip == 0)
 	if err != nil {
 		return fmt.Errorf("voice: write opus packet: %w", err)
 	}
 	w.granule = nextGranule
 	if eos {
+		// Encode silence to drain the delayed input. EOS trims the padded tail.
+		for remaining := w.preSkip; remaining > 0; {
+			packet, err = w.encoder.Encode(make([]int16, FrameSize))
+			if err != nil {
+				return err
+			}
+			count := min(remaining, uint64(FrameSize))
+			remaining -= count
+			w.granule += count
+			err = w.pages.WritePacket(packet, w.granule, remaining == 0)
+			if err != nil {
+				return fmt.Errorf("voice: drain opus: %w", err)
+			}
+		}
 		w.eos = true
 	}
 	return nil
