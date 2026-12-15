@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/morse-im/morse/internal/store"
@@ -13,7 +14,12 @@ import (
 type chatService struct {
 	credentials
 
-	dbPath string
+	dbPath  string
+	mu      sync.Mutex
+	archive *store.Store
+	pool    telegram.Pool
+	closed  bool
+	active  sync.WaitGroup
 }
 
 func newChatService() (*chatService, error) {
@@ -64,7 +70,12 @@ func (s *chatService) RemoveAccount(ctx context.Context, accountID string) error
 		return err
 	}
 	defer closeDatabase()
-	return database.RemoveAccount(ctx, accountID)
+	s.pool.Forget(accountID)
+	err = database.RemoveAccount(ctx, accountID)
+	if err != nil {
+		s.pool.Restore(accountID)
+	}
+	return err
 }
 
 func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, ui.Message)) error {
@@ -78,7 +89,8 @@ func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver
 			ID:   message.ID,
 			Out:  message.Out,
 			Text: message.Text,
-			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
+			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
 	})
 }
@@ -93,6 +105,21 @@ func (s *chatService) Send(ctx context.Context, accountID, peer, text string) er
 
 func (s *chatService) Reply(ctx context.Context, accountID, peer, text string, replyToID int) error {
 	return s.send(ctx, accountID, peer, text, replyToID)
+}
+
+func (s *chatService) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	s.pool.Close()
+	s.active.Wait()
+	if s.archive != nil {
+		return s.archive.Close()
+	}
+	return nil
 }
 
 func (s *chatService) send(ctx context.Context, accountID, peer, text string, replyToID int) error {
@@ -134,7 +161,8 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 			ID:   message.ID,
 			Out:  message.Out,
 			Text: message.Text,
-			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
+			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
 	}
 	return result, nil
@@ -177,25 +205,36 @@ func archivedUIMessages(messages []store.MessageRecord) []ui.Message {
 	for _, message := range messages {
 		result = append(result, ui.Message{
 			ID: message.ID, Out: message.Out, Text: message.Text,
-			Date: message.Date.Local().Format("15:04"), //nolint:gosmopolitan // user-facing local time.
+			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
+			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
 	}
 	return result
 }
 
 func (s *chatService) open(ctx context.Context) (*store.Store, func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil, nil, errors.New("chat service: closed")
+	}
 	if s.Key == nil {
 		return nil, nil, errors.New("chat service: archive key is missing")
 	}
-	database, err := openExistingArchiveContext(ctx, s.dbPath, s.Key)
-	if err != nil {
-		return nil, nil, err
+	if s.archive == nil {
+		database, err := openExistingArchiveContext(ctx, s.dbPath, s.Key)
+		if err != nil {
+			return nil, nil, err
+		}
+		s.archive = database
 	}
-	return database, func() { _ = database.Close() }, nil
+	s.active.Add(1)
+	return s.archive, s.active.Done, nil
 }
 
 func (s *chatService) config(database *store.Store, accountID string) telegram.Config {
 	return telegram.Config{
+		Pool:       &s.pool,
 		APIID:      s.APIID,
 		APIHash:    s.APIHash,
 		AccountID:  accountID,

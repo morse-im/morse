@@ -21,6 +21,7 @@ import (
 
 // Config describes one Telegram account.
 type Config struct {
+	Pool       *Pool
 	APIID      int
 	APIHash    string
 	AccountID  string
@@ -99,6 +100,13 @@ func Login(ctx context.Context, cfg Config, prompter Prompter) (*Account, error)
 func Run(ctx context.Context, cfg Config, fn func(context.Context, *tg.Client, *tg.User) error) error {
 	if fn == nil {
 		return errors.New("telegram: callback is required")
+	}
+	if cfg.Pool != nil {
+		c, err := cfg.Pool.acquire(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		return c.run(ctx, fn)
 	}
 	if cfg.Store == nil {
 		return errors.New("telegram: encrypted store is required")

@@ -2,61 +2,35 @@ package telegram
 
 import (
 	"context"
-	"sync"
 	"time"
 
-	"github.com/gotd/td/telegram"
 	"github.com/gotd/td/tg"
 )
 
 // WatchPeer calls deliver for new messages in the selected peer until ctx is
 // canceled. The peer is resolved before updates are accepted.
 func WatchPeer(ctx context.Context, cfg Config, peer string, deliver func(context.Context, Message)) error {
-	var targetMu sync.RWMutex
-	var target peerKey
-	handler := telegram.UpdateHandlerFunc(func(ctx context.Context, update tg.UpdatesClass) error {
-		targetMu.RLock()
-		wanted := target
-		targetMu.RUnlock()
-		if wanted.kind == "" {
-			return nil
-		}
-		for _, message := range updateMessages(update) {
-			if dialogPeerKey(message.PeerID) != wanted {
-				continue
-			}
-			deliver(ctx, Message{
-				ID:   message.ID,
-				Out:  message.Out,
-				Text: message.Message,
-				Date: messageDate(message.Date),
-			})
-		}
-		return nil
-	})
-	client, err := newClient(cfg, handler)
+	if cfg.Pool == nil {
+		cfg.Pool = &Pool{}
+		defer cfg.Pool.Close()
+	}
+	c, err := cfg.Pool.acquire(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	return client.Run(ctx, func(ctx context.Context) error {
-		self, err := client.Self(ctx)
+	return c.run(ctx, func(ctx context.Context, api *tg.Client, self *tg.User) error {
+		input, err := resolvePeer(ctx, api, peer, cfg)
 		if err != nil {
 			return err
 		}
-		input, err := resolvePeer(ctx, client.API(), peer)
-		if err != nil {
-			return err
-		}
-		targetMu.Lock()
-		target = inputPeerKey(input, self.ID)
-		targetMu.Unlock()
-		<-ctx.Done()
-		return ctx.Err()
+		return c.listen(ctx, inputPeerKey(input, self.ID), deliver)
 	})
 }
 
 func updateMessages(update tg.UpdatesClass) []*tg.Message {
 	switch value := update.(type) {
+	case *tg.UpdateShort:
+		return collectMessages([]tg.UpdateClass{value.Update})
 	case *tg.Updates:
 		return collectMessages(value.Updates)
 	case *tg.UpdatesCombined:

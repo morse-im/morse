@@ -184,7 +184,11 @@ func newLocalServer(addr string, accounts []ui.Account, chats ui.ChatService) (*
 		closeFn: func() error {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			return server.Shutdown(shutdownCtx)
+			var closeErr error
+			if closer, ok := chats.(io.Closer); ok {
+				closeErr = closer.Close()
+			}
+			return errors.Join(closeErr, server.Shutdown(shutdownCtx))
 		},
 	}, nil
 }
