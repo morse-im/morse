@@ -95,6 +95,95 @@ func TestRemoveAccount(t *testing.T) {
 	}
 }
 
+func TestRemoveAccountArchive(t *testing.T) {
+	ctx := t.Context()
+	database, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: testKey(0x35)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+
+	ids := []string{"acct_1", "acct_10", "acct-1", "ACCT_1"}
+	for _, id := range ids {
+		seedAccountArchive(t, database, id)
+	}
+	err = database.RemoveAccount(ctx, ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkAccountArchive(t, database, ids[0], 0)
+	for _, id := range ids[1:] {
+		checkAccountArchive(t, database, id, 1)
+	}
+}
+
+func TestRemoveAccountRollback(t *testing.T) {
+	ctx := t.Context()
+	database, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "morse.db"), Key: testKey(0x36)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+	const id = "rollback"
+	seedAccountArchive(t, database, id)
+	_, err = database.db.ExecContext(ctx, `CREATE TRIGGER block_peer_delete BEFORE DELETE ON settings
+		BEGIN SELECT RAISE(ABORT, 'blocked peer deletion'); END`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.RemoveAccount(ctx, id)
+	if err == nil {
+		t.Fatal("removal succeeded despite blocked peer deletion")
+	}
+	checkAccountArchive(t, database, id, 1)
+}
+
+func seedAccountArchive(t *testing.T, database *Store, id string) {
+	t.Helper()
+	ctx := t.Context()
+	err := database.UpsertAccount(ctx, Account{ID: id, DisplayName: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveSession(ctx, id, []byte(id))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveChats(ctx, id, []ChatRecord{{Peer: "user:1", Title: id, Kind: "user"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = database.SaveMessages(ctx, id, "user:1", []MessageRecord{{ID: 1, Text: id}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, peer := range []string{"user:1", "channel:2"} {
+		err = database.SetSetting(ctx, "telegram.peer:"+id+":"+peer, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func checkAccountArchive(t *testing.T, database *Store, id string, want int) {
+	t.Helper()
+	var account, session, chats, messages, peers int
+	err := database.db.QueryRowContext(t.Context(), `SELECT
+		(SELECT count(*) FROM accounts WHERE account_id = ?1),
+		(SELECT count(*) FROM sessions WHERE account_id = ?1),
+		(SELECT count(*) FROM archived_chats WHERE account_id = ?1),
+		(SELECT count(*) FROM archived_messages WHERE account_id = ?1),
+		(SELECT count(*) FROM settings WHERE key IN (?2, ?3))`,
+		id, "telegram.peer:"+id+":user:1", "telegram.peer:"+id+":channel:2").Scan(&account, &session, &chats, &messages, &peers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if account != want || session != want || chats != want || messages != want || peers != 2*want {
+		t.Errorf("%s: accounts=%d sessions=%d chats=%d messages=%d peers=%d, want %d each and %d peers",
+			id, account, session, chats, messages, peers, want, 2*want)
+	}
+}
+
 func TestMigrationBackfillsLegacySessions(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "legacy.db")

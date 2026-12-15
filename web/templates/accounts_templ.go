@@ -237,7 +237,7 @@ func accountsContent(accounts []Account, active, csrf string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</strong> deletes the encrypted session and metadata from this archive. It does not revoke the login on Telegram's servers.</p><form method=\"post\" action=\"/accounts/remove\"><input type=\"hidden\" name=\"csrf\" value=\"")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 22, "</strong> deletes its encrypted session, account details, and local chat history from this archive. It does not revoke the login on Telegram's servers.</p><form method=\"post\" action=\"/accounts/remove\"><input type=\"hidden\" name=\"csrf\" value=\"")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
@@ -263,7 +263,7 @@ func accountsContent(accounts []Account, active, csrf string) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\"> <label><input type=\"checkbox\" name=\"confirm\" value=\"yes\" required> I understand that this removes the local session.</label> <button type=\"submit\">Forget this account locally</button></form>")
+				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 24, "\"> <label><input type=\"checkbox\" name=\"confirm\" value=\"yes\" required> I understand that this removes the local session and chat history.</label> <button type=\"submit\">Forget this account locally</button></form>")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

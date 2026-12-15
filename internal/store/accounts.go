@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -102,9 +103,7 @@ func (s *Store) ListAccounts(ctx context.Context) ([]Account, error) {
 	return accounts, nil
 }
 
-// TouchAccount marks an account as recently used.
-
-// RemoveAccount deletes the local account metadata and its session atomically.
+// RemoveAccount atomically deletes local metadata, session, history and peer settings.
 // It does not revoke the Telegram session on the server.
 func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
 	err := validateAccountID(accountID)
@@ -116,10 +115,6 @@ func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
 		return fmt.Errorf("store: begin account removal: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, "DELETE FROM sessions WHERE account_id = ?", accountID)
-	if err != nil {
-		return fmt.Errorf("store: delete account session %q: %w", accountID, err)
-	}
 	result, err := tx.ExecContext(ctx, "DELETE FROM accounts WHERE account_id = ?", accountID)
 	if err != nil {
 		return fmt.Errorf("store: remove account %q: %w", accountID, err)
@@ -131,9 +126,28 @@ func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
 	if removed == 0 {
 		return ErrAccountNotFound
 	}
+	err = deleteAccountData(ctx, tx, accountID)
+	if err != nil {
+		return err
+	}
 	err = tx.Commit()
 	if err != nil {
 		return fmt.Errorf("store: commit account removal %q: %w", accountID, err)
+	}
+	return nil
+}
+
+func deleteAccountData(ctx context.Context, tx *sql.Tx, accountID string) error {
+	for _, query := range []string{
+		"DELETE FROM sessions WHERE account_id = ?",
+		"DELETE FROM archived_messages WHERE account_id = ?",
+		"DELETE FROM archived_chats WHERE account_id = ?",
+		"DELETE FROM settings WHERE instr(key, 'telegram.peer:' || ? || ':') = 1",
+	} {
+		_, err := tx.ExecContext(ctx, query, accountID)
+		if err != nil {
+			return fmt.Errorf("store: delete local data for account %q: %w", accountID, err)
+		}
 	}
 	return nil
 }
