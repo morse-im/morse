@@ -105,7 +105,7 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - `cmd/morse/speech.go` — `morse speech`, links Prism into the production binary and reads text
   aloud with the selected backend.
 - `internal/telegram` — gotd client, interactive Prompter, `session.Storage`, dialogs,
-  send/history and terminal sanitization. gotgproto is deliberately not used; see ARCHITECTURE.
+  send/history and terminal sanitization. `pool.go` shares a desktop connection per account. gotgproto is deliberately not used; see ARCHITECTURE.
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.

@@ -188,3 +188,21 @@ the commit history and tests carry the details.
   daily Dependabot and Dependabot auto-merge.
 - **Proof:** `go vet ./...`, `go test ./...`, `golangci-lint run`, `actionlint` and
   `govulncheck ./...` pass locally.
+
+## 2026-12-15 — Continuous conversations on Windows
+
+- Replaced page navigation during normal use with anchored history and dialog continuation.
+  Added encrypted private peer mappings, a shared desktop connection per account, account
+  cleanup, local date headings and keyboard replies. See [the chat guide](PHASE3.md).
+- A one-second Opus stream previously decoded to 47,688 usable samples after pre-skip.
+  The encoder now drains its delay and trims padding to 48,000 samples.
+- Windows checks passed for shuffled Go tests, vet, lint and a cgo-free executable. Separate
+  race tests passed for UI, Telegram and storage with the documented modernc exception.
+- Edge verified history from 123 synthetic messages, retry, drafts, replies, focus, duplicate
+  updates and narrow layouts. With axe-core 4.14.1 the narrow conversation initially lacked
+  an H1. A shared workspace heading fixed it. All four list and conversation states passed.
+  Median Enter-to-focus latency over five local opens was 18.9 ms for 50 messages and 17.3 ms
+  for one message. These timings exclude Telegram network latency.
+- Run `python scripts/chat-smoke/smoke.py` and `python scripts/chat-smoke/accessibility.py` in a
+  Python environment with Playwright and Edge. Set `AXE_CORE` to a local axe.min.js for the audit.
+  NVDA, Narrator and live Telegram behavior remain unverified.

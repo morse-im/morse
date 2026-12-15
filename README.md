@@ -76,7 +76,7 @@ morse.exe
 ├── Telegram client (gotd/td MTProto; gotgproto deferred)
 ├── local HTTP server on 127.0.0.1
 ├── server-rendered HTML (templ) + htmx + SSE
-├── encrypted SQLite session store (cache and archive are planned)
+├── encrypted SQLite sessions, peer mappings and text archive
 ├── speech bridge (Prism through purego)
 └── shells: browser app mode + Wails v3 native window
 ```

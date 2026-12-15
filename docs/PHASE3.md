@@ -5,6 +5,7 @@ Status: partial. The text workspace is available. Live account verification rema
 ## Continuous conversations
 
 Both shells open `/chats`. Filter recent chats by title and use the arrow keys and Enter to open one.
+Scrolling or pressing Down at the end requests more dialogs. Pinned repeats are skipped.
 The dialog list stays mounted while the selected conversation changes. In a narrow window Escape
 returns to the list. Drafts and reply targets survive switching chats within this document only.
 
@@ -26,8 +27,8 @@ returns to the list. Drafts and reply targets survive switching chats within thi
 - `internal/telegram/messaging.go`:
   - `SendText(ctx, Config, peer, text)` sends Markdown-free text through gotd;
   - `History(ctx, Config, peer, limit)` reads recent messages;
-  - peer references `me`/`self` and `@username`; numeric `user:`/`chat:`/`channel:`
-    forms are planned but not implemented yet.
+  - peer references include `me` for Saved Messages, `@username` and account-scoped
+    `user:`, `chat:` and `channel:` IDs from the dialog list.
 - `cmd/morse send -peer <peer> -text-file <file>` and
   `cmd/morse history -peer <peer> -limit <n>`.
 - Tests cover required fields, limit validation, unsupported references, dialog mapping and
@@ -45,11 +46,14 @@ returns to the list. Drafts and reply targets survive switching chats within thi
 - A conversation opens an SSE stream (`/chats/events`) backed by Telegram's update handler.
   The browser adds incoming text to a separate polite announcement log.
 
+- Local date headings reconcile when rows arrive or earlier history is inserted. The last four
+  reading positions can be restored across switches when history overlaps.
+
 ## Not implemented
 
 - Durable synchronization after prolonged disconnections.
 - Update-gap recovery (`UpdatesTooLong`) and edited/deleted message events.
-- Date separators, named group authors and restoring reading position across chat switches.
+- Named group authors and restoring positions when recent history no longer overlaps.
 - Forward, edit, delete, reactions, folders, pins, mute state and live unread counts.
 - Media, files, voice notes, upload/download progress and search.
 - Live end-to-end proof with a dedicated test account.

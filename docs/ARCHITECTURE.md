@@ -51,10 +51,9 @@ The interface is server-rendered HTML.
 
 - **templ** generates typed Go functions that produce HTML. Templates are compiled, so markup
   errors fail the build instead of appearing at runtime.
-- **htmx** handles form submissions and partial updates by swapping server-rendered fragments.
+- **htmx** powers the demo. The chat workspace uses fetch for templ fragments and form submissions.
 - **SSE** streams new messages and status changes from the local server to the page.
-- **Progressive enhancement**: forms submit and pages navigate without JavaScript. htmx improves
-  the experience; it is not required to read or send a message.
+- **Progressive enhancement**: forms submit and pages navigate without JavaScript. The enhanced workspace keeps the list, history, draft and focus in one window.
 
 JavaScript is permitted for focus management, keyboard shortcuts, audio controls and small
 enhancements. Every script must preserve semantics, focus and announcements.
@@ -133,12 +132,14 @@ login, if added, is an additional option and never the only path.
 **Current:** one encrypted `data/morse.db` holds `settings`, `sessions` and `accounts` tables.
 `accounts` stores the local registry (user ID, display name, username, timestamps); sessions are
 keyed by validated account IDs. `morse login` and `morse chats` operate on one account per
-process. The client sets `NoUpdates: true`; it fetches dialogs on demand and does not run an
-update pipeline.
+process. The desktop service opens one shared archive. A lazy pool keeps one gotd connection
+per active account. Each subscriber receives a bounded queue. Overflow disconnects the slow
+subscriber so it can refresh recent history. Closing the service stops connections and waits
+for work before closing SQLite. Account removal also stops the associated connection.
 
-**Planned:** one encrypted database per account, up to 12 simultaneous connections, an update
-pipeline into domain events, and per-account media directories. Do not describe these as
-implemented until the code and tests exist.
+Private peer metadata is scoped to each account in encrypted settings. The archive also
+holds archived_chats and archived_messages. Separate databases and media directories remain
+planned.
 
 ```text
 accounts/<account_id>/       planned
@@ -181,19 +182,16 @@ the `morse speech` CLI only; the browser/Wails read-aloud controls are planned.
 
 ## Accessibility architecture
 
-The current shell implements the header, navigation, main and footer landmarks, skip link,
-focus styles and the demo log. Roving tabindex, dialogs, the composer and the full announcement
-pipeline are planned.
+The workspace separates the keyboard-readable history from the announcement log.
 
 - Landmarks and a correct heading outline on every page.
 - A skip link to the main content.
 - Focus moves only when the user's context changes, and returns to the input after sending.
-- The conversation is a `role="log"` live region with `aria-relevant="additions"`; new messages
-  announce author and time without stealing focus.
+- A separate `role="log"` announces the chat title, time and incoming text. Group authors remain open.
 - Errors use an assertive live region; connection status uses a polite one.
 - No information is carried by color, icon or position alone.
 - Dialogs use native `<dialog>` or a documented focus trap with Escape handling.
-- The message list uses roving tabindex with arrow, Home and End navigation.
+- The history region is one Tab stop. Arrow keys move between messages and Home loads older rows.
 
 See [ACCESSIBILITY.md](ACCESSIBILITY.md) for the full contract and test plan.
 
@@ -209,8 +207,7 @@ Logs are local and are never uploaded.
 
 - The local server refuses non-loopback bind addresses, checks the request `Host` against
   loopback names, uses a random port and sends a restrictive CSP plus standard browser hardening
-  headers and HTTP timeouts. A per-session token and CSRF protection are required before the
-  multi-account UI; they are not implemented yet.
+  headers and HTTP timeouts. The local UI uses a per-process session token and CSRF checks.
 - API credentials are supplied through environment variables and are never stored. The Telegram
   session is stored in the encrypted archive.
 - Message content is never logged by default; callers must apply `logging.Redact`.

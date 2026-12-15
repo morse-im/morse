@@ -1,6 +1,6 @@
 # Phase 2 — accounts status
 
-Last checked: 2026-12-08. The account switcher and local-session security are implemented;
+Last checked: 2026-12-15. The account switcher and local-session security are implemented;
 live two-account proof and account management remain open.
 
 ## Implemented
@@ -24,15 +24,15 @@ legacy sessions while respecting the 12-account limit.
 ## Removing a local account
 
 The account page can forget the active account after an explicit confirmation. This deletes the
-encrypted Telegram session and account metadata from the local archive. It does **not** call
+encrypted session, local account metadata, stored peer mappings and cached conversations in one transaction. It does **not** call
 Telegram's logout API, so the server-side authorization remains until it is revoked separately.
 
 ## Still open
 
 - Per-account settings and an explicit "last used account on startup" preference.
-- Explicit sign-out/removal and session revocation.
+- Server-side sign-out and session revocation.
 - End-to-end tests with two live accounts.
-- Reconnect the selected account into the chat UI (Phase 3).
+- Verify switching between live accounts with open conversations.
 
 These items are tracked in [BACKLOG.md](BACKLOG.md). Phase 3 can start on the CLI/backend, but
 the account UI is required before 1.0.

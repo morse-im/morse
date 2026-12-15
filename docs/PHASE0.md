@@ -9,7 +9,7 @@ a substitute for the manual screen-reader check.
 | --- | --- | --- | --- |
 | Prism through purego | DONE | Bundled 0.18.4 loads; speech and NVDA/SAPI controls verified manually; `morse speech` links the package into the production binary | UI read-aloud endpoint and manual NVDA/Narrator pass remain |
 | Encrypted SQLite | DONE | DB and open-WAL plaintext scans, wrong-key rejection, restart, `temp_store=MEMORY` | VFS temp-file bytes are not directly tested; tracked in BACKLOG |
-| Pure-Go Opus codec/Ogg | PARTIAL | Encoder/decoder round-trip and Ogg/Opus container | Encoder lookahead flush, capture, playback and CPU are Phase 4 work |
+| Pure-Go Opus codec/Ogg | PARTIAL | Encoder/decoder round-trip and Ogg/Opus container | Capture, playback and CPU are Phase 4 work |
 | Wails window + SSE | PARTIAL | Shell smoke test; `morse wails -demo`; local SSE page tests | Wails window with live SSE under NVDA/Narrator |
 | htmx 4 live region | PARTIAL | Finite SSE with ids; Chromium appended 3 messages and kept focus on a link | NVDA/Narrator announcement check |
 | gotd login + chats | PARTIAL | Encrypted session login, `morse chats`, unit tests | Live sign-in with real credentials; send/receive; fetch proof |

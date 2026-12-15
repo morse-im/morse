@@ -10,12 +10,12 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   under the user's explicit 2026-12-07 waiver; this does not sign off Phase 0.
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
 - Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF and handler
-  tests exist; live two-account proof and account removal remain open.
+  tests exist; live two-account proof and server sign-out remain open.
 - Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
   conversation view and send form exist. Dialog and text-message pages are archived in the encrypted
   database and used when Telegram is unreachable. A Telegram update watcher streams new messages for the
-  selected peer, and scrolling up loads earlier rows in place. Full gap recovery, date
-  separators, actions and media remain open. Phase 5 archive storage and offline fallback exist;
+  selected peer, and scrolling up loads earlier rows in place. Full gap recovery,
+  additional actions and media remain open. Phase 5 archive storage and offline fallback exist;
   Ghost Mode, anti-recall semantics and media retention remain open. Phases 4, 6 and 7 are not
   started; phases 8–9 are deferred.
 
@@ -49,7 +49,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] First live Phase 0 proof: send one text and receive one through an update/poll path.
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
 - [x] Continuous history, anchored scrolling, per-window drafts and keyboard replies.
-- [ ] Date separators, thread/topic context and stable focus on new messages.
+- [x] Local day headings, continuous dialog loading and browser focus on new messages.
+- [ ] Thread and topic context.
 - [x] Send text and reply to a message.
 - [ ] Forward, edit, delete and react.
 - [ ] Media, files, voice notes, video notes, downloads and upload progress.
@@ -59,13 +60,13 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Media cache limits and offline media.
 - [ ] Accessible names, roles and announcements for every message action.
 - [ ] Tests: unit, command, browser focus and screen-reader notes.
-- [ ] Automated accessibility checks: axe-core/Playwright, keyboard-only smoke, HTML and
-      heading-order validation.
+- [x] Chat workspace keyboard smoke and axe-core checks in Edge.
+- [ ] Extend HTML and heading-order checks to all other screens.
 
 ## Phase 4 — voice and speech
 
 - [ ] Voice message playback and recording through the pure-Go Opus path.
-- [ ] Flush the Opus encoder lookahead on Ogg close and test the final input samples.
+- [x] Flush the Opus encoder lookahead on Ogg close and test the final input samples.
 - [ ] Sync the Wails window title on every page navigation, not only the demo.
 - [ ] Prism queue, stop/pause/resume, rate, volume, voice and braille settings.
 - [ ] Auto-read rules, per-chat overrides and “read from here”.
