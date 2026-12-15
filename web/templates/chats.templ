@@ -3,6 +3,7 @@ package templates
 import (
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // Chat is one dialog row in the chat list.
@@ -19,6 +20,7 @@ type Message struct {
 	Out      bool
 	Text     string
 	Date     string
+	Day      string
 	ReplyURL string
 }
 
@@ -44,6 +46,7 @@ templ Chats(view ChatsView) {
 }
 
 templ chatsContent(view ChatsView) {
+	<script src="/static/dates.js" defer></script>
 	<script src="/static/chats.js" defer></script>
 	<div id="workspace" data-account={ view.Active }>
 		<section id="dialogs" aria-label="Recent chats">
@@ -102,8 +105,8 @@ templ Conversation(view ChatsView) {
 					<a id="older" href={ view.OlderURL }>Earlier messages</a>
 				}
 				<ol id="chat-messages" class="message-list" aria-label="Messages">
-					for _, message := range view.Messages {
-						@MessageItem(message)
+					for i, message := range view.Messages {
+						@messageItem(message, i == 0 || view.Messages[i-1].Day != message.Day)
 					}
 				</ol>
 				<p class="empty">No messages yet</p>
@@ -142,7 +145,16 @@ templ Conversation(view ChatsView) {
 }
 
 templ MessageItem(message Message) {
-	<li data-id={ strconv.Itoa(message.ID) } data-out={ strconv.FormatBool(message.Out) } tabindex="-1">
+	@messageItem(message, true)
+}
+
+templ messageItem(message Message, firstOfDay bool) {
+	<li data-id={ strconv.Itoa(message.ID) } data-out={ strconv.FormatBool(message.Out) } data-day={ message.Day } tabindex="-1">
+		if day, err := time.Parse(time.DateOnly, message.Day); err == nil {
+			<h3 class="date-separator" hidden?={ !firstOfDay }>
+				<message-day><time datetime={ message.Day }>{ day.Format("Monday, 2 January 2006") }</time></message-day>
+			</h3>
+		}
 		<p class="message-text" dir="auto">{ message.Text }</p>
 		<p class="meta">
 			if message.Out {
@@ -150,7 +162,11 @@ templ MessageItem(message Message) {
 			} else {
 				<span>received </span>
 			}
-			<span class="message-time">{ message.Date }</span>
+			if message.Day != "" && message.Date != "" {
+				<time class="message-time" datetime={ message.Day + "T" + message.Date }>{ message.Date }</time>
+			} else {
+				<span class="message-time">{ message.Date }</span>
+			}
 			<a class="reply" href={ message.ReplyURL } aria-label={ "Reply to message " + strconv.Itoa(message.ID) }>Reply</a>
 		</p>
 	</li>

@@ -191,6 +191,9 @@ main:has(#workspace) { max-width: none; padding: 0; }
 #history { flex: 1; overflow-y: auto; overflow-anchor: none; padding: 1rem clamp(.8rem, 4vw, 5rem); outline-offset: -4px; }
 #workspace .message-list { list-style: none; padding: 0; }
 .message-list:not(:empty) + .empty { display: none; }
+.message-list li:has(.date-separator:not([hidden])) { position: relative; margin-top: 3rem; scroll-margin-top: 3rem; }
+.date-separator { position: absolute; bottom: 100%; left: 0; margin: 0 0 .65rem; font-size: .9rem; width: max-content; }
+[data-out="true"] .date-separator { left: auto; right: 0; }
 .message-list li { width: fit-content; max-width: 83%; padding: .55rem 1rem; margin: .45rem 0; border-radius: 1rem 1rem 1rem .2rem; background: var(--background); border: 1px solid var(--line); }
 .message-list [data-out="true"] { margin-left: auto; border-radius: 1rem 1rem .2rem; background: var(--tint); }
 .meta, #keys, #dialogs p { font-size: .875rem; color: var(--muted); }
