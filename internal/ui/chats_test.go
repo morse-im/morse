@@ -11,10 +11,11 @@ import (
 )
 
 const (
-	formCSRF        = "csrf"
-	testPeer        = "@team"
-	testDisplayName = "Default"
-	testChatTitle   = "Team chat"
+	chatAccountField = "account"
+	formCSRF         = "csrf"
+	testPeer         = "@team"
+	testDisplayName  = "Default"
+	testChatTitle    = "Team chat"
 )
 
 type fakeChatService struct {
@@ -120,7 +121,7 @@ func TestConversationPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"Conversation with Team chat", "hello", `name="text"`, "hx-sse:connect=", "role=\"log\"", "reply-to=7"} {
+	for _, want := range []string{"Conversation with ", testChatTitle, "hello", `name="text"`, "data-stream=", "role=\"log\"", "reply-to=7"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}
@@ -142,7 +143,7 @@ func TestConversationOlderPage(t *testing.T) {
 	if !strings.Contains(string(body), "Back to latest messages") {
 		t.Fatalf("older page has no return link: %q", body)
 	}
-	if strings.Contains(string(body), "hx-sse:connect=") {
+	if strings.Contains(string(body), "data-stream=") {
 		t.Fatal("older page must not open a live stream")
 	}
 }
@@ -154,7 +155,7 @@ func TestSendChatMessage(t *testing.T) {
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 		Chats:    service,
 	})
-	form := url.Values{"peer": {testPeer}, "text": {"hello there"}, formCSRF: {testToken}}
+	form := url.Values{chatAccountField: {testAccountID}, "peer": {testPeer}, "text": {"hello there"}, formCSRF: {testToken}}
 	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
@@ -175,7 +176,7 @@ func TestSendChatReply(t *testing.T) {
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 		Chats:    service,
 	})
-	form := url.Values{"peer": {testPeer}, "text": {"replying"}, "reply-to": {"7"}, formCSRF: {testToken}}
+	form := url.Values{chatAccountField: {testAccountID}, "peer": {testPeer}, "text": {"replying"}, "reply-to": {"7"}, formCSRF: {testToken}}
 	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
@@ -201,5 +202,27 @@ func TestChatsUnavailable(t *testing.T) {
 	body, _ := io.ReadAll(response.Body)
 	if !strings.Contains(string(body), "Chat service is unavailable") {
 		t.Fatalf("body = %q", body)
+	}
+}
+
+func TestConversationFragment(t *testing.T) {
+	service := &fakeChatService{}
+	handler := NewWithConfig(Config{Accounts: []Account{{ID: testAccountID}}, Chats: service})
+	for _, tc := range []struct {
+		query  string
+		status int
+	}{
+		{"&account=" + testAccountID, http.StatusOK}, {"&account=other", http.StatusConflict}, {"&account=" + testAccountID + "&before=bad", http.StatusBadRequest},
+	} {
+		response := httptest.NewRecorder()
+		request := loopbackRequest(http.MethodGet, "/chats/conversation?peer=%40team"+tc.query, nil)
+		handler.ServeHTTP(response, request)
+		if response.Code != tc.status {
+			t.Errorf("%s: got %d, want %d", tc.query, response.Code, tc.status)
+		}
+		body := response.Body.String()
+		if tc.status == http.StatusOK && (!strings.Contains(body, `id="chat-messages"`) || strings.Contains(body, "<html")) {
+			t.Error("empty conversation needs an independent message target")
+		}
 	}
 }

@@ -1,5 +1,10 @@
 package templates
 
+import (
+	"net/url"
+	"strconv"
+)
+
 // Chat is one dialog row in the chat list.
 type Chat struct {
 	Title  string
@@ -30,7 +35,6 @@ type ChatsView struct {
 	SSEURL           string
 	OlderURL         string
 	NewerURL         string
-	Before           int
 	ReplyTo          string
 	Error            string
 }
@@ -40,114 +44,114 @@ templ Chats(view ChatsView) {
 }
 
 templ chatsContent(view ChatsView) {
-	<h1>Chats</h1>
-	<p class="lead">
-		Read and send messages through the selected local account. Chat titles and message text
-		come from Telegram; they are escaped before rendering.
-	</p>
-
-	if view.Active != "" {
-		<p>Active account: <strong>{ view.Active }</strong></p>
-	}
-	if view.Error != "" {
-		<p role="alert">{ view.Error }</p>
-	}
-	if !view.ServiceAvailable {
-		<p>Set the Telegram API credentials and archive key, then restart the server.</p>
-	} else {
-		<section aria-labelledby="chat-list-heading">
-			<h2 id="chat-list-heading">Recent chats</h2>
-			if len(view.Chats) == 0 {
-				<p>No chats were returned.</p>
-			} else {
+	<script src="/static/chats.js" defer></script>
+	<div id="workspace" data-account={ view.Active }>
+		<section id="dialogs" aria-label="Recent chats">
+			<header><strong>MORSE</strong> <a href="/accounts">Accounts</a></header>
+			<h1>Chats</h1>
+			<label id="send-option" hidden><input id="enter-send" type="checkbox" checked/> Send with Enter</label>
+			if view.Active != "" {
+				<p>Active account: { view.Active }</p>
+			}
+			if view.Error != "" {
+				<p role="alert">{ view.Error }</p>
+			}
+			if len(view.Chats)>0 {
+				<label for="filter" hidden>Filter recent chats</label>
+				<input id="filter" type="search" aria-label="Filter recent chats" placeholder="Search chats" hidden/>
 				<ul class="chat-list" aria-label="Recent Telegram chats">
 					for _, chat := range view.Chats {
 						<li>
-							if chat.Href != "" {
-								<a href={ chat.Href }>{ chat.Title }</a>
+							if chat.Href!="" {
+								<a href={ chat.Href }>
+									<strong>{ chat.Title }</strong>
+									if chat.Unread>0 {
+										<span class="badge">{ chat.Unread } unread</span>
+									}
+								</a>
 							} else {
-								<span>{ chat.Title }</span>
-								<span> (peer not supported yet)</span>
-							}
-							if chat.Unread > 0 {
-								<span> — { chat.Unread } unread</span>
+								<span>{ chat.Title } (peer not supported yet)</span>
 							}
 						</li>
 					}
 				</ul>
+			} else if view.Error=="" {
+				<p>No recent chats.</p>
 			}
+			<div role="status" id="list-status"></div>
 		</section>
+		@Conversation(view)
+	</div>
+}
 
-		if view.Peer != "" {
-			<section aria-labelledby="conversation-heading">
-				<h2 id="conversation-heading">Conversation with { view.PeerTitle }</h2>
-				if view.ReplyTo != "" {
-					<p>
-						Replying to message { view.ReplyTo }. <a href={ "/chats?peer=" + view.Peer }>Cancel reply</a>
-					</p>
+templ Conversation(view ChatsView) {
+	<section id="conversation" data-peer={ view.Peer } aria-labelledby="conversation-heading">
+		if view.Peer=="" {
+			<h2 id="conversation-heading">Select a chat to start messaging</h2>
+		} else {
+			<header>
+				<a id="back" href="/chats">Chats</a>
+				<h2 id="conversation-heading" tabindex="-1"><span class="visually-hidden">Conversation with </span><span id="chat-title">{ view.PeerTitle }</span></h2>
+				<span id="connection" role="status"></span>
+			</header>
+			<div id="history" tabindex="0" role="region" aria-label="Message history">
+				if view.NewerURL!="" {
+					<a href={ view.NewerURL }>Back to latest messages</a>
 				}
-				if view.NewerURL != "" {
-					<p><a href={ view.NewerURL }>Back to latest messages</a></p>
+				if view.OlderURL!="" {
+					<a id="older" href={ view.OlderURL }>Earlier messages</a>
 				}
-				if view.OlderURL != "" {
-					<p><a href={ view.OlderURL }>Load older messages</a></p>
-				}
-				<div
-					id="chat-live"
-					role="log"
-					aria-live="polite"
-					aria-relevant="additions"
-					aria-label="Conversation updates"
-					if view.SSEURL != "" {
-						hx-ext="sse"
-						hx-config='{"sse":{"reconnect":true}}'
-						hx-sse:connect={ view.SSEURL }
-						hx-target="#chat-messages"
-						hx-swap="beforeend"
+				<ol id="chat-messages" class="message-list" aria-label="Messages">
+					for _, message := range view.Messages {
+						@MessageItem(message)
 					}
-				>
-					if len(view.Messages) == 0 {
-						<p>No recent messages.</p>
-					} else {
-						<ol id="chat-messages" class="message-list" aria-label="Recent messages">
-							for _, message := range view.Messages {
-								@MessageItem(message)
-							}
-						</ol>
-					}
+				</ol>
+				<p class="empty">No messages yet</p>
+			</div>
+			<div
+				class="visually-hidden"
+				id="chat-live"
+				role="log"
+				aria-live="polite"
+				aria-relevant="additions"
+				aria-label="Conversation updates"
+				if view.SSEURL!="" {
+					data-stream={ view.SSEURL }
+				}
+			></div>
+			<form method="post" action="/chats/send" autocomplete="off">
+				<div role="status" id="chat-status"></div>
+				<button type="button" id="latest" hidden>Jump to latest</button>
+				<div id="reply-context" hidden?={ view.ReplyTo=="" }>
+					<span id="reply-label">Replying to message { view.ReplyTo }</span>
+					<a id="cancel" href={ "/chats?peer=" + url.QueryEscape(view.Peer) }>Cancel reply</a>
 				</div>
-
-				<form method="post" action="/chats/send">
-					<input type="hidden" name="csrf" value={ view.CSRF }/>
-					<input type="hidden" name="peer" value={ view.Peer }/>
-					<input type="hidden" name="reply-to" value={ view.ReplyTo }/>
+				<input type="hidden" name="csrf" value={ view.CSRF }/>
+				<input type="hidden" name="account" value={ view.Active }/>
+				<input type="hidden" name="peer" value={ view.Peer }/>
+				<input type="hidden" name="reply-to" value={ view.ReplyTo }/>
+				<div class="compose">
 					<label for="message-text">Message</label>
-					<textarea id="message-text" name="text" rows="4" required></textarea>
+					<textarea id="message-text" name="text" rows="2" required placeholder="Write a message" aria-describedby="keys"></textarea>
 					<button type="submit">Send message</button>
-				</form>
-			</section>
+				</div>
+				<small id="keys" hidden>Ctrl+Enter sends · Shift+Enter adds a line · Escape cancels a reply or returns to chats · Alt+↑ reads the latest message</small>
+			</form>
 		}
-	}
-
-	<p><a href="/accounts">Switch account</a></p>
+	</section>
 }
 
 templ MessageItem(message Message) {
-	<li>
+	<li data-id={ strconv.Itoa(message.ID) } data-out={ strconv.FormatBool(message.Out) } tabindex="-1">
+		<p class="message-text" dir="auto">{ message.Text }</p>
 		<p class="meta">
 			if message.Out {
-				<span>sent</span>
+				<span>sent </span>
 			} else {
-				<span>received</span>
+				<span>received </span>
 			}
-			if message.Date != "" {
-				<span> { message.Date }</span>
-			}
-			if message.ReplyURL != "" {
-				<a href={ message.ReplyURL }>Reply</a>
-			}
+			<span class="message-time">{ message.Date }</span>
+			<a class="reply" href={ message.ReplyURL } aria-label={ "Reply to message " + strconv.Itoa(message.ID) }>Reply</a>
 		</p>
-		<p class="message-text">{ message.Text }</p>
 	</li>
 }
-

@@ -98,6 +98,7 @@ func NewWithConfig(cfg Config) http.Handler {
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, cfg, "")
 	})
+	mux.HandleFunc("GET /chats/conversation", func(w http.ResponseWriter, r *http.Request) { conversationFragment(w, r, cfg) })
 	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
 		sendChatMessage(w, r, cfg)
 	})
@@ -315,6 +316,53 @@ func chatRows(dialogs []Chat) []templates.Chat {
 	return rows
 }
 
+const historyBatch = 50
+
+func conversationFragment(w http.ResponseWriter, r *http.Request, cfg Config) {
+	active, peer, ok := chatStreamTarget(w, r, cfg)
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	if query.Get("account") != active {
+		http.Error(w, "Account changed. Reopen chats.", http.StatusConflict)
+		return
+	}
+	var before int
+	if query.Has("before") {
+		id, err := strconv.ParseInt(query.Get("before"), 10, 32)
+		if err != nil || id <= 0 {
+			http.Error(w, "invalid cursor", http.StatusBadRequest)
+			return
+		}
+		before = int(id)
+	}
+	view := templates.ChatsView{Active: active, CSRF: cfg.Token}
+	loadConversation(r.Context(), &view, cfg, active, peer, before, 0, nil)
+	if view.Error != "" {
+		http.Error(w, view.Error, http.StatusBadGateway)
+		return
+	}
+	renderHTML(r.Context(), w, templates.Conversation(view))
+}
+
+func finishSend(w http.ResponseWriter, r *http.Request, cfg Config, peer string, err error) {
+	const failure = "Message was not sent. Check the network and the account session."
+	if r.Header.Get("X-Morse-Chat") == "inline" {
+		if err != nil {
+			http.Error(w, failure, http.StatusBadGateway)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if err != nil {
+		chatsPage(w, r, cfg, failure)
+		return
+	}
+	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer), http.StatusSeeOther)
+}
+
 func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before, replyTo int, dialogs []Chat) {
 	view.Peer = peer
 	view.PeerTitle = peer
@@ -327,15 +375,18 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 	var messages []Message
 	var err error
 	if before > 0 {
-		messages, err = cfg.Chats.HistoryBefore(ctx, active, peer, 50, before)
+		messages, err = cfg.Chats.HistoryBefore(ctx, active, peer, historyBatch+1, before)
 	} else {
-		messages, err = cfg.Chats.History(ctx, active, peer, 50)
+		messages, err = cfg.Chats.History(ctx, active, peer, historyBatch+1)
 	}
 	if err != nil {
 		view.Error = "Could not load this conversation. Check the peer and the account session."
 		return
 	}
-	view.Before = before
+	if len(messages) > historyBatch {
+		messages = messages[len(messages)-historyBatch:]
+		view.OlderURL = fmt.Sprintf("/chats?peer=%s&before=%d", url.QueryEscape(peer), messages[0].ID)
+	}
 	if replyTo > 0 {
 		view.ReplyTo = strconv.Itoa(replyTo)
 	}
@@ -349,13 +400,11 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 			ReplyURL: replyURL(peer, item.ID),
 		})
 	}
-	if len(messages) == 50 {
-		view.OlderURL = fmt.Sprintf("/chats?peer=%s&before=%d", url.QueryEscape(peer), messages[0].ID)
-	}
+
 	if before > 0 {
 		view.NewerURL = "/chats?peer=" + url.QueryEscape(peer)
 	} else {
-		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer)
+		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer) + "&account=" + url.QueryEscape(active)
 	}
 }
 
@@ -374,6 +423,10 @@ func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		return
 	}
 	peer := strings.TrimSpace(r.FormValue("peer"))
+	if r.FormValue("account") != active {
+		http.Error(w, "Account changed. Reopen chats.", http.StatusConflict)
+		return
+	}
 	text := r.FormValue("text")
 	if peer == "" {
 		http.Error(w, "peer is required", http.StatusBadRequest)
@@ -387,22 +440,23 @@ func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "message is longer than 4096 characters", http.StatusBadRequest)
 		return
 	}
-	replyTo, _ := strconv.Atoi(r.FormValue("reply-to"))
-	if replyTo < 0 {
-		http.Error(w, "reply message id must not be negative", http.StatusBadRequest)
+	dispatchText(w, r, cfg, active, peer, text)
+}
+
+func dispatchText(w http.ResponseWriter, r *http.Request, cfg Config, active, peer, text string) {
+	raw := r.FormValue("reply-to")
+	id, err := strconv.ParseInt(raw, 10, 32)
+	if raw != "" && (err != nil || id <= 0) {
+		http.Error(w, "invalid reply", http.StatusBadRequest)
 		return
 	}
-	var err error
+	replyTo := int(id)
 	if replyTo > 0 {
 		err = cfg.Chats.Reply(r.Context(), active, peer, text, replyTo)
 	} else {
 		err = cfg.Chats.Send(r.Context(), active, peer, text)
 	}
-	if err != nil {
-		chatsPage(w, r, cfg, "Message was not sent. Check the network and the account session.")
-		return
-	}
-	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer), http.StatusSeeOther)
+	finishSend(w, r, cfg, peer, err)
 }
 
 func chatStreamTarget(w http.ResponseWriter, r *http.Request, cfg Config) (string, string, bool) {
@@ -414,6 +468,10 @@ func chatStreamTarget(w http.ResponseWriter, r *http.Request, cfg Config) (strin
 	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
 	if active == "" || peer == "" {
 		http.Error(w, "account and peer are required", http.StatusBadRequest)
+		return "", "", false
+	}
+	if account := r.URL.Query().Get("account"); account != "" && account != active {
+		http.Error(w, "Account changed. Reopen chats.", http.StatusConflict)
 		return "", "", false
 	}
 	return active, peer, true
@@ -460,7 +518,7 @@ func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, mess
 	if err != nil {
 		return
 	}
-	payload := strings.ReplaceAll(body.String(), "\n", "&#10;")
+	payload := strings.NewReplacer("\n", "&#10;", "\r", "&#13;").Replace(body.String())
 	_, _ = fmt.Fprintf(w, "data: %s\n\n", payload)
 	flusher.Flush()
 }

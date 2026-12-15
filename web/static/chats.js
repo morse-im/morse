@@ -1,0 +1,268 @@
+(() => {
+  const workspace = document.querySelector('#workspace');
+  if (!workspace) return;
+  workspace.classList.add('enhanced');
+  const account = workspace.dataset.account;
+  const dialogs = document.querySelector('#dialogs');
+  const filter = document.querySelector('#filter');
+  const status = document.querySelector('#list-status');
+  const links = [...dialogs.querySelectorAll('.chat-list a')];
+  document.querySelector('#send-option').hidden = false;
+  const drafts = new Map();
+  const peerOf = link => new URL(link.href).searchParams.get('peer');
+  const parse = html => new DOMParser().parseFromString(html, 'text/html');
+  let panel = document.querySelector('#conversation');
+  let stream, opening;
+
+  async function conversation(peer, before, signal) {
+    const query = new URLSearchParams({account, peer});
+    if (before) query.set('before', before);
+    const response = await fetch('/chats/conversation?' + query, {signal});
+    if (!response.ok) throw new Error('Conversation unavailable');
+    const result = parse(await response.text()).querySelector('#conversation');
+    if (result?.dataset.peer !== peer) throw new Error('Unexpected conversation');
+    return result;
+  }
+
+  function showList() {
+    opening?.abort();
+    status.textContent = '';
+    workspace.classList.remove('reading');
+    const selected = dialogs.querySelector('[aria-current]');
+    (selected && !selected.parentElement.hidden ? selected : filter)?.focus();
+  }
+
+  async function openChat(link) {
+    opening?.abort();
+    opening = new AbortController();
+    const {signal} = opening;
+    const peer = peerOf(link);
+    if (panel.dataset.peer === peer) {
+      status.textContent = '';
+      workspace.classList.add('reading');
+      panel.querySelector('textarea').focus();
+      return;
+    }
+    status.textContent = 'Opening chat…';
+    try {
+      const next = await conversation(peer, null, signal);
+      if (signal.aborted) return;
+      next.querySelector('#chat-title').textContent = link.querySelector('strong').textContent;
+      stream?.close();
+      panel.replaceWith(next);
+      panel = next;
+      status.textContent = '';
+      activate(next);
+      next.querySelector('textarea').focus();
+    } catch {
+      if (!signal.aborted) status.textContent = 'Could not open chat. Check your connection and account.';
+    }
+  }
+
+  for (const link of links) {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      openChat(link);
+    });
+  }
+  if (filter) {
+    filter.hidden = false;
+    filter.labels[0].hidden = false;
+    filter.oninput = () => {
+      const query = filter.value.trim().toLocaleLowerCase();
+      for (const row of dialogs.querySelectorAll('li')) {
+        row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+      }
+      status.textContent = dialogs.querySelector('li:not([hidden])') ? '' : 'No matching chats';
+    };
+    dialogs.onkeydown = event => {
+      if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      const visible = links.filter(link => !link.parentElement.hidden);
+      const index = visible.indexOf(event.target);
+      event.preventDefault();
+      (event.key === 'ArrowDown' ? visible[index + 1] : visible[index - 1] || filter)?.focus();
+    };
+  }
+
+  function activate(view) {
+    const peer = view.dataset.peer;
+    if (!peer) return;
+    workspace.classList.add('reading');
+    for (const link of links) {
+      if (peerOf(link) === peer) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    }
+    const find = selector => view.querySelector(selector);
+    const history = find('#history');
+    const list = find('#chat-messages');
+    const live = find('#chat-live');
+    const older = find('#older');
+    const latest = find('#latest');
+    const form = find('form');
+    const field = find('textarea');
+    const reply = form.elements.namedItem('reply-to');
+    const notice = find('#chat-status');
+    const ids = new Set([...list.children].map(row => row.dataset.id));
+    const nearEnd = () => history.scrollHeight - history.clientHeight - history.scrollTop < 32;
+    const bottom = () => { history.scrollTop = history.scrollHeight; latest.hidden = true; };
+    const focusRow = row => {
+      if (!row) return;
+      row.focus({preventScroll: true});
+      row.scrollIntoView({block: 'nearest'});
+    };
+    // Keep history as one Tab stop. Arrow keys move between rows and Enter replies.
+    const prepareRow = row => { row.querySelector('.reply').tabIndex = -1; };
+    [...list.children].forEach(prepareRow);
+    if (older) older.tabIndex = -1;
+    history.setAttribute('aria-description', 'Up arrow moves to the latest message. Use arrows to read and Enter to reply. Home loads earlier messages.');
+    const draft = drafts.get(peer) || {text: '', id: reply.value, label: find('#reply-label').textContent};
+    drafts.set(peer, draft);
+    field.value = draft.text;
+    field.oninput = () => { draft.text = field.value; };
+    function setReply(id, label) {
+      reply.value = draft.id = id;
+      find('#reply-context').hidden = !id;
+      find('#reply-label').textContent = draft.label = label;
+      field.setAttribute('aria-describedby', id ? 'reply-label keys' : 'keys');
+    }
+    setReply(draft.id, draft.label);
+    find('#keys').hidden = false;
+    find('#back').onclick = event => { event.preventDefault(); showList(); };
+    find('#cancel').onclick = event => { event.preventDefault(); setReply('', ''); field.focus(); };
+    list.onclick = event => {
+      const link = event.target.closest('.reply');
+      if (!link) return;
+      event.preventDefault();
+      const row = link.closest('li');
+      setReply(row.dataset.id, 'Replying to: ' + row.querySelector('.message-text').textContent.slice(0, 100));
+      field.focus();
+    };
+
+    // Preserve a visible message as the anchor, including when the last cursor disappears.
+    let loading = false;
+    async function earlier(moveFrom) {
+      if (!older?.isConnected || loading) return;
+      loading = true;
+      notice.textContent = 'Loading earlier messages…';
+      try {
+        const before = new URL(older.href).searchParams.get('before');
+        const batch = await conversation(peer, before);
+        if (!view.isConnected) return;
+        const rows = [...batch.querySelectorAll('#chat-messages li')].filter(row => !ids.has(row.dataset.id));
+        const anchor = list.firstElementChild;
+        const offset = anchor.getBoundingClientRect().top;
+        const next = batch.querySelector('#older');
+        rows.forEach(row => { prepareRow(row); ids.add(row.dataset.id); });
+        list.prepend(...rows);
+        const shouldMove = moveFrom && document.activeElement === moveFrom;
+        if (next && rows.length) older.href = next.href;
+        else older.remove();
+        history.scrollTop += anchor.getBoundingClientRect().top - offset;
+        if (shouldMove) focusRow(rows.at(-1) || anchor);
+        notice.textContent = older.isConnected ? 'Earlier messages loaded' : 'Start of available history';
+      } catch {
+        notice.textContent = 'Could not load history. Use Earlier messages to retry.';
+      } finally {
+        loading = false;
+      }
+    }
+    if (older) older.onclick = event => { event.preventDefault(); earlier(older); };
+    history.onscroll = () => {
+      latest.hidden = nearEnd();
+      if (history.scrollTop < 100) earlier();
+    };
+    latest.onclick = () => { bottom(); focusRow(list.lastElementChild); };
+    view.onkeydown = event => {
+      if (event.isComposing) return;
+      const row = event.target.closest('li');
+      if (event.key === 'Escape') {
+        if (reply.value) find('#cancel').click();
+        else showList();
+      } else if (event.target === field && !event.shiftKey && !event.altKey && event.key === 'Enter' &&
+                 (event.ctrlKey || document.querySelector('#enter-send').checked)) {
+        if (!event.repeat) form.requestSubmit();
+      } else if ((event.altKey || event.target === history) && event.key === 'ArrowUp') {
+        focusRow(list.lastElementChild);
+       } else if (event.target === history && event.key === 'Home') {
+        if (older?.isConnected) earlier(history);
+        else focusRow(list.firstElementChild);
+      } else if (row && event.key === 'ArrowUp') {
+        if (row.previousElementSibling) focusRow(row.previousElementSibling);
+        else earlier(event.target);
+      } else if (row && event.key === 'ArrowDown') {
+        if (row.nextElementSibling) focusRow(row.nextElementSibling);
+        else field.focus();
+      } else if (row && event.key === 'Enter' && event.target === row) {
+        row.querySelector('.reply').click();
+      } else return;
+      event.preventDefault();
+    };
+
+    function append(row) {
+      if (!view.isConnected || !row || ids.has(row.dataset.id)) return;
+      prepareRow(row);
+      const follow = nearEnd();
+      ids.add(row.dataset.id);
+      let previous = list.lastElementChild;
+      while (previous && +previous.dataset.id > +row.dataset.id) previous = previous.previousElementSibling;
+      if (previous) previous.after(row);
+      else list.prepend(row);
+      if (row.dataset.out === 'false') {
+        const entry = document.createElement('p');
+        entry.textContent = find('#chat-title').textContent + ', ' + row.querySelector('.message-time').textContent + ' ' + row.querySelector('.message-text').textContent;
+        live.append(entry);
+        if (live.childElementCount > 10) live.firstElementChild.remove();
+      }
+      if (follow) bottom();
+      else latest.hidden = false;
+    }
+    async function refresh() {
+      try {
+        const batch = await conversation(peer);
+        batch.querySelectorAll('#chat-messages li').forEach(append);
+      } catch {
+        notice.textContent = 'Could not refresh recent messages.';
+      }
+    }
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (draft.sending || !field.value.trim()) return;
+      const data = new URLSearchParams(new FormData(form));
+      draft.sending = true;
+      notice.textContent = 'Sending…';
+      try {
+        const response = await fetch(form.action, {method:'POST', body:data, headers:{'X-Morse-Chat':'inline'}});
+        if (response.status !== 204) throw new Error('Send failed');
+        if (draft.text === data.get('text')) draft.text = '';
+        if (draft.id === data.get('reply-to')) { draft.id = ''; draft.label = ''; }
+        if (panel.dataset.peer === peer) {
+          panel.querySelector('textarea').value = draft.text;
+          panel.dispatchEvent(new CustomEvent('sent'));
+        }
+      } catch {
+        notice.textContent = 'Send not confirmed. Check your chat before retrying.';
+      } finally {
+        draft.sending = false;
+        if (view.isConnected && form.contains(document.activeElement)) field.focus();
+      }
+    };
+    view.addEventListener('sent', () => {
+      setReply(draft.id, draft.label);
+      notice.textContent = 'Message sent';
+      refresh();
+    });
+    bottom();
+    if (live.dataset.stream) {
+      stream = new EventSource(live.dataset.stream);
+      stream.onmessage = event => append(parse(event.data).querySelector('li[data-id]'));
+      stream.onerror = () => { find('#connection').textContent = 'Reconnecting…'; };
+      stream.onopen = () => {
+        if (find('#connection').textContent) refresh();
+        find('#connection').textContent = '';
+      };
+    }
+  }
+  activate(panel);
+  window.addEventListener('pagehide', () => stream?.close());
+})();
