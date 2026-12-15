@@ -121,21 +121,51 @@ func MessagesBefore(ctx context.Context, cfg Config, peer string, limit, beforeI
 		if err != nil {
 			return err
 		}
-		response, err := client.MessagesGetHistory(ctx, &tg.MessagesGetHistoryRequest{
-			Peer:     input,
-			Limit:    limit,
-			OffsetID: beforeID,
-		})
-		if err != nil {
-			return fmt.Errorf("telegram: get history: %w", err)
-		}
-		messages = messageListItems(response)
-		return nil
+		messages, err = historyPage(ctx, tg.MessagesGetHistoryRequest{
+			Peer: input, Limit: limit, OffsetID: beforeID,
+		}, client.MessagesGetHistory)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return messages, nil
+}
+
+type getHistoryFunc func(context.Context, *tg.MessagesGetHistoryRequest) (tg.MessagesMessagesClass, error)
+
+func historyPage(ctx context.Context, req tg.MessagesGetHistoryRequest, get getHistoryFunc) ([]Message, error) {
+	page := &tg.MessagesMessages{Messages: make([]tg.MessageClass, 0, req.Limit)}
+	for {
+		response, err := get(ctx, &req)
+		if err != nil {
+			return nil, fmt.Errorf("telegram: get history: %w", err)
+		}
+		items := messageList(response)
+		previous := req.OffsetID
+		appendHistoryBatch(page, &req, items)
+		if len(page.Messages) == req.Limit || len(items) < req.Limit || req.OffsetID == previous {
+			return messageListItems(page), nil
+		}
+	}
+}
+
+func appendHistoryBatch(page *tg.MessagesMessages, req *tg.MessagesGetHistoryRequest, items []tg.MessageClass) {
+	// Telegram returns newest first. Even hidden rows advance the cursor.
+	for _, item := range items {
+		id := item.GetID()
+		if id <= 0 || (req.OffsetID != 0 && id >= req.OffsetID) {
+			continue
+		}
+		req.OffsetID = id
+		if _, ok := item.(*tg.Message); !ok {
+			continue
+		}
+		page.Messages = append(page.Messages, item)
+		if len(page.Messages) == req.Limit {
+			break
+		}
+	}
 }
 
 func messageListItems(response tg.MessagesMessagesClass) []Message {
