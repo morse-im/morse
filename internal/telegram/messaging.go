@@ -11,7 +11,7 @@ import (
 	"github.com/gotd/td/tg"
 )
 
-// SendText sends one text message to a username (with or without @) or to self.
+// SendText sends one text message to a dialog reference, username or self.
 func SendText(ctx context.Context, cfg Config, peer, text string) error {
 	return SendReply(ctx, cfg, peer, text, 0)
 }
@@ -29,7 +29,7 @@ func SendReply(ctx context.Context, cfg Config, peer, text string, replyToID int
 		return errors.New("telegram: reply message id must not be negative")
 	}
 	return Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
-		input, err := resolvePeer(ctx, client, peer)
+		input, err := resolvePeer(ctx, client, peer, cfg)
 		if err != nil {
 			return err
 		}
@@ -97,9 +97,12 @@ func messageList(response tg.MessagesMessagesClass) []tg.MessageClass {
 }
 
 //nolint:ireturn // gotd peer constructors share one interface.
-func resolvePeer(ctx context.Context, client *tg.Client, ref string) (tg.InputPeerClass, error) {
+func resolvePeer(ctx context.Context, client *tg.Client, ref string, cfg ...Config) (tg.InputPeerClass, error) {
 	if ref == "me" || ref == "self" {
 		return &tg.InputPeerSelf{}, nil
+	}
+	if strings.Contains(ref, ":") {
+		return privatePeer(ctx, ref, cfg)
 	}
 	username := strings.TrimPrefix(ref, "@")
 	if username == "" || strings.ContainsAny(username, " /\\") {

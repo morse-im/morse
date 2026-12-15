@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -43,8 +44,8 @@ func Dialogs(ctx context.Context, cfg Config, limit int) ([]Dialog, error) {
 		if err != nil {
 			return fmt.Errorf("telegram: request dialogs: %w", err)
 		}
-		result = dialogList(response)
-		return nil
+		result, err = storedDialogs(ctx, cfg, response)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -52,33 +53,30 @@ func Dialogs(ctx context.Context, cfg Config, limit int) ([]Dialog, error) {
 	return result, nil
 }
 
-func dialogList(response tg.MessagesDialogsClass) []Dialog {
-	dialogs, users, chats := dialogParts(response)
-	titles := make(map[peerKey]string, len(users)+len(chats))
-	usernames := make(map[peerKey]string, len(users)+len(chats))
-	for _, item := range users {
-		user, ok := item.(*tg.User)
+func storedDialogs(ctx context.Context, cfg Config, response tg.MessagesDialogsClass) ([]Dialog, error) {
+	hashes := make(peerHashes)
+	dialogs := hashes.dialogs(response)
+	for _, dialog := range dialogs {
+		ref := dialog.Peer
+		hash, ok := hashes[ref]
 		if !ok {
 			continue
 		}
-		key := peerKey{kind: peerKindUser, id: user.ID}
-		titles[key] = userTitle(user)
-		if user.Username != "" {
-			usernames[key] = "@" + user.Username
+		err := cfg.Store.SetSetting(ctx, peerSetting(cfg.AccountID, ref), strconv.FormatInt(hash, 10))
+		if err != nil {
+			return nil, fmt.Errorf("telegram: save dialog peer: %w", err)
 		}
 	}
-	for _, item := range chats {
-		switch chat := item.(type) {
-		case *tg.Chat:
-			titles[peerKey{kind: peerKindChat, id: chat.ID}] = chat.Title
-		case *tg.Channel:
-			key := peerKey{kind: peerKindChannel, id: chat.ID}
-			titles[key] = chat.Title
-			if chat.Username != "" {
-				usernames[key] = "@" + chat.Username
-			}
-		}
-	}
+	return dialogs, nil
+}
+
+func dialogList(response tg.MessagesDialogsClass) []Dialog {
+	return peerHashes(nil).dialogs(response)
+}
+
+func (hashes peerHashes) dialogs(response tg.MessagesDialogsClass) []Dialog {
+	dialogs, users, chats := dialogParts(response)
+	peers := hashes.index(users, chats)
 	result := make([]Dialog, 0, len(dialogs))
 	for _, item := range dialogs {
 		dialog, ok := item.(*tg.Dialog)
@@ -87,9 +85,9 @@ func dialogList(response tg.MessagesDialogsClass) []Dialog {
 		}
 		key := dialogPeerKey(dialog.Peer)
 		result = append(result, Dialog{
-			ID:     dialogPeerID(dialog.Peer),
-			Peer:   usernames[key],
-			Title:  titles[key],
+			ID:     key.id,
+			Peer:   peers[key].ref,
+			Title:  peers[key].title,
 			Kind:   key.kind,
 			Unread: dialog.UnreadCount,
 		})
@@ -117,7 +115,7 @@ func MessagesBefore(ctx context.Context, cfg Config, peer string, limit, beforeI
 	}
 	var messages []Message
 	err := Run(ctx, cfg, func(ctx context.Context, client *tg.Client, _ *tg.User) error {
-		input, err := resolvePeer(ctx, client, peer)
+		input, err := resolvePeer(ctx, client, peer, cfg)
 		if err != nil {
 			return err
 		}
@@ -219,10 +217,6 @@ func dialogPeerKey(peer tg.PeerClass) peerKey {
 	default:
 		return peerKey{}
 	}
-}
-
-func dialogPeerID(peer tg.PeerClass) int64 {
-	return dialogPeerKey(peer).id
 }
 
 func userTitle(user *tg.User) string {
