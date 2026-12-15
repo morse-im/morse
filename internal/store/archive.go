@@ -165,6 +165,11 @@ func (s *Store) SaveMessages(ctx context.Context, accountID, peer string, messag
 
 // ArchivedMessages returns the newest limit messages in chronological order.
 func (s *Store) ArchivedMessages(ctx context.Context, accountID, peer string, limit int) ([]MessageRecord, error) {
+	return s.ArchivedMessagesBefore(ctx, accountID, peer, limit, 0)
+}
+
+// ArchivedMessagesBefore returns a chronological page strictly before beforeID, or the latest page for zero.
+func (s *Store) ArchivedMessagesBefore(ctx context.Context, accountID, peer string, limit, beforeID int) ([]MessageRecord, error) {
 	err := validateAccountID(accountID)
 	if err != nil {
 		return nil, err
@@ -175,13 +180,16 @@ func (s *Store) ArchivedMessages(ctx context.Context, accountID, peer string, li
 	if limit < 1 || limit > 100 {
 		return nil, errors.New("store: archive message limit must be between 1 and 100")
 	}
+	if beforeID < 0 {
+		return nil, errors.New("store: archive message cursor must not be negative")
+	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT message_id, out, text, date
 		FROM archived_messages
-		WHERE account_id = ? AND peer = ?
+		WHERE account_id = ? AND peer = ? AND (? = 0 OR message_id < ?)
 		ORDER BY message_id DESC
 		LIMIT ?
-	`, accountID, peer, limit)
+	`, accountID, peer, beforeID, beforeID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("store: list archived messages: %w", err)
 	}

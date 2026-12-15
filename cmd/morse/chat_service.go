@@ -119,17 +119,9 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 		}
 		defer closeDatabase()
 	}
-	var messages []telegram.Message
-	if beforeID > 0 {
-		messages, err = telegram.MessagesBefore(ctx, s.config(database, accountID), peer, limit, beforeID)
-	} else {
-		messages, err = telegram.Messages(ctx, s.config(database, accountID), peer, limit)
-	}
+	messages, err := telegram.MessagesBefore(ctx, s.config(database, accountID), peer, limit, beforeID)
 	if err != nil {
-		if beforeID > 0 {
-			return nil, err
-		}
-		archived, archiveErr := database.ArchivedMessages(ctx, accountID, peer, limit)
+		archived, archiveErr := database.ArchivedMessagesBefore(ctx, accountID, peer, limit, beforeID)
 		if archiveErr != nil || len(archived) == 0 {
 			return nil, err
 		}
