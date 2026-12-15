@@ -43,6 +43,9 @@ func loadUIAccounts() ([]ui.Account, error) {
 func loadUIServices() ([]ui.Account, ui.ChatService, error, error) {
 	accounts, accountErr := loadUIAccounts()
 	chats, chatErr := newChatService()
+	if chatErr != nil {
+		return accounts, nil, accountErr, chatErr
+	}
 	return accounts, chats, accountErr, chatErr
 }
 

@@ -67,3 +67,19 @@ func TestLocalServerServesHealth(t *testing.T) {
 		t.Fatalf("token status = %d, want %d", response.StatusCode, http.StatusOK)
 	}
 }
+
+func TestOpenChatsByDefault(t *testing.T) {
+	t.Setenv("MORSE_API_ID", "")
+	_, chats, _, err := loadUIServices()
+	if err == nil || chats != nil {
+		t.Error("unconfigured service must be unavailable")
+	}
+	server, err := newLocalServer("127.0.0.1:0", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = server.Close() }()
+	if server.URL != server.URLFor("/chats") {
+		t.Error("launch did not open chats")
+	}
+}

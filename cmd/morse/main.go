@@ -179,7 +179,7 @@ func newLocalServer(addr string, accounts []ui.Account, chats ui.ChatService) (*
 	return &localServer{
 		server:  server,
 		BaseURL: baseURL,
-		URL:     baseURL + "/?token=" + token,
+		URL:     baseURL + "/chats?token=" + token,
 		errors:  serverErrors,
 		closeFn: func() error {
 			shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
