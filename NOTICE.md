@@ -16,6 +16,11 @@ MORSE's product direction and feature research build on the work of these GPL-3.
   privacy controls, local archive, deleted-message handling, edit history and notification ideas
   informed the MORSE plan. SleepyGram's repository lists AyuGram Desktop as its parent.
 
+The chat workspace takes inspiration from SleepyGram's
+[scroll restoration](https://github.com/slpkbt/SleepyGram/blob/323c740c3a/Telegram/SourceFiles/history/view/history_view_list_widget.cpp)
+and [draft handling](https://github.com/slpkbt/SleepyGram/blob/323c740c3a/Telegram/SourceFiles/history/history_widget.cpp).
+MORSE implements these interactions with server-rendered HTML and browser APIs.
+
 Feature names such as **Ghost Mode**, **anti-recall** and **local archive** are credited to those
 projects. MORSE does not claim authorship of those ideas.
 

@@ -13,7 +13,7 @@ settings — can be completed with a keyboard and a screen reader alone.
 Accessibility is not a feature added at the end. It is the acceptance criterion for every change.
 
 > **Status: pre-alpha.** Phase 0 is not signed off. A runnable local server, encrypted session
-> store, Prism bridge, gotd login/chats/send/history commands, basic accessible chat view, Wails
+> store, Prism bridge, gotd login/chats/send/history commands, continuous chat workspace, Wails
 > shell and htmx SSE demo exist. See [docs/PHASE0.md](docs/PHASE0.md) for proof and remaining
 > blockers.
 
@@ -231,7 +231,7 @@ docs/               status, architecture, accessibility, CI and decisions
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Phase 2 status](docs/PHASE2.md) - account switcher, session token and local removal
-- [Phase 3 status](docs/PHASE3.md) - chat list, live updates, pagination, replies and archive fallback
+- [Phase 3 status](docs/PHASE3.md) - keyboard controls, continuous history, replies and offline reads
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure

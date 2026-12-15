@@ -30,7 +30,7 @@ constraints change.
 - **Voice is 48 kHz mono Opus.** `voice.OggWriter.WritePCM` requires `eos=true` on the final
   frame.
 - **The local server refuses non-loopback binds** and validates the request `Host`. A
-  per-session token and CSRF protection are planned, not implemented. The Wails shell must load
+  per-session token and CSRF checks protect the UI. The Wails shell must load
   that server, not Wails' AssetServer, because the AssetServer does not support streaming/SSE.
 - **Docs are English.** The UI will be English and Russian.
 - **License is GPL-3.0.** Preserve attribution to Telegram Desktop, AyuGram Desktop and
@@ -109,7 +109,10 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.
-- `web/static/` — embedded CSS and future assets; update `embed.go` when adding a new extension.
+- Both shells start at `/chats`. `web/static/chats.js` enhances templ fragments with anchored
+  history, keyboard navigation and EventSource. Run `python scripts/chat-smoke/smoke.py` with
+  Python Playwright and Edge or Chromium to verify the interaction against a local fixture.
+- `web/static/` — embedded CSS and scripts; update `embed.go` when adding a new extension.
 - `internal/store/` — encrypted SQLite; `Open(ctx, Config)`, migrations in `store.go`.
 - `internal/speech/` — Prism purego bindings and platform library loaders.
 - `internal/voice/` — Opus codec and Ogg/Opus writer.

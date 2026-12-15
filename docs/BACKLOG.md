@@ -14,7 +14,7 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
   conversation view and send form exist. Dialog and text-message pages are archived in the encrypted
   database and used when Telegram is unreachable. A Telegram update watcher streams new messages for the
-  selected peer, and older-message pages use a before-ID cursor. Reconnect/gap recovery, date
+  selected peer, and scrolling up loads earlier rows in place. Full gap recovery, date
   separators, actions and media remain open. Phase 5 archive storage and offline fallback exist;
   Ghost Mode, anti-recall semantics and media retention remain open. Phases 4, 6 and 7 are not
   started; phases 8–9 are deferred.
@@ -48,12 +48,12 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] CLI `morse send` and `morse history` with peer/limit validation; live proof still pending.
 - [ ] First live Phase 0 proof: send one text and receive one through an update/poll path.
 - [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
-- [x] Older-message pagination with a before-ID cursor.
+- [x] Continuous history, anchored scrolling, per-window drafts and keyboard replies.
 - [ ] Date separators, thread/topic context and stable focus on new messages.
 - [x] Send text and reply to a message.
 - [ ] Forward, edit, delete and react.
 - [ ] Media, files, voice notes, video notes, downloads and upload progress.
-- [ ] Search, drafts, pins, forums and topics.
+- [ ] Message search, persistent drafts, pins, forums and topics.
 - [ ] Receive/update loop, reconnect, gap recovery and duplicate suppression.
 - [x] Encrypted local archive for dialogs and text messages, with an offline fallback.
 - [ ] Media cache limits and offline media.
