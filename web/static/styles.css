@@ -177,7 +177,7 @@ main:has(#workspace) { max-width: none; padding: 0; }
 #workspace button { cursor: pointer; color: var(--background); background: var(--accent); font-weight: 600; }
 #dialogs { padding: 1rem; overflow: auto; border-right: 1px solid var(--line); }
 #dialogs header strong { letter-spacing: .14em; color: var(--accent); }
-#dialogs h1 { margin-top: 1rem; font-size: 1.5rem; }
+#dialogs h2 { margin-top: 1rem; font-size: 1.5rem; }
 #filter { width: 100%; margin: 1rem 0; }
 #workspace ul { padding: 0; list-style: none; }
 .chat-list a { color: inherit; padding: 1rem .8rem; text-decoration: none; border-radius: .85rem; }

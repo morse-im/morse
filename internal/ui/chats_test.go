@@ -73,7 +73,7 @@ func TestChatsPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"<h1>Chats</h1>", testChatTitle, "2 unread", "/chats?peer=%40team"} {
+	for _, want := range []string{"<h2>Chats</h2>", testChatTitle, "2 unread", "/chats?peer=%40team"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("chats page does not contain %q", want)
 		}

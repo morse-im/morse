@@ -31,6 +31,7 @@ type ChatsView struct {
 	CSRF             string
 	ServiceAvailable bool
 	Chats            []Chat
+	Cursor           string
 	Peer             string
 	PeerTitle        string
 	Messages         []Message
@@ -48,10 +49,11 @@ templ Chats(view ChatsView) {
 templ chatsContent(view ChatsView) {
 	<script src="/static/dates.js" defer></script>
 	<script src="/static/chats.js" defer></script>
+	<h1 class="visually-hidden">MORSE chats</h1>
 	<div id="workspace" data-account={ view.Active }>
 		<section id="dialogs" aria-label="Recent chats">
 			<header><strong>MORSE</strong> <a href="/accounts">Accounts</a></header>
-			<h1>Chats</h1>
+			<h2>Chats</h2>
 			<label id="send-option" hidden><input id="enter-send" type="checkbox" checked/> Send with Enter</label>
 			if view.Active != "" {
 				<p>Active account: { view.Active }</p>
@@ -62,22 +64,7 @@ templ chatsContent(view ChatsView) {
 			if len(view.Chats)>0 {
 				<label for="filter" hidden>Filter recent chats</label>
 				<input id="filter" type="search" aria-label="Filter recent chats" placeholder="Search chats" hidden/>
-				<ul class="chat-list" aria-label="Recent Telegram chats">
-					for _, chat := range view.Chats {
-						<li>
-							if chat.Href!="" {
-								<a href={ chat.Href }>
-									<strong>{ chat.Title }</strong>
-									if chat.Unread>0 {
-										<span class="badge">{ chat.Unread } unread</span>
-									}
-								</a>
-							} else {
-								<span>{ chat.Title } (peer not supported yet)</span>
-							}
-						</li>
-					}
-				</ul>
+				@DialogList(view.Chats, view.Cursor)
 			} else if view.Error=="" {
 				<p>No recent chats.</p>
 			}
@@ -85,6 +72,25 @@ templ chatsContent(view ChatsView) {
 		</section>
 		@Conversation(view)
 	</div>
+}
+
+templ DialogList(chats []Chat, cursor string) {
+	<ul data-cursor={ cursor } class="chat-list" aria-label="Recent Telegram chats">
+		for _, chat := range chats {
+			<li>
+				if chat.Href!="" {
+					<a href={ chat.Href }>
+						<strong>{ chat.Title }</strong>
+						if chat.Unread>0 {
+							<span class="badge">{ chat.Unread } unread</span>
+						}
+					</a>
+				} else {
+					<span>{ chat.Title } (peer not supported yet)</span>
+				}
+			</li>
+		}
+	</ul>
 }
 
 templ Conversation(view ChatsView) {

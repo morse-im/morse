@@ -17,6 +17,8 @@ import (
 
 const team = "@team"
 
+func pinned() ui.Chat { return ui.Chat{Peer: team, Title: "Team"} }
+
 type chats struct {
 	mu       sync.Mutex
 	rows     map[string][]ui.Message
@@ -24,7 +26,24 @@ type chats struct {
 }
 
 func (c *chats) Dialogs(context.Context, string) ([]ui.Chat, error) {
-	return []ui.Chat{{Peer: team, Title: "Team"}, {Peer: "@other", Title: "Other"}}, nil
+	return []ui.Chat{pinned(), {Peer: "@other", Title: "Other", Cursor: "batch+2&"}}, nil
+}
+
+func (c *chats) MoreDialogs(_ context.Context, _, after string) ([]ui.Chat, error) {
+	if after == "batch+2&" {
+		rows := make([]ui.Chat, 2, 26)
+		rows[0] = pinned()
+		rows[1] = ui.Chat{Peer: "@remote", Title: "Remote team"}
+		for id := range 24 {
+			rows = append(rows, ui.Chat{Peer: fmt.Sprintf("@room%d", id), Title: fmt.Sprintf("Room %d", id)})
+		}
+		rows[len(rows)-1].Cursor = "last"
+		return rows, nil
+	}
+	if after == "last" {
+		return []ui.Chat{pinned(), {Peer: "@final", Title: "Final"}}, nil
+	}
+	return nil, fmt.Errorf("unexpected cursor %q", after)
 }
 
 func (c *chats) History(ctx context.Context, account, peer string, limit int) ([]ui.Message, error) {

@@ -64,29 +64,80 @@
     }
   }
 
-  for (const link of links) {
-    link.addEventListener('click', event => {
-      if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+  if (filter) {
+    const list = dialogs.querySelector('.chat-list');
+    const peers = new Set(links.map(peerOf));
+    const visible = () => links.filter(link => !link.parentElement.hidden);
+    let pending;
+
+    list.onclick = event => {
+      const link = event.target.closest('a');
+      if (!link || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       openChat(link);
-    });
-  }
-  if (filter) {
+    };
     filter.hidden = false;
     filter.labels[0].hidden = false;
     filter.oninput = () => {
       const query = filter.value.trim().toLocaleLowerCase();
-      for (const row of dialogs.querySelectorAll('li')) {
+      for (const row of list.children) {
         row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
       }
-      status.textContent = dialogs.querySelector('li:not([hidden])') ? '' : 'No matching chats';
+      status.textContent = list.querySelector('li:not([hidden])') ? '' : 'No matching chats';
     };
-    dialogs.onkeydown = event => {
+
+    async function appendDialogs(after) {
+      try {
+        const query = new URLSearchParams({account, after});
+        const response = await fetch('/chats/dialogs?' + query);
+        if (!response.ok) throw new Error('Chats unavailable');
+        const batch = parse(await response.text()).querySelector('.chat-list');
+        if (!batch || batch.dataset.cursor === after) throw new Error('Unexpected chat batch');
+        for (const row of [...batch.children]) {
+          const link = row.querySelector('a');
+          if (link) {
+            const peer = peerOf(link);
+            if (peers.has(peer)) continue;
+            peers.add(peer);
+            links.push(link);
+            if (peer === panel.dataset.peer) link.setAttribute('aria-current', 'true');
+          }
+          list.append(row);
+        }
+        list.dataset.cursor = batch.dataset.cursor;
+        filter.oninput();
+      } catch {
+        status.textContent = 'Could not load more chats. Scroll or press Down at the end to retry.';
+      } finally {
+        pending = null;
+      }
+    }
+
+    function moreDialogs() {
+      if (list.dataset.cursor) pending ??= appendDialogs(list.dataset.cursor);
+      return pending;
+    }
+
+    dialogs.onscroll = () => {
+      if (dialogs.scrollTop > 0 && dialogs.scrollHeight - dialogs.clientHeight - dialogs.scrollTop < 100) {
+        moreDialogs();
+      }
+    };
+    dialogs.onkeydown = async event => {
       if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-      const visible = links.filter(link => !link.parentElement.hidden);
-      const index = visible.indexOf(event.target);
+      const rows = visible();
+      const index = rows.indexOf(event.target);
+      if (index < 0 && event.target !== filter) return;
       event.preventDefault();
-      (event.key === 'ArrowDown' ? visible[index + 1] : visible[index - 1] || filter)?.focus();
+      if (event.key === 'ArrowUp') {
+        (rows[index - 1] || filter).focus();
+      } else if (rows[index + 1]) {
+        rows[index + 1].focus();
+      } else {
+        const query = filter.value;
+        await moreDialogs();
+        if (document.activeElement === event.target && filter.value === query) visible()[index + 1]?.focus();
+      }
     };
   }
 

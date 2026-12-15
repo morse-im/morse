@@ -36,6 +36,7 @@ type Account struct {
 
 // Chat is one dialog shown in the chat list.
 type Chat struct {
+	Cursor string // Opaque continuation on the last dialog, empty at the end.
 	Peer   string
 	Title  string
 	Kind   string
@@ -99,6 +100,9 @@ func NewWithConfig(cfg Config) http.Handler {
 	mux.HandleFunc("POST /accounts/remove", reg.removeAccount)
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, reg.snapshot(), "")
+	})
+	mux.HandleFunc("GET /chats/dialogs", func(w http.ResponseWriter, r *http.Request) {
+		dialogFragment(w, r, reg.snapshot())
 	})
 	mux.HandleFunc("GET /chats/conversation", func(w http.ResponseWriter, r *http.Request) { conversationFragment(w, r, reg.snapshot()) })
 	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +346,7 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 		renderHTML(r.Context(), w, templates.Chats(view))
 		return
 	}
-	view.Chats = chatRows(dialogs)
+	view.Chats, view.Cursor = chatRows(dialogs)
 	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
 	if peer != "" {
 		before, _ := strconv.Atoi(r.URL.Query().Get("before"))
@@ -358,7 +362,40 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 	renderHTML(r.Context(), w, templates.Chats(view))
 }
 
-func chatRows(dialogs []Chat) []templates.Chat {
+type dialogPager interface {
+	MoreDialogs(ctx context.Context, accountID, after string) ([]Chat, error)
+}
+
+func dialogFragment(w http.ResponseWriter, r *http.Request, cfg Config) {
+	pager, ok := cfg.Chats.(dialogPager)
+	if !ok {
+		http.Error(w, "Dialog continuation unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	active := activeAccount(r, cfg.Accounts)
+	query := r.URL.Query()
+	if active == "" || query.Get("account") != active {
+		http.Error(w, "Account changed. Reopen chats.", http.StatusConflict)
+		return
+	}
+	after := query.Get("after")
+	if after == "" {
+		http.Error(w, "missing cursor", http.StatusBadRequest)
+		return
+	}
+	dialogs, err := pager.MoreDialogs(r.Context(), active, after)
+	if err != nil {
+		http.Error(w, "Could not load more chats.", http.StatusBadGateway)
+		return
+	}
+	rows, cursor := chatRows(dialogs)
+	renderHTML(r.Context(), w, templates.DialogList(rows, cursor))
+}
+
+func chatRows(dialogs []Chat) ([]templates.Chat, string) {
+	if len(dialogs) == 0 {
+		return nil, ""
+	}
 	rows := make([]templates.Chat, 0, len(dialogs))
 	for _, dialog := range dialogs {
 		href := ""
@@ -369,7 +406,7 @@ func chatRows(dialogs []Chat) []templates.Chat {
 			Title: dialog.Title, Kind: dialog.Kind, Unread: dialog.Unread, Href: href,
 		})
 	}
-	return rows
+	return rows, dialogs[len(dialogs)-1].Cursor
 }
 
 const historyBatch = 50
