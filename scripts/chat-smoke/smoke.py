@@ -53,6 +53,9 @@ def smoke(page, base):
 
     expect(page.locator(ROWS).last).to_be_focused()
     expect(page.locator("#chat-live")).to_be_empty()
+    reading = page.locator(f'{ROWS}[data-id="18"]')
+    reading.evaluate("row => row.scrollIntoView({block:'center'})")
+    top = reading.bounding_box()["y"]
     editor.fill("Team draft")
     other.click()
     expect(page.locator(ROWS)).to_have_count(1)
@@ -61,6 +64,8 @@ def smoke(page, base):
     editor.fill("Other draft")
     team.click()
     expect(editor).to_have_value("Team draft")
+    expect(reading).to_be_in_viewport()
+    assert abs(reading.bounding_box()["y"] - top) < 2
     page.locator(ROWS).last.locator(".reply").click()
     expect(page.locator('input[name="reply-to"]')).to_have_value("123")
     expect(editor).to_have_value("Team draft")

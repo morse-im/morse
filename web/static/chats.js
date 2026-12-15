@@ -9,6 +9,9 @@
   const links = [...dialogs.querySelectorAll('.chat-list a')];
   document.querySelector('#send-option').hidden = false;
   const drafts = new Map();
+  // Retain a small number of reading positions without background streams.
+  const positions = new Map();
+  let remember = () => {};
   const peerOf = link => new URL(link.href).searchParams.get('peer');
   const parse = html => new DOMParser().parseFromString(html, 'text/html');
   let panel = document.querySelector('#conversation');
@@ -27,6 +30,7 @@
   function showList() {
     opening?.abort();
     status.textContent = '';
+    remember();
     workspace.classList.remove('reading');
     const selected = dialogs.querySelector('[aria-current]');
     (selected && !selected.parentElement.hidden ? selected : filter)?.focus();
@@ -48,6 +52,7 @@
       const next = await conversation(peer, null, signal);
       if (signal.aborted) return;
       next.querySelector('#chat-title').textContent = link.querySelector('strong').textContent;
+      remember();
       stream?.close();
       panel.replaceWith(next);
       panel = next;
@@ -97,7 +102,19 @@
     const history = find('#history');
     const list = find('#chat-messages');
     const live = find('#chat-live');
-    const older = find('#older');
+    let older = find('#older');
+    const saved = positions.get(peer);
+    positions.delete(peer);
+    if (saved && list.firstElementChild) {
+      const first = list.firstElementChild.dataset.id;
+      const overlap = saved.rows.findIndex(row => row.dataset.id === first);
+      if (overlap > 0) {
+        list.prepend(...saved.rows.slice(0, overlap));
+        older?.remove();
+        older = saved.older;
+        if (older) list.before(older);
+      }
+    }
     const latest = find('#latest');
     const form = find('form');
     const field = find('textarea');
@@ -106,6 +123,20 @@
     const ids = new Set([...list.children].map(row => row.dataset.id));
     const nearEnd = () => history.scrollHeight - history.clientHeight - history.scrollTop < 32;
     const bottom = () => { history.scrollTop = history.scrollHeight; latest.hidden = true; };
+    remember = () => {
+      if (!history.clientHeight) return;
+      positions.delete(peer);
+      if (nearEnd()) return;
+      const top = history.getBoundingClientRect().top;
+      const rows = [...list.children];
+      const anchor = rows.find(row => row.getBoundingClientRect().bottom > top);
+      if (!anchor) return;
+      positions.set(peer, {
+        id: anchor.dataset.id, offset: anchor.getBoundingClientRect().top - top,
+        rows: rows.map(row => row.cloneNode(true)), older: older?.isConnected ? older.cloneNode(true) : null
+      });
+      if (positions.size > 4) positions.delete(positions.keys().next().value);
+    };
     const focusRow = row => {
       if (!row) return;
       row.focus({preventScroll: true});
@@ -250,9 +281,14 @@
     view.addEventListener('sent', () => {
       setReply(draft.id, draft.label);
       notice.textContent = 'Message sent';
+      if (form.contains(document.activeElement)) bottom();
       refresh();
     });
-    bottom();
+    const anchor = saved && [...list.children].find(row => row.dataset.id === saved.id);
+    if (anchor) {
+      history.scrollTop += anchor.getBoundingClientRect().top - history.getBoundingClientRect().top - saved.offset;
+      latest.hidden = nearEnd();
+    } else bottom();
     if (live.dataset.stream) {
       stream = new EventSource(live.dataset.stream);
       stream.onmessage = event => append(parse(event.data).querySelector('li[data-id]'));
