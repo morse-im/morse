@@ -399,6 +399,14 @@ func accountViews(accounts []Account) []templates.Account {
 	return view
 }
 
+func ghostMode(ctx context.Context, cfg Config, account string) bool {
+	if cfg.Privacy == nil || account == "" {
+		return false
+	}
+	settings, err := cfg.Privacy.Privacy(ctx, account)
+	return err == nil && settings.GhostMode
+}
+
 func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message string) {
 	active := activeAccount(r, cfg.Accounts)
 	view := templates.ChatsView{
@@ -407,6 +415,7 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 		CSRF:             cfg.Token,
 		ServiceAvailable: cfg.Chats != nil,
 		Error:            message,
+		GhostMode:        ghostMode(r.Context(), cfg, active),
 	}
 	if cfg.Chats == nil {
 		view.Error = "Chat service is unavailable. Set MORSE_API_ID, MORSE_API_HASH and the archive key, then restart."

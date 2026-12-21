@@ -38,6 +38,7 @@ type ChatsView struct {
 	PeerTitle        string
 	Messages         []Message
 	SSEURL           string
+	GhostMode        bool
 	OlderURL         string
 	NewerURL         string
 	ReplyTo          string
@@ -95,7 +96,7 @@ templ chatsContent(view ChatsView) {
 		</dialog>
 	</template>
 	<h1 class="visually-hidden">MORSE chats</h1>
-	<div id="workspace" data-account={ view.Active }>
+	<div id="workspace" data-account={ view.Active } data-ghost={ strconv.FormatBool(view.GhostMode) }>
 		<section id="dialogs" aria-label="Recent chats">
 			<header><strong>MORSE</strong> <a href="/accounts">Accounts</a></header>
 			<h2>Chats</h2>

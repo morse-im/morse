@@ -1,6 +1,7 @@
 (() => {
   const workspace = document.querySelector('#workspace');
   if (!workspace) return;
+  const ghost = workspace.dataset.ghost === 'true';
   let current;
 
   function attach() {
@@ -48,11 +49,12 @@
       const url = '/chats/upload/' + crypto.randomUUID();
       active = {controller, url};
       error.textContent = '';
-      status.textContent = 'Uploading ' + file.name;
+      status.textContent = ghost ? 'Uploading document. Progress is hidden in Ghost Mode.' : 'Uploading ' + file.name;
       input.disabled = send.disabled = true;
       progress.max = file.size;
       progress.value = 0;
-      cancel.hidden = progress.hidden = false;
+      cancel.hidden = false;
+      progress.hidden = ghost;
       cancel.focus();
       let announced = 0;
       async function poll() {
@@ -60,7 +62,7 @@
           const response = await fetch(url, {signal, cache: 'no-store'});
           if (!response.ok) return;
           const bytes = Number(await response.text());
-          if (signal.aborted) return;
+          if (signal.aborted || ghost) return;
           progress.value = bytes;
           const percent = Math.floor(bytes * 100 / file.size);
           if (percent === 100) status.textContent = 'Sending document…';
