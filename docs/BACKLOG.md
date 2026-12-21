@@ -141,7 +141,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
       confidentiality but not authenticated encryption.
 - [ ] Directly test encrypted VFS temporary-file bytes under a forced temp-spill workload.
 - [ ] Security review, local token/CSRF, secret handling and dependency audit.
-- [ ] Pin third-party GitHub Actions and release tools to full commit SHAs.
+- [x] Pin third-party GitHub Actions to full commit SHAs with version comments (Dependabot
+      maintained), the review action to its real v5.0.1 tag, GoReleaser to v2.20.6 and
+      golangci-lint to v2.16.0.
 - [ ] Signed updates and a reproducible portable Windows release.
 - [ ] Release notes, installer checks, rollback and support docs.
 - [ ] Final [PHASE0.md](PHASE0.md) and phase evidence review.

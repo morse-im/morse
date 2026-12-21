@@ -294,3 +294,10 @@ the commit history and tests carry the details.
   loaded messages and sends them through the existing Prism read endpoint, announcing start in
   the chat status. Extended the fixture with a no-op reader and the Edge action scenario with
   axe-core audits; documented the phase limits.
+
+## 2026-12-22 — Pinned CI actions and exact release tools
+
+- Pinned every third-party GitHub Action in the workflows to a verified full commit SHA with a
+  version comment, corrected dependency review to the existing v5.0.1 tag and pinned
+  GoReleaser to v2.20.6.
+- Added pinning policy to docs/CI.md, ARCHITECTURE, BACKLOG and AGENTS.

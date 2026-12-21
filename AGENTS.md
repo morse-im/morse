@@ -200,7 +200,9 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 
 - The user writes in Russian; repository docs and code comments are English.
 - The user wants the latest/best tooling, maximum CI coverage, daily dependency checks and
-  auto-merge. Prefer current stable major versions and verify them rather than guessing.
+  auto-merge. Prefer current stable releases and verify them rather than guessing. Third-party
+  GitHub Actions stay pinned to full commit SHAs with version comments (Dependabot updates
+  them); release and lint tool versions are exact.
 - Use the browser or web search when current external information is needed; Google is the
   preferred search engine.
 - Keep progress moving autonomously and report what changed, why, and how it was verified.

@@ -247,8 +247,10 @@ Logs are local and are never uploaded.
 - API credentials are supplied through environment variables and are never stored. The Telegram
   session is stored in the encrypted archive.
 - Message content is never logged by default; callers must apply `logging.Redact`.
-- Go modules are pinned and reviewed. GitHub Actions and release tools currently use major
-  version tags; SHA pinning is planned.
+- Go modules are pinned and reviewed. Third-party GitHub Actions are pinned to full commit SHAs
+  with version comments and maintained by Dependabot; GoReleaser runs the exact v2.20.6 tool
+  release and golangci-lint the exact v2.16.0 release. Signed updates and reproducibility
+  checks remain planned.
 - There is no telemetry. Crash reports, if added later, are opt-in.
 - Updates are not implemented; signing and verification are planned.
 - Security reports go through GitHub private advisories, as described in

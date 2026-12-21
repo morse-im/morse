@@ -17,6 +17,13 @@ were intentionally skipped.
 `go.mod`, `go.sum` or `.github/dependabot.yml` changes. Both are advisory; **CI gate** is the
 required check.
 
+## Action and tool pinning
+
+Third-party GitHub Actions use full commit SHAs with a trailing version comment; Dependabot's
+github-actions updater maintains them. Dependency review uses v5.0.1 because the action has no
+floating v5 tag. GoReleaser uses the exact v2.20.6 tool release and golangci-lint v2.16.0; other
+tools are pinned through go.mod tool directives.
+
 ## Why a gate
 
 A path-filtered workflow that never starts leaves its required checks pending. The gate always
