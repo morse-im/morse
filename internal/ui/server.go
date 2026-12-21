@@ -60,6 +60,11 @@ type AccountRemover interface {
 	RemoveAccount(ctx context.Context, accountID string) error
 }
 
+// AccountSignOut revokes a Telegram session and removes the local account.
+type AccountSignOut interface {
+	SignOut(ctx context.Context, accountID string) error
+}
+
 // ChatService is the Telegram-facing boundary used by the HTML UI. Tests use
 // a fake implementation; production wires the gotd adapter.
 type ChatService interface {
@@ -78,6 +83,7 @@ type Config struct {
 	Accounts []Account
 	Chats    ChatService
 	Remover  AccountRemover
+	SignOut  AccountSignOut
 	Reader   ReadAloud
 }
 
@@ -110,6 +116,7 @@ func NewWithConfig(cfg Config) http.Handler {
 		selectAccount(w, r, reg.snapshot())
 	})
 	mux.HandleFunc("POST /accounts/remove", reg.removeAccount)
+	mux.HandleFunc("POST /accounts/logout", reg.signOutAccount)
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, reg.snapshot(), "")
 	})
@@ -271,28 +278,15 @@ func activeAccount(r *http.Request, accounts []Account) string {
 
 func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
 	active := activeAccount(r, cfg.Accounts)
-	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token))
+	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token, cfg.SignOut != nil))
 }
 
 func (reg *accountRegistry) removeAccount(w http.ResponseWriter, r *http.Request) {
 	reg.removeMu.Lock()
 	defer reg.removeMu.Unlock()
 	cfg := reg.snapshot()
-	if cfg.Remover == nil {
-		http.Error(w, "account removal is unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	active := activeAccount(r, cfg.Accounts)
-	if active == "" {
-		http.Error(w, "no active account", http.StatusBadRequest)
-		return
-	}
-	if r.PostFormValue("account") != active {
-		http.Error(w, "Account changed. Reopen accounts.", http.StatusConflict)
-		return
-	}
-	if r.PostFormValue("confirm") != "yes" {
-		http.Error(w, "confirmation is required", http.StatusBadRequest)
+	active, ok := accountActionTarget(w, r, cfg, cfg.Remover != nil, "account removal is unavailable")
+	if !ok {
 		return
 	}
 	err := cfg.Remover.RemoveAccount(r.Context(), active)
@@ -300,6 +294,47 @@ func (reg *accountRegistry) removeAccount(w http.ResponseWriter, r *http.Request
 		http.Error(w, "could not remove the local account", http.StatusInternalServerError)
 		return
 	}
+	reg.finishAccountAction(w, r, active)
+}
+
+func (reg *accountRegistry) signOutAccount(w http.ResponseWriter, r *http.Request) {
+	reg.removeMu.Lock()
+	defer reg.removeMu.Unlock()
+	cfg := reg.snapshot()
+	active, ok := accountActionTarget(w, r, cfg, cfg.SignOut != nil, "account sign-out is unavailable")
+	if !ok {
+		return
+	}
+	err := cfg.SignOut.SignOut(r.Context(), active)
+	if err != nil {
+		http.Error(w, "could not sign out the account on Telegram", http.StatusBadGateway)
+		return
+	}
+	reg.finishAccountAction(w, r, active)
+}
+
+func accountActionTarget(w http.ResponseWriter, r *http.Request, cfg Config, available bool, unavailable string) (string, bool) {
+	if !available {
+		http.Error(w, unavailable, http.StatusServiceUnavailable)
+		return "", false
+	}
+	active := activeAccount(r, cfg.Accounts)
+	if active == "" {
+		http.Error(w, "no active account", http.StatusBadRequest)
+		return "", false
+	}
+	if r.PostFormValue("account") != active {
+		http.Error(w, "Account changed. Reopen accounts.", http.StatusConflict)
+		return "", false
+	}
+	if r.PostFormValue("confirm") != "yes" {
+		http.Error(w, "confirmation is required", http.StatusBadRequest)
+		return "", false
+	}
+	return active, true
+}
+
+func (reg *accountRegistry) finishAccountAction(w http.ResponseWriter, r *http.Request, active string) {
 	reg.forget(active)
 	http.SetCookie(w, &http.Cookie{ //nolint:gosec // loopback HTTP cannot use Secure.
 		Name: accountCookie, Value: "", Path: "/", MaxAge: -1,

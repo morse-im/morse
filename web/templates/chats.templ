@@ -101,7 +101,7 @@ templ chatsContent(view ChatsView) {
 			<h2>Chats</h2>
 			<label id="send-option" hidden><input id="enter-send" type="checkbox" checked/> Send with Enter</label>
 			if view.Active != "" {
-				<p>Active account: { view.Active }</p>
+				<p id="active-account" role="status">Active account: <strong>{ activeAccountLabel(view.Accounts, view.Active) }</strong></p>
 			}
 			if view.Error != "" {
 				<p role="alert">{ view.Error }</p>

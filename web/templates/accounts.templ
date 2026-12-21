@@ -8,11 +8,11 @@ type Account struct {
 	LastUsed    string
 }
 
-templ Accounts(accounts []Account, active, csrf string) {
-	@Layout("Accounts", accountsContent(accounts, active, csrf))
+templ Accounts(accounts []Account, active, csrf string, canSignOut bool) {
+	@Layout("Accounts", accountsContent(accounts, active, csrf, canSignOut))
 }
 
-templ accountsContent(accounts []Account, active, csrf string) {
+templ accountsContent(accounts []Account, active, csrf string, canSignOut bool) {
 	<h1>Accounts</h1>
 	<p class="lead">
 		MORSE keeps up to 12 encrypted Telegram sessions in the local archive. Select an
@@ -30,7 +30,7 @@ templ accountsContent(accounts []Account, active, csrf string) {
 	} else {
 		<section aria-labelledby="switch-heading">
 			<h2 id="switch-heading">Switch account</h2>
-			<p>Active account: <strong>{ active }</strong></p>
+			<p id="active-account" role="status">Active account: <strong>{ activeAccountLabel(accounts, active) }</strong></p>
 			<form method="post" action="/accounts/select">
 				<input type="hidden" name="csrf" value={ csrf }/>
 				<label for="account-select">Account</label>
@@ -76,10 +76,39 @@ templ accountsContent(accounts []Account, active, csrf string) {
 					<button type="submit">Forget { active } locally</button>
 				</form>
 			</section>
+
+			if canSignOut {
+				<section aria-labelledby="signout-heading">
+					<h2 id="signout-heading">Sign out on Telegram</h2>
+					<p id="signout-warning">
+						Signing out <strong>{ activeAccountLabel(accounts, active) }</strong> revokes this session on
+						Telegram's servers and deletes its local session, account details and local chat history
+						from this archive.
+					</p>
+					<form method="post" action="/accounts/logout">
+						<input type="hidden" name="csrf" value={ csrf }/>
+						<input type="hidden" name="account" value={ active }/>
+						<label>
+							<input type="checkbox" name="confirm" value="yes" required aria-describedby="signout-warning"/>
+							I understand that this revokes the session on Telegram and removes local data.
+						</label>
+						<button type="submit">Sign out { activeAccountLabel(accounts, active) } on Telegram</button>
+					</form>
+				</section>
+			}
 		}
 	}
 
 	<p><a href="/">Back to home</a></p>
+}
+
+func activeAccountLabel(accounts []Account, id string) string {
+	for _, account := range accounts {
+		if account.ID == id {
+			return accountLabel(account)
+		}
+	}
+	return id
 }
 
 func accountLabel(account Account) string {

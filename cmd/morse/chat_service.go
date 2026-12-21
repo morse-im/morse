@@ -86,6 +86,24 @@ func (s *chatService) RemoveAccount(ctx context.Context, accountID string) error
 	return err
 }
 
+func (s *chatService) SignOut(ctx context.Context, accountID string) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	err = telegram.LogOut(ctx, s.config(database, accountID))
+	if err != nil {
+		return err
+	}
+	s.pool.Forget(accountID)
+	err = database.RemoveAccount(ctx, accountID)
+	if err != nil {
+		s.pool.Restore(accountID)
+	}
+	return err
+}
+
 func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, ui.Message)) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
