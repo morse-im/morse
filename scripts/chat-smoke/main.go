@@ -19,6 +19,12 @@ import (
 
 const team = "@team"
 
+type fixtureReader struct{}
+
+func (fixtureReader) Read(string) error { return nil }
+
+func (fixtureReader) Stop() error { return nil }
+
 func pinned() ui.Chat { return ui.Chat{Peer: team, Title: "Team"} }
 
 type chats struct {
@@ -182,7 +188,7 @@ func main() {
 	})
 	mux.HandleFunc("POST /fixture/incoming", service.inject)
 	mux.Handle("/", ui.NewWithConfig(ui.Config{
-		Accounts: []ui.Account{{ID: "smoke", DisplayName: "Smoke"}}, Chats: service,
+		Accounts: []ui.Account{{ID: "smoke", DisplayName: "Smoke"}}, Chats: service, Reader: fixtureReader{},
 	}))
 	server := httptest.NewServer(mux)
 	defer server.Close()
