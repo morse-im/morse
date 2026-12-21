@@ -50,19 +50,27 @@ func recordArchivedEdit(ctx context.Context, tx *sql.Tx, accountID, peer string,
 }
 
 // MessageEdits returns earlier versions of one cached message, oldest first.
-func (s *Store) MessageEdits(ctx context.Context, accountID, peer string, id, limit int) ([]MessageEdit, error) {
+func validateMessageEditQuery(accountID, peer string, id, limit int) error {
 	err := validateAccountID(accountID)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if strings.TrimSpace(peer) == "" {
-		return nil, errors.New("store: message edit peer is required")
+		return errors.New("store: message edit peer is required")
 	}
 	if id < 1 || id > math.MaxInt32 {
-		return nil, errors.New("store: message edit id is invalid")
+		return errors.New("store: message edit id is invalid")
 	}
 	if limit < 1 || limit > 100 {
-		return nil, errors.New("store: message edit limit must be between 1 and 100")
+		return errors.New("store: message edit limit must be between 1 and 100")
+	}
+	return nil
+}
+
+func (s *Store) MessageEdits(ctx context.Context, accountID, peer string, id, limit int) ([]MessageEdit, error) {
+	err := validateMessageEditQuery(accountID, peer, id, limit)
+	if err != nil {
+		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT revision, text, recorded_at

@@ -142,34 +142,9 @@ func (s *Store) SaveMessages(ctx context.Context, accountID, peer string, messag
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, message := range messages {
-		out := 0
-		if message.Out {
-			out = 1
-		}
-		var previous string
-		err = tx.QueryRowContext(ctx, `
-			SELECT text FROM archived_messages
-			WHERE account_id = ? AND peer = ? AND message_id = ?
-		`, accountID, peer, message.ID).Scan(&previous)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("store: read archived message %d: %w", message.ID, err)
-		}
-		if err == nil && previous != message.Text {
-			err = recordArchivedEdit(ctx, tx, accountID, peer, message.ID, previous)
-			if err != nil {
-				return err
-			}
-		}
-		_, err = tx.ExecContext(ctx, `
-			INSERT INTO archived_messages (account_id, peer, message_id, out, text, date)
-			VALUES (?, ?, ?, ?, ?, ?)
-			ON CONFLICT(account_id, peer, message_id) DO UPDATE SET
-				out = excluded.out,
-				text = excluded.text,
-				date = excluded.date
-		`, accountID, peer, message.ID, out, message.Text, message.Date.UTC().Format(time.RFC3339Nano))
+		err = saveArchivedMessage(ctx, tx, accountID, peer, message)
 		if err != nil {
-			return fmt.Errorf("store: archive message %d: %w", message.ID, err)
+			return err
 		}
 	}
 	err = tx.Commit()
@@ -177,6 +152,50 @@ func (s *Store) SaveMessages(ctx context.Context, accountID, peer string, messag
 		return fmt.Errorf("store: commit message archive: %w", err)
 	}
 	return nil
+}
+
+func saveArchivedMessage(ctx context.Context, tx *sql.Tx, accountID, peer string, message MessageRecord) error {
+	out := 0
+	if message.Out {
+		out = 1
+	}
+	previous, exists, err := previousArchivedText(ctx, tx, accountID, peer, message.ID)
+	if err != nil {
+		return err
+	}
+	if exists && previous != message.Text {
+		err = recordArchivedEdit(ctx, tx, accountID, peer, message.ID, previous)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO archived_messages (account_id, peer, message_id, out, text, date)
+		VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT(account_id, peer, message_id) DO UPDATE SET
+			out = excluded.out,
+			text = excluded.text,
+			date = excluded.date
+	`, accountID, peer, message.ID, out, message.Text, message.Date.UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return fmt.Errorf("store: archive message %d: %w", message.ID, err)
+	}
+	return nil
+}
+
+func previousArchivedText(ctx context.Context, tx *sql.Tx, accountID, peer string, id int) (string, bool, error) {
+	var previous string
+	err := tx.QueryRowContext(ctx, `
+		SELECT text FROM archived_messages
+		WHERE account_id = ? AND peer = ? AND message_id = ?
+	`, accountID, peer, id).Scan(&previous)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("store: read archived message %d: %w", id, err)
+	}
+	return previous, true, nil
 }
 
 // ArchivedMessages returns the newest limit messages in chronological order.
