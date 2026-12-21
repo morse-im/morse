@@ -10,11 +10,13 @@ import (
 )
 
 const (
-	testToken     = "secret"
-	testAccountID = "default"
-	testNoStore   = "no-store"
-	aliceName     = "Alice"
-	bobName       = "Bob"
+	testToken       = "secret"
+	testAccountID   = "default"
+	testNoStore     = "no-store"
+	aliceName       = "Alice"
+	bobName         = "Bob"
+	invalidValue    = "bad"
+	testMessageDate = "12:00"
 )
 
 func loopbackRequest(method, path string, body io.Reader) *http.Request {

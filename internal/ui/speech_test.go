@@ -188,7 +188,7 @@ func TestAutoReadIncoming(t *testing.T) {
 	handler := NewWithConfig(Config{
 		Token:    testToken,
 		Accounts: []Account{{ID: "a"}},
-		Chats:    &watchOnceChats{message: &Message{ID: 1, Text: "  Hello there  ", Date: "12:00"}},
+		Chats:    &watchOnceChats{message: &Message{ID: 1, Text: "  Hello there  ", Date: testMessageDate}},
 		Speech:   &fakeSpeech{values: map[string]SpeechSettings{"a": {AutoRead: true}}},
 		Reader:   reader,
 	})

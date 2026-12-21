@@ -37,7 +37,7 @@ func TestVoiceNotePost(t *testing.T) {
 		{testAccountID, testPeer, testToken, voice.MaxPCMBytes + 2, 413, nil},
 		{"other", testPeer, testToken, 2048, 409, nil},
 		{testAccountID, " ", testToken, 2048, 400, nil},
-		{testAccountID, testPeer, "bad", 2048, 403, nil},
+		{testAccountID, testPeer, invalidValue, 2048, 403, nil},
 		{testAccountID, testPeer, testToken, 1, 400, nil},
 		{testAccountID, testPeer, testToken, 2048, 502, context.Canceled},
 	} {

@@ -102,7 +102,7 @@ func TestMessageActionRejected(t *testing.T) {
 	} {
 		postAction(t, service, fields, http.StatusBadRequest)
 	}
-	postAction(t, service, url.Values{testActionField: {testActionDelete}, "csrf": {"bad"}}, http.StatusForbidden)
+	postAction(t, service, url.Values{testActionField: {testActionDelete}, "csrf": {invalidValue}}, http.StatusForbidden)
 	postAction(t, service, url.Values{testActionField: {testActionDelete}, chatAccountField: {"other"}}, http.StatusConflict)
 	if service.call != (actionCall{}) {
 		t.Fatal("invalid request reached service")
