@@ -85,7 +85,11 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Accessible names, roles and announcements for every message action.
 - [ ] Screen-reader notes for new actions (unit, command and browser fixtures exist).
 - [x] Chat workspace keyboard smoke and axe-core checks in Edge.
-- [ ] Extend HTML and heading-order checks to all other screens.
+- [x] Axe-core audits for the accounts page, message-actions/edit dialogs, edit history,
+      preserved deleted messages, drafts with reply target, keyboard shortcuts dialog, voice
+      preview/sent states and voice playback controls in browser fixtures.
+- [ ] Extend HTML validation and heading-order checks to the remaining screens (home, live
+      demo and search dialog).
 
 ## Phase 4 — voice and speech
 

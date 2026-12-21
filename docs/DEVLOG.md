@@ -310,3 +310,10 @@ the commit history and tests carry the details.
   via Reply. Topic views omit the peer-wide live stream until topic-filtered updates exist.
 - Added handler tests for navigation, paging, sends/replies, validation, errors and
   unavailable services; updated BACKLOG, PHASE3, ARCHITECTURE, README and AGENTS.
+
+## 2026-12-22 — Axe-core coverage across the remaining chat fixture states
+
+- Draft, keyboard-shortcut, voice-note and playback browser fixtures now run axe-core audits
+  when AXE_CORE is set; drafts (reply target), shortcuts dialog, voice preview/sent states and
+  playback controls all passed in Edge. Updated ACCESSIBILITY and BACKLOG with exact coverage
+  and remaining home/demo/search HTML checks.
