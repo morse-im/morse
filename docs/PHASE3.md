@@ -1,13 +1,15 @@
 # Phase 3 — chats, history and sending
 
-Status: partial. The text workspace is available. Live account verification remains open.
+Status: partial. The local workspace, message actions, search, drafts and media paths exist.
+Live Telegram verification, folders and forum topic navigation remain open.
 
 ## Continuous conversations
 
 Both shells open `/chats`. Filter recent chats by title and use the arrow keys and Enter to open one.
 Scrolling or pressing Down at the end requests more dialogs. Pinned repeats are skipped.
 The dialog list stays mounted while the selected conversation changes. In a narrow window Escape
-returns to the list. Drafts and reply targets survive switching chats within this document only.
+returns to the list. F1 opens keyboard help. The editor saves draft text and the reply target
+locally in the encrypted database for each account and chat. Saved drafts survive reloads.
 
 - Enter sends by default. Clear **Send with Enter** to use Enter for line breaks. Ctrl+Enter
   always sends and Shift+Enter adds a line. This preference resets on reload.
@@ -16,51 +18,82 @@ returns to the list. Drafts and reply targets survive switching chats within thi
 - Scrolling up prepends earlier rows while preserving the existing message position. The
   live stream stays connected. **Jump to latest** returns to the end.
 - The server requests one extra message to detect more history. The browser merges rows by
-  message ID and announces incoming additions separately from older rows. Reconnect refreshes
-  recent history. Larger gaps still require recovery. Without scripts, ordinary links and
-  form submissions remain available.
-- The browser test uses synthetic data. Run `python scripts/chat-smoke/smoke.py` with Python
-  Playwright and Chromium or Edge installed. Check speech separately with NVDA and Narrator.
+  message ID and announces incoming additions separately from older rows. On reconnect the
+  browser requests older batches until it reaches the last known boundary or runs out of
+  available history. If a request fails, the next reconnect retries from the same boundary.
+  Recovered rows produce one count. Missing archive data and remote edits still require
+  reconciliation. Without scripts, ordinary links and form submissions remain available.
+- Incoming rows announce the chat title, author when available, time and text in the separate
+  polite log. Local fixtures drive the browser checks; run `python scripts/chat-smoke/smoke.py`
+  with Python Playwright and Edge or Chromium. Check speech manually with NVDA and Narrator.
+
+## Search and message actions
+
+Use **Search chat** in the conversation header to search Telegram messages in the current chat.
+Use Up and Down to browse results, **More results** to fetch another page, Enter to jump to a
+message and Escape to close search. The recent chat filter only matches chat titles.
+
+On a message, choose **Actions** or press Shift+F10 or the context menu key. The dialog offers
+edit, forward, react and delete. Check the destination before forwarding and review
+**Delete for everyone** before confirming deletion. Telegram permissions apply. Reactions are
+shown on the message row when available.
+
+## Chat tools
+
+Expand **Chat tools** in the conversation header to access these controls.
+
+- **Mark chat as read** sends a read request to Telegram and clears the badge on success.
+- **Chat options** lets you pin, unpin, mute or unmute the chat.
+- **Read focused message aloud** uses Prism. Press Alt+R on a message to read its text or
+  Alt+Shift+R in the conversation to stop speech. See [Prism](PRISM.md).
+- **Bot commands** lists available commands for supported peers. Choosing one inserts it into
+  the draft. Review it and send it from the editor.
+- Choose a **Document** and select **Send document**. The UI shows progress and offers
+  **Cancel upload**. Check the chat before retrying if delivery is uncertain.
+- **Record voice note** captures up to one minute from the microphone, shows a preview and
+  sends the Ogg/Opus voice note. Permission and device errors are announced in the chat tools.
+  Voice messages in history and live updates play through a local authenticated audio URL.
+  Received documents expose a **Download** control.
 
 ## Implemented
 
-- `internal/telegram/messaging.go`:
-  - `SendText(ctx, Config, peer, text)` sends Markdown-free text through gotd;
-  - `History(ctx, Config, peer, limit)` reads recent messages;
-  - peer references include `me` for Saved Messages, `@username` and account-scoped
-    `user:`, `chat:` and `channel:` IDs from the dialog list.
-- `cmd/morse send -peer <peer> -text-file <file>` and
-  `cmd/morse history -peer <peer> -limit <n>`.
-- Tests cover required fields, limit validation, unsupported references, dialog mapping and
-  message mapping.
-- README and `morse help` document both commands.
-- `internal/telegram/dialogs.go` adds structured `Dialogs` and `Messages` for the UI.
-- The local `/chats` page lists dialogs, opens a conversation through `?peer=@username`, and
-  posts a message with the session token and CSRF check. The selected account comes from the
-  account-switcher cookie.
-- Handler tests use a fake `ChatService` so the HTML flow is verified without network access.
-- Text can be sent as a reply through the `reply-to` form field; message rows expose a reply link.
+- `internal/telegram/messaging.go`: `SendText` and `History`; peer references include `me`
+  for Saved Messages, `@username` and account-scoped `user:`, `chat:` and `channel:` IDs
+  from dialogs.
+- `internal/telegram/watch.go` and `pool.go`: one shared connection per account, bounded
+  subscriber queues, peer routing and updates (`WatchPeer`), including short updates and
+  channel posts.
+- `internal/telegram/search.go`, `actions.go`, `dialog_options.go`, `markread.go`,
+  `botcommands.go`, `download.go`, `upload.go`, `voicenote.go`, `topics.go`,
+  `authors.go` and `media_info.go` back search, edit/delete/forward/react, pin/mute,
+  mark-read, bot commands, media transfers and author labels. Forum topic functions exist in
+  the backend; no topic UI is wired yet.
+- `internal/ui` exposes `/chats`, `/chats/dialogs`, `/chats/conversation`, `/chats/send`,
+  `/chats/events`, `/chats/draft`, `/chats/search`, `/chats/action`, `/chats/options`,
+  `/chats/mark-read`, `/chats/bot-commands`, `/chats/download`, `/chats/upload/{id}`,
+  `/chats/voice`, `/chats/audio` and `/chats/read-aloud`. State-changing requests use the
+  session token and CSRF checks; account selection comes from the account cookie.
 - Successful dialog and message pages are written to encrypted `archived_chats` and
-  `archived_messages` tables; a Telegram failure returns the locally archived page.
-- Both Telegram and the encrypted archive support exclusive before-ID history reads.
-- A conversation opens an SSE stream (`/chats/events`) backed by Telegram's update handler.
-  The browser adds incoming text to a separate polite announcement log.
+  `archived_messages` tables; drafts live in encrypted `drafts` (schema version 6); a Telegram
+  failure returns locally archived history where available.
+- `cmd/morse send -peer <peer> -text-file <file>` and
+  `cmd/morse history -peer <peer> -limit <n>` share the same peer rules.
+- Browser scenarios cover `smoke.py` (workspace, gap recovery, search), `accessibility.py`
+  (keyboard and axe-core), `actions.py`, `drafts.py`, `shortcuts.py`, `playback.py`,
+  `voice.py` and `accounts.py`.
 
-- Local date headings reconcile when rows arrive or earlier history is inserted. The last four
-  reading positions can be restored across switches when history overlaps.
+## Remaining work
 
-## Not implemented
-
-- Durable synchronization after prolonged disconnections.
-- Update-gap recovery (`UpdatesTooLong`) and edited/deleted message events.
-- Named group authors and restoring positions when recent history no longer overlaps.
-- Forward, edit, delete, reactions, folders, pins, mute state and live unread counts.
-- Media, files, voice notes, upload/download progress and search.
+- Durable synchronization after prolonged disconnections, update-gap recovery
+  (`UpdatesTooLong`) and live edited/deleted message events.
+- Chat folders, live unread counts, thread and forum topic navigation in the UI.
+- Video notes, media cache limits, offline media and full attachment serving.
+- Author names on live updates and position restoration without history overlap.
+- Accessible names, roles, announcements and screen-reader notes for every new action.
 - Live end-to-end proof with a dedicated test account.
 
 ## Evidence
 
-- `go test -count=1 ./...` passes.
-- `go vet ./...` and `golangci-lint run` pass.
-- No live Telegram send/receive evidence yet; do not mark Phase 3 complete until the manual
-  proof in [BACKLOG.md](BACKLOG.md) is recorded.
+- `go test ./...` and `go vet ./...` pass locally; fixture scenarios drive Edge with
+  synthetic data. Screen-reader speech (NVDA/Narrator) and live Telegram behavior remain manual
+  checks; do not mark Phase 3 complete until the proof in [BACKLOG.md](BACKLOG.md) is recorded.

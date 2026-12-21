@@ -62,8 +62,9 @@ The target is WCAG 2.2 AA as a floor, plus the practical behavior described belo
 
 ## Speech output
 
-This is the target contract for the UI. The current read-aloud path is the `morse speech` CLI;
-the browser/Wails controls are planned.
+This is the target contract for the UI. Read-aloud is available through `morse speech` and
+the chat controls (Alt+R / Alt+Shift+R and **Chat tools**) in both shells; queue and automatic
+rules remain planned.
 
 - Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
 - Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.
@@ -114,11 +115,13 @@ Manual testing is required for every release:
 | macOS + VoiceOver + Safari | Planned target |
 | Linux + Orca + Chromium | Later target; document known limits |
 
-Automated checks (planned):
+Automated checks (current):
 
-- axe-core through Playwright on every page;
-- keyboard-only smoke test in CI;
-- HTML validation and heading order checks;
+- `scripts/chat-smoke/accessibility.py` runs keyboard-only smoke checks and optional axe-core
+  (set `AXE_CORE` to a local `axe.min.js`) across desktop and narrow list/conversation states;
+- `scripts/chat-smoke/smoke.py`, `actions.py`, `drafts.py`, `shortcuts.py`, `accounts.py`,
+  `playback.py` and `voice.py` exercise flows in Edge/Chromium;
+- HTML validation and heading-order checks for all other screens remain planned;
 - no accessibility regressions in component tests.
 
 A pull request that changes the interface should state which screen reader and browser were used

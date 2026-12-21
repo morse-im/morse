@@ -206,3 +206,18 @@ the commit history and tests carry the details.
 - Run `python scripts/chat-smoke/smoke.py` and `python scripts/chat-smoke/accessibility.py` in a
   Python environment with Playwright and Edge. Set `AXE_CORE` to a local axe.min.js for the audit.
   NVDA, Narrator and live Telegram behavior remain unverified.
+
+## 2026-12-21 — Message actions, search, drafts, voice notes and read-aloud
+
+- Added the continuous-workspace companions: message actions (edit, forward, react, delete),
+  in-chat search with paging and jump, encrypted per-account drafts and replies, pin/mute chat
+  options, mark-as-read, bot command insertion, document upload with progress/cancel,
+  downloads, voice note recording/upload and Ogg/Opus playback, and Prism read-aloud controls.
+- Hardened the watcher and pool and reconnect gap recovery: recursive history walk on
+  reconnect, duplicate suppression, audio URLs for live voice rows and local day headings.
+  Voice note round-trip was verified in Edge with a fake microphone; all browser scenarios
+  pass locally.
+- Go updated to 1.27.5 with gotd v0.180.0 and golangci-lint v2.16.0; `main` CI had been red
+  only because Go 1.27.4 contained standard-library vulnerabilities fixed in 1.27.5.
+- Documentation updated across README, AGENTS, ARCHITECTURE, PHASE0–3, ACCESSIBILITY, BACKLOG
+  and the home page.

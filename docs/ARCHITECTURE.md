@@ -52,7 +52,16 @@ The interface is server-rendered HTML.
 - **templ** generates typed Go functions that produce HTML. Templates are compiled, so markup
   errors fail the build instead of appearing at runtime.
 - **htmx** powers the demo. The chat workspace uses fetch for templ fragments and form submissions.
+- **Conversation controls** use JavaScript to enhance each conversation. The header contains
+  **Search chat** and a **Chat tools** disclosure for marking the chat as read, pin and mute
+  options, Prism, bot commands where available and document upload. Message rows open an
+  action dialog for edits, forwards, reactions and deletion.
+- **Search** uses Telegram for the selected account and peer. The browser pages through results
+  and uses message IDs to locate matches in history. The chat title filter runs locally.
 - **SSE** streams new messages and status changes from the local server to the page.
+- **Media** uses authenticated local endpoints for document upload/download, voice note
+  recording/upload and Ogg playback. The browser previews recordings and reports microphone
+  permission or device errors; no media is fetched automatically on page load.
 - **Progressive enhancement**: forms submit and pages navigate without JavaScript. The enhanced workspace keeps the list, history, draft and focus in one window.
 
 JavaScript is permitted for focus management, keyboard shortcuts, audio controls and small
@@ -129,17 +138,18 @@ not be reused in a third-party client.
 The login flow supports phone number, login code and 2FA password entirely from the keyboard. QR
 login, if added, is an additional option and never the only path.
 
-**Current:** one encrypted `data/morse.db` holds `settings`, `sessions` and `accounts` tables.
-`accounts` stores the local registry (user ID, display name, username, timestamps); sessions are
-keyed by validated account IDs. `morse login` and `morse chats` operate on one account per
-process. The desktop service opens one shared archive. A lazy pool keeps one gotd connection
-per active account. Each subscriber receives a bounded queue. Overflow disconnects the slow
-subscriber so it can refresh recent history. Closing the service stops connections and waits
-for work before closing SQLite. Account removal also stops the associated connection.
+**Current:** one encrypted `data/morse.db` holds `settings`, `sessions`, `accounts`,
+`archived_chats`, `archived_messages` and `drafts` tables. `accounts` stores the local registry
+(user ID, display name, username, timestamps); sessions are keyed by validated account IDs.
+The desktop service opens one shared archive. A lazy pool keeps one gotd connection per active
+account. Each subscriber receives a bounded queue. Overflow disconnects the slow subscriber so
+it can refresh recent history. Closing the service stops connections and waits for work before
+closing SQLite. Account removal also stops the associated connection and deletes the account's
+session, metadata, peer mappings, archived dialogs/messages and drafts in one transaction.
 
-Private peer metadata is scoped to each account in encrypted settings. The archive also
-holds archived_chats and archived_messages. Separate databases and media directories remain
-planned.
+Private peer metadata is scoped to each account in encrypted settings. The editor loads and
+saves draft text and the reply message ID through `/chats/draft`, keyed by account and peer.
+Separate databases and media directories remain planned.
 
 ```text
 accounts/<account_id>/       planned
@@ -148,12 +158,13 @@ accounts/<account_id>/       planned
 ```
 
 **Planned schema:** peers, users, chats, forums, topics, messages, versions, deleted messages,
-media metadata, notifications, folders, drafts, scheduled messages, business settings and
+media metadata, notifications, folders, scheduled messages, business settings and
 read/ghost state. The `accounts` registry already exists; per-account archives and media
 directories do not.
 
-Text and metadata retention, media auto-download, anti-recall and edit history are product
-requirements, not current behavior.
+Archived dialogs and text messages, drafts and peer mappings are stored today. Retention
+controls, media auto-download, anti-recall, edit history and Ghost Mode remain product
+requirements still to implement.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
 relies on SQLite and the operating system's disk integrity. Before 1.0, credentials and session
@@ -168,17 +179,21 @@ project's GPL-3.0 license.
 
 Prism is loaded through purego. The official Windows x64 dynamic release is embedded in the
 binary and extracted to a versioned cache directory; `MORSE_PRISM_LIB` overrides it. There is no
-Web Speech fallback: if the Prism library or a required backend is unavailable, read-aloud is
-disabled and the UI says so. The HTML interface and the screen reader continue to work normally.
+Web Speech fallback. If Prism cannot speak, the chat displays an error and remains usable.
 
-Read-aloud is an addition to the screen reader, never a replacement. On screen-reader
+Both shells post read and stop requests to `/chats/read-aloud`. The browser sends the text of
+the last focused message on request. The server opens one Prism engine lazily and serializes
+read, stop and shutdown calls. Each read requests interruption. The CLI also exposes `morse speech`.
+
+The target contract keeps read-aloud supplementary to the screen reader. On screen-reader
 backends, speech rate, volume, voice, interruption behavior, queueing and per-chat rules belong
 to the screen reader. MORSE reads the backend feature mask and hides or disables controls that
 the backend does not implement. Screen-reader announcements use `prism_backend_output` (speech
 plus braille); standalone TTS backends use `prism_backend_speak`.
 
-The read-aloud behaviour above is the target contract. The current UI exposes speech through
-the `morse speech` CLI only; the browser/Wails read-aloud controls are planned.
+The chat controls cover manual reading and stopping. Queue management and automatic reading
+rules remain planned. Voice notes are recorded through the browser microphone, encoded to
+Ogg/Opus by the local server and played back through authenticated download URLs.
 
 ## Accessibility architecture
 
@@ -187,7 +202,7 @@ The workspace separates the keyboard-readable history from the announcement log.
 - Landmarks and a correct heading outline on every page.
 - A skip link to the main content.
 - Focus moves only when the user's context changes, and returns to the input after sending.
-- A separate `role="log"` announces the chat title, time and incoming text. Group authors remain open.
+- A separate `role="log"` announces the chat title, available author, time and incoming text. Rendered history includes group authors; author names on live updates remain open.
 - Errors use an assertive live region; connection status uses a polite one.
 - No information is carried by color, icon or position alone.
 - Dialogs use native `<dialog>` or a documented focus trap with Escape handling.

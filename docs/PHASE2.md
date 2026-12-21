@@ -1,6 +1,6 @@
 # Phase 2 — accounts status
 
-Last checked: 2026-12-15. The account switcher and local-session security are implemented;
+Last checked: 2026-12-21. The account switcher and local-session security are implemented;
 live two-account proof and account management remain open.
 
 ## Implemented
@@ -34,5 +34,5 @@ Telegram's logout API, so the server-side authorization remains until it is revo
 - End-to-end tests with two live accounts.
 - Verify switching between live accounts with open conversations.
 
-These items are tracked in [BACKLOG.md](BACKLOG.md). Phase 3 can start on the CLI/backend, but
-the account UI is required before 1.0.
+These items are tracked in [BACKLOG.md](BACKLOG.md). Phase 3 is in progress; the remaining
+account items above are still required before 1.0.

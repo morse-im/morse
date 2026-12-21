@@ -21,8 +21,18 @@ on first use MORSE extracts them into `%LOCALAPPDATA%\morse\prism\0.18.4` and lo
 2. A Prism library next to `morse.exe`.
 3. The embedded copy extracted into the user cache.
 
-If all fail, `OpenDefault` returns `ErrUnavailable`; the UI must disable read-aloud and keep the
-rest of the app usable.
+If all fail, `OpenDefault` returns `ErrUnavailable`. The chat reports a speech error and
+remains usable. There is no browser speech fallback.
+
+## Reading a message
+
+In the browser or Wails, press Alt+Up from the editor to focus the latest message. Move with
+Up and Down, then press Alt+R on a message to read its text. Alt+Shift+R stops speech from
+within the conversation. The conversation header also offers **Chat tools** with **Read focused
+message aloud** and **Stop speech**. The read button uses the last message focused in that chat.
+
+Each read interrupts the previous utterance. Automatic reading and queue controls remain planned.
+The `morse speech` command is also available for reading text from the command line.
 
 ## Why embedding
 

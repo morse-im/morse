@@ -6,10 +6,12 @@ constraints change.
 
 ## Status
 
-- Pre-alpha. Prism, encrypted SQLite and Opus/Ogg spikes pass; Wails, gotd login/chats and
-  the htmx SSE demo exist. Phase 0 is not signed off. The exact blockers are in
-  `docs/PHASE0.md`.
-- Notifications, bots, Business features, packaging and mobile are not implemented yet.
+- Pre-alpha. Prism, encrypted SQLite and Opus/Ogg spikes pass; Wails, gotd login/chats,
+  live updates, continuous chat workspace, message actions, search, drafts, uploads,
+  downloads, voice notes and Prism read-aloud exist. Phase 0 is not signed off. The exact
+  blockers are in `docs/PHASE0.md`.
+- Notifications, bot keyboards/Mini Apps, Business features, Ghost Mode, anti-recall,
+  packaging and mobile are not implemented yet.
 - Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/BACKLOG.md`, `docs/ARCHITECTURE.md`,
   `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/PRISM.md`,
   `docs/DEVLOG.md` and `NOTICE.md` before large changes.
@@ -37,6 +39,8 @@ constraints change.
   SleepyGram in `NOTICE.md`. Never remove source links.
 - **templ generated files are committed.** Edit `.templ`, run the generator and commit the
   generated `_templ.go`; never hand-edit generated files.
+- **Keep the UI Telegram-like.** Follow Telegram Desktop and SleepyGram interaction patterns.
+  When an interface or label differs for accessibility, document the reason in the docs.
 
 ## Commands
 
@@ -53,7 +57,7 @@ go build -trimpath ./...
 # CI runs the equivalent of:
 git ls-files '*.go' | grep -v '_templ.go' | xargs go tool gofumpt -l
 
-# Linting and security (Go 1.27.4, golangci-lint v2.15.0 and Node/npx are required)
+# Linting and security (Go 1.27.5, golangci-lint v2.16.0 and Node/npx are required)
 golangci-lint run --timeout=5m
 go tool actionlint
 go tool govulncheck ./...
@@ -98,6 +102,8 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - `cmd/morse/main.go` — CLI entrypoint; `serve`, `wails`, `login`, `chats`, `send`,
   `history`, `accounts`, `speech`, `version` and `help`; flags `-addr`, `-open`, `-log-dir`,
   `-log-level`, `-demo`, `-miniapp-url` and `-shortcut`.
+- `cmd/morse/chat_service.go` — desktop `ChatService` adapter over the encrypted archive,
+  shared connection pool, updates, search, actions, dialog options, bot commands and media.
 - `cmd/morse/wails_windows.go` — Windows Wails v3 shell; loads the local server URL, adds tray and
   a global shortcut. `cmd/morse/wails_other.go` returns a clear error on other platforms.
 - `cmd/morse/login.go` — `morse login`, reads API credentials and the archive key from the
@@ -105,17 +111,23 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - `cmd/morse/speech.go` — `morse speech`, links Prism into the production binary and reads text
   aloud with the selected backend.
 - `internal/telegram` — gotd client, interactive Prompter, `session.Storage`, dialogs,
-  send/history and terminal sanitization. `pool.go` shares a desktop connection per account. gotgproto is deliberately not used; see ARCHITECTURE.
-- `internal/ui/server.go` — `New() http.Handler`, routes, CSP and security headers.
+  history/send, updates (`watch.go`), search, message actions, dialog options, bot commands,
+  media and terminal sanitization. `pool.go` shares a desktop connection per account.
+  gotgproto is deliberately not used; see ARCHITECTURE.
+- `internal/ui/server.go` — `New() http.Handler`, routes, session/CSRF checks, CSP and
+  security headers.
 - `web/templates/*.templ` — semantic layout and home page; generated `_templ.go` files are
   committed.
 - Both shells start at `/chats`. `web/static/chats.js` enhances templ fragments with anchored
-  history, keyboard navigation and EventSource. Run `python scripts/chat-smoke/smoke.py` with
-  Python Playwright and Edge or Chromium to verify the interaction against a local fixture.
+  history, keyboard navigation and EventSource; companion scripts add search, actions, drafts,
+  read-aloud, playback, downloads, mark-read, pin/mute, bot commands, voice notes and uploads.
+  Browser scenarios live in `scripts/chat-smoke/`; run `smoke.py` and `accessibility.py` with
+  Python Playwright and Edge or Chromium against the local fixture.
 - `web/static/` — embedded CSS and scripts; update `embed.go` when adding a new extension.
-- `internal/store/` — encrypted SQLite; `Open(ctx, Config)`, migrations in `store.go`.
+- `internal/store/` — encrypted SQLite; migrations, sessions, accounts, archived chats and
+  messages, drafts and peer mappings.
 - `internal/speech/` — Prism purego bindings and platform library loaders.
-- `internal/voice/` — Opus codec and Ogg/Opus writer.
+- `internal/voice/` — Opus codec, Ogg/Opus writer and voice note encoder.
 - `internal/logging/` — zerolog JSON logs with lumberjack rotation; use `logging.Redact` for
   values that might contain message text or secrets.
 - `.github/workflows/` — CI, CodeQL, dependency review, Dependabot auto-merge and Release.
@@ -146,7 +158,7 @@ and embedded into the binary. They are extracted to a versioned user cache at ru
 - Releases are created by pushing a tag such as `v0.1.0`; GoReleaser publishes five archives,
   `checksums.txt`, a source archive and release notes. Builds use `-trimpath` and
   `-buildvcs=false`. See `docs/RELEASING.md`.
-- Latest stable Go release; `go.mod` currently pins Go 1.27.4. CI uses `check-latest`.
+- Latest stable Go release; `go.mod` currently pins Go 1.27.5. CI uses `check-latest`.
   `go.mod` uses `tool` directives for templ, actionlint, govulncheck and gofumpt; keep them.
 
 ## Gotchas

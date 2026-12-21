@@ -15,7 +15,11 @@ Accessibility is not a feature added at the end. It is the acceptance criterion 
 > **Status: pre-alpha.** Phase 0 is not signed off. A runnable local server, encrypted session
 > store, Prism bridge, gotd login/chats/send/history commands, continuous chat workspace, Wails
 > shell and htmx SSE demo exist. See [docs/PHASE0.md](docs/PHASE0.md) for proof and remaining
-> blockers.
+> blockers. [Phase 3](docs/PHASE3.md) covers in-chat search, message actions, encrypted local
+> drafts, document upload/download and voice notes. Expand **Chat tools** in the conversation
+> header to mark a chat as read, change pin or mute settings, use Prism, insert bot commands
+> where available or record and send a voice note. Browser fixtures pass locally; live Telegram
+> verification and a manual NVDA/Narrator pass are still pending.
 
 ## What MORSE aims to be
 
@@ -56,10 +60,10 @@ not supported because the chosen Telegram stack (gotd/td) does not implement the
 - **Speech through Prism.** MORSE does not ship a screen reader. It uses
   [Prism](https://github.com/ethindp/prism) to speak through the screen reader the user already
   runs, or a system TTS engine when none is active. Prism is the only speech backend; if it is
-  unavailable, read-aloud is disabled and the rest of the client keeps working. The official
+  unavailable, the chat reports a speech error and remains usable. The official
   Prism 0.18.4 DLLs are embedded in the Windows build and extracted to the user cache; set
-  `MORSE_PRISM_LIB` only to override them during development. Read-aloud is available through
-  the `morse speech` CLI today; the browser/Wails read-aloud UI is planned.
+  `MORSE_PRISM_LIB` only to override them during development. Use `morse speech` or focus a
+  message in the browser or Wails and press Alt+R to read it aloud. Alt+Shift+R stops speech.
 - **Readable at any size.** 200% zoom, high contrast, dark theme, Windows forced-colors mode and
   reduced motion.
 - **Designed for screen readers.** NVDA and Narrator on Windows are the primary test
@@ -76,7 +80,7 @@ morse.exe
 ├── Telegram client (gotd/td MTProto; gotgproto deferred)
 ├── local HTTP server on 127.0.0.1
 ├── server-rendered HTML (templ) + htmx + SSE
-├── encrypted SQLite sessions, peer mappings and text archive
+├── encrypted SQLite sessions, peer mappings, drafts and text archive
 ├── speech bridge (Prism through purego)
 └── shells: browser app mode + Wails v3 native window
 ```
@@ -90,7 +94,8 @@ Two shells share one `http.Handler`:
   window; it is a transport window only until Telegram `initData` handling lands.
 
 The local server refuses non-loopback bind addresses and rejects non-loopback `Host` headers.
-It does not yet have a per-session token or CSRF protection; keep it on loopback.
+The UI uses a per-process session token, an HTTP-only session cookie and CSRF checks on
+state-changing requests; keep the server on loopback.
 
 Wails' built-in AssetServer is not used for the UI because it does not support streaming
 responses; Wails loads the real local server instead, so SSE is available in both shells. The
@@ -101,7 +106,7 @@ The desktop design avoids cgo:
 
 - Prism is loaded dynamically through [purego](https://github.com/ebitengine/purego);
 - SQLite uses a pure-Go driver with a page-level encryption VFS (Adiantum);
-- voice messages will use a pure-Go Opus codec (Phase 4).
+- the voice encoder uses pure-Go Opus and writes Ogg audio.
 
 Mobile is planned later. Wails mobile is experimental and requires cgo, which is acceptable when
 that phase starts.
@@ -146,7 +151,7 @@ go run ./cmd/morse chats --limit 50
 # A second account uses its own encrypted session bucket:
 go run ./cmd/morse login --account work
 go run ./cmd/morse chats --account work --limit 50
-# Send and read recent messages (peer: @username or me):
+# Send and read recent messages (peer: @username, me or a dialog peer ID):
 go run ./cmd/morse send --peer @username --text-file message.txt
 go run ./cmd/morse history --peer @username --limit 20
 # List the local account registry (needs only the archive key):
@@ -162,7 +167,7 @@ pending real test credentials. See [docs/PHASE0.md](docs/PHASE0.md) for the exac
 ## Building
 
 MORSE uses the latest stable Go release. Verified against <https://go.dev/dl/> on 2026-12-07:
-**go1.27.4** is the newest stable release, and the module pins exactly that version in
+**go1.27.5** is the newest stable release, and the module pins exactly that version in
 `go.mod`. Check the download page before building; no C toolchain is needed.
 
 ```sh
@@ -183,6 +188,12 @@ go test ./...
 go tool govulncheck ./...
 ```
 
+Browser scenarios in `scripts/chat-smoke/` use Playwright with Edge or Chromium. Run
+`python scripts/chat-smoke/smoke.py` for the workspace, gap recovery and search;
+`accessibility.py`, `actions.py`, `drafts.py`, `shortcuts.py`, `playback.py`, `voice.py`
+and `accounts.py` cover the additional flows. `voice.py` needs a Chromium channel with
+fake media devices; set `AXE_CORE` to a local `axe.min.js` for the axe-core audit.
+
 CI runs vet, tests and builds on Windows, Linux and macOS with `CGO_ENABLED=0` on pushes
 to `main`, pull requests and a daily schedule; `govulncheck` runs on Linux. CodeQL runs on
 pushes, pull requests and daily. Releases are built by GoReleaser for Windows amd64 and for
@@ -198,7 +209,7 @@ The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
 - **Phase 1** — repository foundation, local server, templ layout, accessible shell, CI.
 - **Phase 2** — up to 12 accounts, encrypted sessions, account switching.
 - **Phase 3** — chats, history, sending, receiving, forums, media, search, message actions.
-  See [docs/PHASE3.md](docs/PHASE3.md) for the current CLI core and remaining UI work.
+  See [docs/PHASE3.md](docs/PHASE3.md) for the current workspace and remaining work.
 - **Phase 4** — voice messages and Prism read-aloud.
 - **Phase 5** — Ghost Mode, anti-recall, edit history, local archive.
 - **Phase 6** — notifications, bots, Mini Apps, Business features.
@@ -217,7 +228,7 @@ internal/
   logging/          zerolog and rotating file writer
   speech/           Prism through purego, feature gating, voices
   store/            encrypted SQLite, migrations, session storage
-  telegram/         gotd/td auth, session adapter, dialogs, send/history, sanitization
+  telegram/         gotd/td auth, session adapter, dialogs, updates, messaging, search, actions, media, sanitization
   ui/               HTTP handlers, templ views, SSE demo
   voice/            pure-Go Opus and Ogg container
 web/
@@ -231,7 +242,7 @@ docs/               status, architecture, accessibility, CI and decisions
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Phase 2 status](docs/PHASE2.md) - account switcher, session token and local removal
-- [Phase 3 status](docs/PHASE3.md) - keyboard controls, continuous history, replies and offline reads
+- [Phase 3 status](docs/PHASE3.md) - workspace controls, history, search, actions, media and offline reads
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure

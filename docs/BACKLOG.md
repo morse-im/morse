@@ -11,13 +11,14 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
 - Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF and handler
   tests exist; live two-account proof and server sign-out remain open.
-- Phase 3: the headless send/history core, dialog/message mapping, a basic accessible chat list,
-  conversation view and send form exist. Dialog and text-message pages are archived in the encrypted
-  database and used when Telegram is unreachable. A Telegram update watcher streams new messages for the
-  selected peer, and scrolling up loads earlier rows in place. Full gap recovery,
-  additional actions and media remain open. Phase 5 archive storage and offline fallback exist;
-  Ghost Mode, anti-recall semantics and media retention remain open. Phases 4, 6 and 7 are not
-  started; phases 8–9 are deferred.
+- Phase 3 includes continuous history, incoming updates, in-chat search, message actions,
+  encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
+  gap recovery and live Telegram verification remain open.
+- Phase 4 includes Prism read-aloud, recorded voice notes and Ogg/Opus playback. Prism queues,
+  device selection, auto-read rules and CPU measurements remain open.
+- Phase 5 includes encrypted dialog and text archives with offline fallback. Ghost Mode,
+  anti-recall semantics and media retention remain open.
+- Phase 6 includes bot command insertion. Phase 7 has not started. Phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
 
@@ -47,30 +48,41 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 - [x] CLI `morse send` and `morse history` with peer/limit validation; live proof still pending.
 - [ ] First live Phase 0 proof: send one text and receive one through an update/poll path.
-- [ ] Chat list with folders, unread counts, pins, mute state and keyboard navigation.
-- [x] Continuous history, anchored scrolling, per-window drafts and keyboard replies.
+- [x] Keyboard chat navigation, unread badges and explicit mark as read.
+- [x] Pin, unpin, mute and unmute through Chat options.
+- [ ] Chat folders and live unread count updates.
+- [x] Continuous history, anchored scrolling and keyboard replies.
+- [x] Save draft text and reply targets locally by account and chat across reloads.
 - [x] Local day headings, continuous dialog loading and browser focus on new messages.
 - [ ] Thread and topic context.
 - [x] Send text and reply to a message.
-- [ ] Forward, edit, delete and react.
-- [ ] Media, files, voice notes, video notes, downloads and upload progress.
-- [ ] Message search, persistent drafts, pins, forums and topics.
-- [ ] Receive/update loop, reconnect, gap recovery and duplicate suppression.
+- [x] Message action dialog for forwarding, editing, deleting and reacting.
+- [x] In-chat Telegram search with paginated results and a jump to the selected message.
+- [x] Document upload controls with progress and cancellation.
+- [x] Document upload/download controls, progress and cancellation.
+- [x] Voice note recording, playback and upload through the pure-Go Opus path.
+- [ ] Video notes and full attachment serving.
+- [ ] Forum and topic navigation (the backend exposes topics).
+- [x] Receive/update loop, reconnect, gap recovery and duplicate suppression.
+- [ ] Durable synchronization after prolonged disconnections, update-gap recovery and live
+      edited/deleted message events.
 - [x] Encrypted local archive for dialogs and text messages, with an offline fallback.
 - [ ] Media cache limits and offline media.
 - [ ] Accessible names, roles and announcements for every message action.
-- [ ] Tests: unit, command, browser focus and screen-reader notes.
+- [ ] Screen-reader notes for new actions (unit, command and browser fixtures exist).
 - [x] Chat workspace keyboard smoke and axe-core checks in Edge.
 - [ ] Extend HTML and heading-order checks to all other screens.
 
 ## Phase 4 — voice and speech
 
-- [ ] Voice message playback and recording through the pure-Go Opus path.
+- [x] Voice message playback and recording through the pure-Go Opus path.
 - [x] Flush the Opus encoder lookahead on Ogg close and test the final input samples.
 - [ ] Sync the Wails window title on every page navigation, not only the demo.
-- [ ] Prism queue, stop/pause/resume, rate, volume, voice and braille settings.
+- [x] Read the focused message with Prism and stop speech from the conversation.
+- [ ] Prism queue, pause/resume, rate, volume, voice and braille settings.
 - [ ] Auto-read rules, per-chat overrides and “read from here”.
-- [ ] Microphone permission/error states and device selection.
+- [x] Microphone permission/error states.
+- [ ] Microphone device selection.
 - [ ] CPU/latency measurements on a low-end machine.
 
 ## Phase 5 — privacy and preservation
@@ -85,7 +97,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 ## Phase 6 — notifications, bots and business
 
 - [ ] Notification center, per-chat rules, Telegram sounds, grouping and Prism read-aloud.
-- [ ] Bot keyboards, inline bots, commands and Mini Apps.
+- [x] List available bot commands and insert a selection into the draft.
+- [ ] Bot keyboards, inline bots and Mini Apps.
 - [ ] Business: quick replies, greeting/away, business hours, location/links, auto-answers and
       business profile.
 - [ ] Accessibility review of bot and business forms.
@@ -141,7 +154,7 @@ These items are not part of the current 0-7 scope; they are recorded for later.
   no longer shipped without the DLLs.
 - [ ] Wails with a fixed occupied -addr fails before single-instance focus; use the default
   ephemeral port when relying on second-instance focus.
-- [ ] Flush the Opus encoder lookahead so the final 312 input samples are not trimmed.
+- [x] Flush the Opus encoder lookahead so the final 312 input samples are not trimmed.
 - [ ] Test Prism cache extraction under two concurrent instances and a locked DLL.
 - [ ] Implement Windows notification worker without the known COM RoInitialize thread-mode error.
 - [ ] Add a cipher flag if AES-XTS should be reachable from the CLI; otherwise keep Adiantum-only.
