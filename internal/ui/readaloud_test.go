@@ -181,3 +181,13 @@ func TestReadAloudControlsUnavailable(t *testing.T) {
 		}
 	}
 }
+
+func TestReadAloudFromHereText(t *testing.T) {
+	reader := new(fakeReader)
+	mux := http.NewServeMux()
+	registerReadAloud(mux, reader)
+	rec := speechPOST(mux, "action=read&text=first+message%0Asecond+message")
+	if rec.Code != http.StatusNoContent || !slices.Equal(reader.calls, []string{"first message\nsecond message"}) {
+		t.Fatalf("status = %d, calls = %v", rec.Code, reader.calls)
+	}
+}

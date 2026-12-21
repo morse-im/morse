@@ -37,6 +37,7 @@
     const submit = find('[type=submit]');
     const cancel = find('#cancel-action');
     const editsButton = find('#show-edits');
+    const readFromButton = find('#read-from-here');
     const historySection = find('#edit-history');
     const editList = find('#edit-list');
     const error = find('[role=alert]');
@@ -53,6 +54,30 @@
     find('#action-preview').textContent = text.textContent;
     find('[data-action=edit]').hidden = row.dataset.out !== 'true';
     cancel.onclick = () => dialog.close();
+    readFromButton.onclick = async () => {
+      error.textContent = '';
+      const rows = [...row.parentElement.children].filter(item => item.matches('#chat-messages li[data-id]'));
+      const text = rows.slice(rows.indexOf(row))
+        .filter(item => item.dataset.deleted !== 'true')
+        .map(item => item.querySelector('.message-text')?.textContent.trim() || '')
+        .filter(Boolean)
+        .join('\n');
+      if (!text) {
+        error.textContent = 'No readable messages from here.';
+        return;
+      }
+      const composer = view.querySelector('#message-text').form;
+      const body = new URLSearchParams({action: 'read', text, csrf: composer.elements.csrf.value});
+      status.textContent = 'Preparing read from here…';
+      try {
+        const response = await fetch('/chats/read-aloud', {method: 'POST', body});
+        if (response.status !== 204) throw new Error('Speech unavailable');
+        dialog.close();
+        view.querySelector('#chat-status').textContent = 'Reading aloud from the selected message.';
+      } catch {
+        status.textContent = 'Could not read from here with Prism.';
+      }
+    };
     editsButton.onclick = async () => {
       error.textContent = '';
       status.textContent = 'Loading edit history...';
