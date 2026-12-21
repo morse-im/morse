@@ -9,16 +9,19 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   send/receive, manual screen-reader and the Mini App bridge remain open. Phase 1 was started
   under the user's explicit 2026-12-07 waiver; this does not sign off Phase 0.
 - Phase 1: foundation and accessible shell are documented in [PHASE1.md](PHASE1.md).
-- Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF and handler
-  tests exist; live two-account proof and server sign-out remain open.
+- Phase 2: account metadata, the `/accounts` switcher, per-session token/CSRF, local removal,
+  server-side Telegram sign-out, active-account labels, per-account Ghost Mode preference and
+  two-account handler isolation tests exist; other per-account preferences and live two-account
+  proof remain open.
 - Phase 3 includes continuous history, incoming updates, in-chat search, message actions,
   encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
   gap recovery and live Telegram verification remain open.
 - Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
   controls, recorded voice notes and Ogg/Opus playback. Prism queue management, device
   selection, auto-read rules and CPU measurements remain open.
-- Phase 5 includes encrypted dialog and text archives with offline fallback. Ghost Mode,
-  anti-recall semantics and media retention remain open.
+- Phase 5 includes encrypted dialog and text archives with offline fallback, plus per-account
+  Ghost Mode for read-receipt refusal and silent sends. Anti-recall, edit history,
+  upload-progress hiding and media retention remain open.
 - Phase 6 includes bot command insertion. Phase 7 has not started. Phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
@@ -40,7 +43,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
       the server-side Telegram session.
 - [x] Server-side sign-out from the accounts page revokes the current Telegram session and
       then removes the local account.
-- [ ] Per-account settings.
+- [x] Per-account Ghost Mode preference stored in encrypted settings and edited on the
+      accounts page.
+- [ ] Remaining per-account preferences (for example, startup account selection).
 - [ ] Enforce the 12-account limit in the UI, not only the store.
 - [x] Per-session token and CSRF protection for local HTTP routes.
 - [x] Session isolation tests across two accounts.
@@ -93,12 +98,17 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 
 ## Phase 5 — privacy and preservation
 
-- [ ] Ghost Mode: read receipts, online, typing, upload progress, story views and send without
-      sound.
+- [x] Ghost Mode read receipts: Mark as read is refused with an explanation and sends no read
+      receipt while the per-account preference is on.
+- [x] Ghost Mode send without sound: sent messages and topic replies use Telegram's silent flag.
+- [x] Online status, typing indicators and story views are never sent by MORSE in this build;
+      any future feature adding them must check Ghost Mode first.
+- [ ] Ghost Mode upload progress hiding.
 - [ ] Anti-recall: deleted messages, deleted chats, disappearing media and bot messages.
 - [ ] Edit history and archive retention.
 - [ ] Per-chat overrides and clear warnings about what Telegram still sees.
-- [ ] Tests for each mode and a privacy review.
+- [x] Store, request-mapping, handler and adapter tests for the Ghost Mode subset.
+- [ ] Remaining mode tests and the privacy review.
 
 ## Phase 6 — notifications, bots and business
 

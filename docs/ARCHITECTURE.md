@@ -150,9 +150,11 @@ Signing out on Telegram first calls `auth.logOut` to revoke the current server-s
 then performs that same local cleanup; a failed remote logout leaves the local account intact
 so it can be retried.
 
-Private peer metadata is scoped to each account in encrypted settings. The editor loads and
-saves draft text and the reply message ID through `/chats/draft`, keyed by account and peer.
-Separate databases and media directories remain planned.
+Private peer metadata is scoped to each account in encrypted settings. Per-account Ghost Mode
+preferences live under `privacy:<accountID>` in the same encrypted settings table; the accounts
+page edits them through `POST /accounts/privacy`. The editor loads and saves draft text and the
+reply message ID through `/chats/draft`, keyed by account and peer. Separate databases and
+media directories remain planned.
 
 ```text
 accounts/<account_id>/       planned
@@ -165,9 +167,11 @@ media metadata, notifications, folders, scheduled messages, business settings an
 read/ghost state. The `accounts` registry already exists; per-account archives and media
 directories do not.
 
-Archived dialogs and text messages, drafts and peer mappings are stored today. Retention
-controls, media auto-download, anti-recall, edit history and Ghost Mode remain product
-requirements still to implement.
+Archived dialogs and text messages, drafts and peer mappings are stored today. Per-account
+Ghost Mode currently refuses read receipts and sets Telegram's silent flag for sent messages
+and topic replies; MORSE does not send online, typing or story-view updates. Retention
+controls, media auto-download, anti-recall and edit history remain product requirements still
+to implement.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
 relies on SQLite and the operating system's disk integrity. Before 1.0, credentials and session

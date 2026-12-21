@@ -18,8 +18,10 @@ Accessibility is not a feature added at the end. It is the acceptance criterion 
 > blockers. [Phase 3](docs/PHASE3.md) covers in-chat search, message actions, encrypted local
 > drafts, document upload/download and voice notes. Expand **Chat tools** in the conversation
 > header to mark a chat as read, change pin or mute settings, use Prism, insert bot commands
-> where available or record and send a voice note. Browser fixtures pass locally; live Telegram
-> verification and a manual NVDA/Narrator pass are still pending.
+> where available or record and send a voice note. On the Accounts page you can sign out on
+> Telegram and enable a per-account Ghost Mode that refuses read receipts and sends silently.
+> Browser fixtures pass locally; live Telegram verification and a manual NVDA/Narrator pass
+> are still pending.
 
 ## What MORSE aims to be
 
@@ -36,8 +38,9 @@ MORSE is built around three ideas:
 The 1.0 scope also includes the privacy and preservation features people expect from a modern
 Telegram client:
 
-- **Ghost Mode** — control read receipts, online status, typing indicators, upload progress,
-  story views and "send without sound".
+- **Ghost Mode** - control read receipts, online status, typing indicators, upload progress,
+  story views and "send without sound". Per-account read-receipt refusal and silent sending
+  are implemented; the other switches and upload-progress hiding are planned.
 - **Anti-recall** — keep locally deleted messages, deleted chats, disappearing media and bot
   messages.
 - **Edit history** — preserve every version of an edited message.
@@ -244,6 +247,7 @@ docs/               status, architecture, accessibility, CI and decisions
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
 - [Phase 2 status](docs/PHASE2.md) - account switcher, session token, local removal and Telegram sign-out
 - [Phase 3 status](docs/PHASE3.md) - workspace controls, history, search, actions, media and offline reads
+- [Phase 5 status](docs/PHASE5.md) - Ghost Mode read receipts and silent sending; anti-recall planned
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule
 - [Bundled Prism](docs/PRISM.md) - version, hashes, extraction and update procedure

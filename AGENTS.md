@@ -10,8 +10,9 @@ constraints change.
   live updates, continuous chat workspace, message actions, search, drafts, uploads,
   downloads, voice notes and Prism read-aloud exist. Phase 0 is not signed off. The exact
   blockers are in `docs/PHASE0.md`.
-- Notifications, bot keyboards/Mini Apps, Business features, Ghost Mode, anti-recall,
-  packaging and mobile are not implemented yet.
+- Per-account Ghost Mode covers read-receipt refusal and silent sends only. Notifications,
+  bot keyboards/Mini Apps, Business features, the rest of Ghost Mode, anti-recall, edit
+  history, packaging and mobile are not implemented yet.
 - Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/BACKLOG.md`, `docs/ARCHITECTURE.md`,
   `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/PRISM.md`,
   `docs/DEVLOG.md` and `NOTICE.md` before large changes.

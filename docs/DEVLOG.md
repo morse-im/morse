@@ -239,3 +239,13 @@ the commit history and tests carry the details.
 - Accounts and chats pages now show the active account display name and ID in a status element.
 - Added two-account handler isolation tests for dialogs, history, send targets and
   cross-account rejection. Updated README, ARCHITECTURE, PHASE2 and BACKLOG.
+
+## 2026-12-22 — Per-account Ghost Mode for read receipts and silent sending
+
+- Added encrypted per-account privacy settings (`privacy:<accountID>`) and a **Privacy and
+  preservation** form on the accounts page.
+- With Ghost Mode on, outbound messages and topic replies use Telegram's silent flag, and
+  Mark as read is refused with an explanation instead of sending a read receipt. Online,
+  typing and story-view updates are not sent by this build at all.
+- Added store, Telegram request, handler, mark-read and chat-service tests; documented the
+  subset and remaining privacy work in BACKLOG, ARCHITECTURE, README and PHASE5.
