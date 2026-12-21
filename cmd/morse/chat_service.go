@@ -96,7 +96,7 @@ func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver
 		deliver(ctx, ui.Message{
 			ID:   message.ID,
 			Out:  message.Out,
-			Text: message.Text,
+			Text: message.Text, Author: message.Author, Attachment: attachmentLabel(message.Media), Downloadable: message.Document != "", Voice: message.Media.Voice && message.Document != "",
 			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
 			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
@@ -168,7 +168,7 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 		result = append(result, ui.Message{
 			ID:   message.ID,
 			Out:  message.Out,
-			Text: message.Text,
+			Text: message.Text, Author: message.Author, Attachment: attachmentLabel(message.Media), Downloadable: message.Document != "", Voice: message.Media.Voice && message.Document != "",
 			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
 			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
