@@ -146,6 +146,9 @@ account. Each subscriber receives a bounded queue. Overflow disconnects the slow
 it can refresh recent history. Closing the service stops connections and waits for work before
 closing SQLite. Account removal also stops the associated connection and deletes the account's
 session, metadata, peer mappings, archived dialogs/messages and drafts in one transaction.
+Signing out on Telegram first calls `auth.logOut` to revoke the current server-side session,
+then performs that same local cleanup; a failed remote logout leaves the local account intact
+so it can be retried.
 
 Private peer metadata is scoped to each account in encrypted settings. The editor loads and
 saves draft text and the reply message ID through `/chats/draft`, keyed by account and peer.

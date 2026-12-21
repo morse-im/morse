@@ -207,7 +207,8 @@ The full plan lives in [docs/PLAN.md](docs/PLAN.md). The short version:
 - **Phase 0** — feasibility spikes: Prism via purego, encrypted pure-Go SQLite, pure-Go Opus,
   Wails + localhost + SSE + NVDA, htmx SSE, gotd login/chats, Mini App window.
 - **Phase 1** — repository foundation, local server, templ layout, accessible shell, CI.
-- **Phase 2** — up to 12 accounts, encrypted sessions, account switching.
+- **Phase 2** — up to 12 accounts, encrypted sessions, account switching and server-side
+  sign-out.
 - **Phase 3** — chats, history, sending, receiving, forums, media, search, message actions.
   See [docs/PHASE3.md](docs/PHASE3.md) for the current workspace and remaining work.
 - **Phase 4** — voice messages and Prism read-aloud.
@@ -241,7 +242,7 @@ docs/               status, architecture, accessibility, CI and decisions
 
 - [Phase 0 readiness](docs/PHASE0.md) - what is proven, what is blocked
 - [Phase 1 readiness](docs/PHASE1.md) - repository foundation evidence
-- [Phase 2 status](docs/PHASE2.md) - account switcher, session token and local removal
+- [Phase 2 status](docs/PHASE2.md) - account switcher, session token, local removal and Telegram sign-out
 - [Phase 3 status](docs/PHASE3.md) - workspace controls, history, search, actions, media and offline reads
 - [Remaining work](docs/BACKLOG.md) - every open item through Phase 9
 - [Review loop](docs/REVIEWS.md) - four independent whole-repository audits and the stop rule

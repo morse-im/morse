@@ -38,12 +38,15 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Account switcher in the UI, keyboard and screen-reader accessible.
 - [x] Explicit local account removal from the account page, with confirmation; it does not revoke
       the server-side Telegram session.
-- [ ] Per-account settings and a server-side sign-out that revokes the Telegram session.
+- [x] Server-side sign-out from the accounts page revokes the current Telegram session and
+      then removes the local account.
+- [ ] Per-account settings.
 - [ ] Enforce the 12-account limit in the UI, not only the store.
 - [x] Per-session token and CSRF protection for local HTTP routes.
-- [ ] Session isolation tests across two accounts.
+- [x] Session isolation tests across two accounts.
 - [ ] Two live-account end-to-end test: login, switch, read and send from each account.
-- [ ] Visible and announced indicator of the active Telegram account.
+- [x] Visible active-account indicator with display name and ID in a status element on the
+      accounts and chats pages.
 
 ## Phase 3 — messaging
 

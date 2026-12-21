@@ -229,3 +229,13 @@ the commit history and tests carry the details.
 - Added Engine capability helpers; the chat tools render only controls the active backend
   advertises, announce changes, and explain when a screen reader owns rate, volume and voice.
 - Updated PRISM, ARCHITECTURE, ACCESSIBILITY, BACKLOG and unit tests.
+
+## 2026-12-21 — Server-side sign-out, account labels and isolation tests
+
+- Added `telegram.LogOut` (`auth.logOut`) and `chatService.SignOut`, plus a confirmed
+  **Sign out on Telegram** form on the accounts page that revokes the Telegram session and then
+  removes the local account. Handler tests cover success, confirmation, stale account,
+  unavailable adapter and backend failure; Telegram tests cover the logout request.
+- Accounts and chats pages now show the active account display name and ID in a status element.
+- Added two-account handler isolation tests for dialogs, history, send targets and
+  cross-account rejection. Updated README, ARCHITECTURE, PHASE2 and BACKLOG.
