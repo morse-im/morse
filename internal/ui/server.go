@@ -84,6 +84,7 @@ type Config struct {
 	Chats    ChatService
 	Remover  AccountRemover
 	SignOut  AccountSignOut
+	Privacy  PrivacySettingsStore
 	Reader   ReadAloud
 }
 
@@ -117,6 +118,7 @@ func NewWithConfig(cfg Config) http.Handler {
 	})
 	mux.HandleFunc("POST /accounts/remove", reg.removeAccount)
 	mux.HandleFunc("POST /accounts/logout", reg.signOutAccount)
+	mux.HandleFunc("POST /accounts/privacy", reg.savePrivacy)
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, reg.snapshot(), "")
 	})
@@ -278,7 +280,17 @@ func activeAccount(r *http.Request, accounts []Account) string {
 
 func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
 	active := activeAccount(r, cfg.Accounts)
-	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token, cfg.SignOut != nil))
+	canPrivacy := active != "" && cfg.Privacy != nil
+	var privacy templates.PrivacySettings
+	if canPrivacy {
+		stored, err := cfg.Privacy.Privacy(r.Context(), active)
+		if err != nil {
+			http.Error(w, "could not load privacy settings", http.StatusInternalServerError)
+			return
+		}
+		privacy = templates.PrivacySettings{GhostMode: stored.GhostMode}
+	}
+	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token, cfg.SignOut != nil, canPrivacy, privacy))
 }
 
 func (reg *accountRegistry) removeAccount(w http.ResponseWriter, r *http.Request) {

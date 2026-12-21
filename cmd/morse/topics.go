@@ -30,7 +30,15 @@ func (s *chatService) TopicHistory(ctx context.Context, accountID, peer string, 
 }
 
 func (s *chatService) SendTopic(ctx context.Context, accountID, peer, text string, topicID int) error {
-	return s.action(ctx, accountID, func(cfg telegram.Config) error {
-		return telegram.SendTopic(ctx, cfg, peer, text, topicID)
-	})
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	privacy, err := database.Privacy(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	options := telegram.SendOptions{Silent: privacy.GhostMode}
+	return telegram.SendTopicOptions(ctx, s.config(database, accountID), peer, text, topicID, options)
 }

@@ -22,6 +22,10 @@
         const response = await fetch('/chats/mark-read?' + query, {
           method: 'POST', body: new URLSearchParams({csrf}),
         });
+        if (response.status === 409) {
+          status.textContent = 'Ghost Mode is on. Turn it off for this account on the Accounts page to send read receipts.';
+          return;
+        }
         if (response.status !== 204) throw new Error();
         for (const link of workspace.querySelectorAll('.chat-list a')) {
           if (new URL(link.href).searchParams.get('peer') === peer) {

@@ -104,6 +104,28 @@ func (s *chatService) SignOut(ctx context.Context, accountID string) error {
 	return err
 }
 
+func (s *chatService) Privacy(ctx context.Context, accountID string) (ui.PrivacySettings, error) {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return ui.PrivacySettings{}, err
+	}
+	defer closeDatabase()
+	settings, err := database.Privacy(ctx, accountID)
+	if err != nil {
+		return ui.PrivacySettings{}, err
+	}
+	return ui.PrivacySettings{GhostMode: settings.GhostMode}, nil
+}
+
+func (s *chatService) SavePrivacy(ctx context.Context, accountID string, settings ui.PrivacySettings) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	return database.SavePrivacy(ctx, accountID, store.PrivacySettings{GhostMode: settings.GhostMode})
+}
+
 func (s *chatService) Watch(ctx context.Context, accountID, peer string, deliver func(context.Context, ui.Message)) error {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
@@ -154,7 +176,12 @@ func (s *chatService) send(ctx context.Context, accountID, peer, text string, re
 		return err
 	}
 	defer closeDatabase()
-	err = telegram.SendReply(ctx, s.config(database, accountID), peer, text, replyToID)
+	privacy, err := database.Privacy(ctx, accountID)
+	if err != nil {
+		return err
+	}
+	options := telegram.SendOptions{Silent: privacy.GhostMode}
+	err = telegram.SendReplyOptions(ctx, s.config(database, accountID), peer, text, replyToID, options)
 	if err != nil {
 		return err
 	}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 )
 
@@ -24,6 +25,10 @@ func markRead(w http.ResponseWriter, r *http.Request, cfg Config) {
 		return
 	}
 	err := service.MarkRead(r.Context(), account, peer)
+	if errors.Is(err, ErrGhostMode) {
+		http.Error(w, "Ghost Mode is on. Turn it off for this account on the Accounts page to send read receipts.", http.StatusConflict)
+		return
+	}
 	if err != nil {
 		http.Error(w, "Could not mark chat as read.", http.StatusBadGateway)
 		return
