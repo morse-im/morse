@@ -26,7 +26,8 @@
 
   function attach(form) {
     const controls = document.createElement('div');
-    controls.innerHTML = '<button type="button">Record voice note</button> ' +
+    controls.innerHTML = '<label hidden>Microphone <select></select></label> ' +
+      '<button type="button">Record voice note</button> ' +
       '<button type="button" hidden>Stop recording</button> ' +
       '<audio controls hidden aria-label="Voice note preview"></audio> ' +
       '<button type="button" hidden>Send voice note</button> ' +
@@ -37,7 +38,43 @@
     const audio = controls.querySelector('audio');
     const status = controls.querySelector('[role=status]');
     const error = controls.querySelector('[role=alert]');
+    const micLabel = controls.querySelector('label');
+    const mic = controls.querySelector('select');
     let active;
+
+    function savedMicrophone() {
+      try { return localStorage.getItem('morse.microphone') || ''; } catch { return ''; }
+    }
+
+    async function refreshMicrophones() {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
+      try {
+        const devices = (await navigator.mediaDevices.enumerateDevices()).filter(device => device.kind === 'audioinput');
+        if (!devices.length) {
+          micLabel.hidden = true;
+          return;
+        }
+        const selected = mic.value || savedMicrophone();
+        mic.replaceChildren();
+        devices.forEach((device, index) => {
+          const option = document.createElement('option');
+          option.value = device.deviceId;
+          option.textContent = device.label || 'Microphone ' + (index + 1);
+          option.selected = device.deviceId === selected;
+          mic.append(option);
+        });
+        if (!devices.some(device => device.deviceId === selected)) mic.selectedIndex = 0;
+        micLabel.hidden = false;
+      } catch {
+        micLabel.hidden = true;
+      }
+    }
+
+    mic.onchange = () => {
+      try { localStorage.setItem('morse.microphone', mic.value); } catch {}
+      status.textContent = 'Microphone selection updated.';
+    };
+    void refreshMicrophones();
 
     function release(note) {
       clearTimeout(note.timer);
@@ -56,7 +93,7 @@
       audio.removeAttribute('src');
       audio.load();
       stop.hidden = send.hidden = cancel.hidden = audio.hidden = true;
-      record.hidden = send.disabled = cancel.disabled = false;
+      record.hidden = send.disabled = cancel.disabled = mic.disabled = false;
       status.textContent = message;
       error.textContent = '';
     }
@@ -83,11 +120,15 @@
       const note = active = {};
       error.textContent = '';
       record.hidden = true;
+      mic.disabled = true;
       cancel.hidden = false;
       cancel.focus();
       status.textContent = 'Waiting for microphone permission.';
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1}});
+        const audio = {channelCount: 1};
+        const selected = mic.value || savedMicrophone();
+        if (selected) audio.deviceId = {exact: selected};
+        const stream = await navigator.mediaDevices.getUserMedia({audio});
         if (active !== note) return stream.getTracks().forEach(track => track.stop());
         note.stream = stream;
         stream.getAudioTracks()[0].onended = () => {
@@ -114,8 +155,12 @@
         stop.hidden = false;
         stop.focus();
         status.textContent = 'Recording voice note. Stops after one minute. Escape cancels.';
+        void refreshMicrophones();
       } catch (err) {
-        if (active === note) fail(err.name === 'NotAllowedError' ? 'Microphone permission denied. Allow microphone access and try again.' : 'Microphone unavailable. Check your device and browser settings.');
+        if (active !== note) return;
+        if (err.name === 'NotAllowedError') fail('Microphone permission denied. Allow microphone access and try again.');
+        else if (err.name === 'OverconstrainedError') fail('Selected microphone is unavailable. Choose another device.');
+        else fail('Microphone unavailable. Check your device and browser settings.');
       }
     };
     stop.onclick = finish;

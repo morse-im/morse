@@ -31,6 +31,10 @@ def verify(page, base):
     page.wait_for_function('document.querySelector("#chat-messages audio").currentTime > 0')
     expect(editor).to_have_value('Preserve this text')
     expect(editor).to_be_focused()
+    microphone = page.get_by_label('Microphone')
+    expect(microphone).to_be_visible()
+    expect(microphone).to_be_enabled()
+    expect(microphone.locator('option')).not_to_have_count(0)
 
 
 if __name__ == '__main__':
