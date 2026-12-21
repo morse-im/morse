@@ -39,6 +39,8 @@ type ChatsView struct {
 	Messages         []Message
 	SSEURL           string
 	GhostMode        bool
+	CanSpeech        bool
+	AutoReadMuted    bool
 	OlderURL         string
 	NewerURL         string
 	ReplyTo          string
@@ -153,7 +155,20 @@ templ Conversation(view ChatsView) {
 				<a id="back" href="/chats">Chats</a>
 				<h2 id="conversation-heading" tabindex="-1"><span class="visually-hidden">Conversation with </span><span id="chat-title">{ view.PeerTitle }</span></h2>
 				<span id="connection" role="status"></span>
-				<details id="chat-tools"><summary>Chat tools</summary><div id="chat-tools-list"><morse-read-aloud></morse-read-aloud></div></details>
+				<details id="chat-tools"><summary>Chat tools</summary><div id="chat-tools-list"><morse-read-aloud></morse-read-aloud>
+				if view.CanSpeech {
+					<form method="post" action="/chats/auto-read" class="auto-read">
+						<input type="hidden" name="csrf" value={ view.CSRF }/>
+						<input type="hidden" name="account" value={ view.Active }/>
+						<input type="hidden" name="peer" value={ view.Peer }/>
+						if view.AutoReadMuted {
+							<button type="submit" name="action" value="resume">Resume auto-read in this chat</button>
+						} else {
+							<button type="submit" name="action" value="pause">Pause auto-read in this chat</button>
+						}
+					</form>
+				}
+			</div></details>
 			</header>
 			<div id="history" tabindex="0" role="region" aria-label="Message history">
 				if view.NewerURL!="" {

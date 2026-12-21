@@ -166,8 +166,9 @@ func newLocalServer(addr string, accounts []ui.Account, chats ui.ChatService) (*
 	remover, _ := chats.(ui.AccountRemover)
 	signOut, _ := chats.(ui.AccountSignOut)
 	privacy, _ := chats.(ui.PrivacySettingsStore)
+	speech, _ := chats.(ui.SpeechSettingsStore)
 	server := &http.Server{
-		Handler:           ui.NewWithConfig(ui.Config{Token: token, Accounts: accounts, Chats: chats, Remover: remover, SignOut: signOut, Privacy: privacy, Reader: reader}),
+		Handler:           ui.NewWithConfig(ui.Config{Token: token, Accounts: accounts, Chats: chats, Remover: remover, SignOut: signOut, Privacy: privacy, Speech: speech, Reader: reader}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		IdleTimeout:       60 * time.Second,

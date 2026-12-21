@@ -86,6 +86,7 @@ type Config struct {
 	Remover  AccountRemover
 	SignOut  AccountSignOut
 	Privacy  PrivacySettingsStore
+	Speech   SpeechSettingsStore
 	Reader   ReadAloud
 }
 
@@ -105,6 +106,7 @@ func NewWithConfig(cfg Config) http.Handler {
 	registerUploads(mux, reg)
 	mux.HandleFunc("GET /chats/audio", reg.audio)
 	mux.HandleFunc("GET /chats/edits", func(w http.ResponseWriter, r *http.Request) { messageEdits(w, r, reg.snapshot()) })
+	mux.HandleFunc("POST /chats/auto-read", reg.setChatAutoRead)
 	mux.HandleFunc("POST /chats/download", reg.downloadMessage)
 	mux.HandleFunc("POST /chats/voice", reg.sendVoiceNote)
 	mux.HandleFunc("POST /chats/mark-read", func(w http.ResponseWriter, r *http.Request) { markRead(w, r, reg.snapshot()) })
@@ -121,6 +123,7 @@ func NewWithConfig(cfg Config) http.Handler {
 	mux.HandleFunc("POST /accounts/remove", reg.removeAccount)
 	mux.HandleFunc("POST /accounts/logout", reg.signOutAccount)
 	mux.HandleFunc("POST /accounts/privacy", reg.savePrivacy)
+	mux.HandleFunc("POST /accounts/speech", reg.saveSpeech)
 	mux.HandleFunc("GET /chats", func(w http.ResponseWriter, r *http.Request) {
 		chatsPage(w, r, reg.snapshot(), "")
 	})
@@ -292,7 +295,17 @@ func accountsPage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		}
 		privacy = templates.PrivacySettings{GhostMode: stored.GhostMode}
 	}
-	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token, cfg.SignOut != nil, canPrivacy, privacy))
+	canSpeech := active != "" && cfg.Speech != nil
+	var speech templates.SpeechSettings
+	if canSpeech {
+		stored, err := cfg.Speech.Speech(r.Context(), active)
+		if err != nil {
+			http.Error(w, "could not load speech settings", http.StatusInternalServerError)
+			return
+		}
+		speech = templates.SpeechSettings{AutoRead: stored.AutoRead}
+	}
+	renderHTML(r.Context(), w, templates.Accounts(accountViews(cfg.Accounts), active, cfg.Token, cfg.SignOut != nil, canPrivacy, privacy, canSpeech, speech))
 }
 
 func (reg *accountRegistry) removeAccount(w http.ResponseWriter, r *http.Request) {
@@ -590,6 +603,9 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 	} else {
 		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer) + "&account=" + url.QueryEscape(active)
 	}
+	settings, speechOK := speechSettingsFor(ctx, cfg, active)
+	view.CanSpeech = speechOK
+	view.AutoReadMuted = speechOK && slices.Contains(settings.MutedPeers, peer)
 }
 
 func replyURL(peer string, messageID int) string {
@@ -682,9 +698,13 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	closed := false
 	err := cfg.Chats.Watch(r.Context(), active, peer, func(ctx context.Context, message Message) {
 		writeMu.Lock()
-		defer writeMu.Unlock()
-		if !closed && r.Context().Err() == nil {
+		deliver := !closed && r.Context().Err() == nil
+		if deliver {
 			writeChatEvent(ctx, w, flusher, message, active, peer)
+		}
+		writeMu.Unlock()
+		if deliver {
+			autoReadMessage(ctx, cfg, active, peer, message)
 		}
 	})
 	writeMu.Lock()

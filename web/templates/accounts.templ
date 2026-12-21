@@ -13,11 +13,16 @@ type PrivacySettings struct {
 	GhostMode bool
 }
 
-templ Accounts(accounts []Account, active, csrf string, canSignOut, canPrivacy bool, privacy PrivacySettings) {
-	@Layout("Accounts", accountsContent(accounts, active, csrf, canSignOut, canPrivacy, privacy))
+// SpeechSettings carries the account's speech form state.
+type SpeechSettings struct {
+	AutoRead bool
 }
 
-templ accountsContent(accounts []Account, active, csrf string, canSignOut, canPrivacy bool, privacy PrivacySettings) {
+templ Accounts(accounts []Account, active, csrf string, canSignOut, canPrivacy bool, privacy PrivacySettings, canSpeech bool, speech SpeechSettings) {
+	@Layout("Accounts", accountsContent(accounts, active, csrf, canSignOut, canPrivacy, privacy, canSpeech, speech))
+}
+
+templ accountsContent(accounts []Account, active, csrf string, canSignOut, canPrivacy bool, privacy PrivacySettings, canSpeech bool, speech SpeechSettings) {
 	<h1>Accounts</h1>
 	<p class="lead">
 		MORSE keeps up to 12 encrypted Telegram sessions in the local archive. Select an
@@ -98,6 +103,25 @@ templ accountsContent(accounts []Account, active, csrf string, canSignOut, canPr
 							I understand that this revokes the session on Telegram and removes local data.
 						</label>
 						<button type="submit">Sign out { activeAccountLabel(accounts, active) } on Telegram</button>
+					</form>
+				</section>
+			}
+
+			if canSpeech {
+				<section aria-labelledby="speech-heading">
+					<h2 id="speech-heading">Speech and reading</h2>
+					<form method="post" action="/accounts/speech">
+						<input type="hidden" name="csrf" value={ csrf }/>
+						<input type="hidden" name="account" value={ active }/>
+						<label>
+							<input type="checkbox" name="auto-read" value="yes" checked?={ speech.AutoRead } aria-describedby="auto-read-warning"/>
+							Read incoming messages aloud with Prism
+						</label>
+						<p id="auto-read-warning">
+							Auto-read speaks new incoming text while a conversation live stream is open.
+							Pause it per chat in Chat tools. Prism must be available on this computer.
+						</p>
+						<button type="submit">Save speech settings for { activeAccountLabel(accounts, active) }</button>
 					</form>
 				</section>
 			}

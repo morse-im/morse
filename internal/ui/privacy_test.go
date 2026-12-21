@@ -50,7 +50,7 @@ func TestPrivacySettingsSave(t *testing.T) {
 	if !strings.Contains(page, `action="/accounts/privacy"`) || !strings.Contains(page, `name="ghost-mode"`) {
 		t.Fatal("accounts page missing privacy form")
 	}
-	response := accountPost(handler, privacyPath, url.Values{chatAccountField: {"a"}, ghostField: {"yes"}})
+	response := accountPost(handler, privacyPath, url.Values{chatAccountField: {"a"}, ghostField: {confirmed}})
 	if response.Code != http.StatusSeeOther || !privacy.values["a"].GhostMode {
 		t.Fatalf("save status = %d, values = %+v", response.Code, privacy.values)
 	}
@@ -61,7 +61,7 @@ func TestPrivacySettingsSave(t *testing.T) {
 	if !strings.Contains(page, "checked") {
 		t.Fatal("saved Ghost Mode is not reflected in the form")
 	}
-	form := url.Values{chatAccountField: {"b"}, ghostField: {"yes"}}
+	form := url.Values{chatAccountField: {"b"}, ghostField: {confirmed}}
 	if rec := accountRequest(handler, http.MethodPost, privacyPath, "b", form); rec.Code != http.StatusSeeOther || !privacy.values["b"].GhostMode {
 		t.Fatalf("second account save status = %d, values = %+v", rec.Code, privacy.values)
 	}

@@ -107,6 +107,28 @@ func (s *chatService) SignOut(ctx context.Context, accountID string) error {
 	return err
 }
 
+func (s *chatService) Speech(ctx context.Context, accountID string) (ui.SpeechSettings, error) {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return ui.SpeechSettings{}, err
+	}
+	defer closeDatabase()
+	settings, err := database.Speech(ctx, accountID)
+	if err != nil {
+		return ui.SpeechSettings{}, err
+	}
+	return ui.SpeechSettings{AutoRead: settings.AutoRead, MutedPeers: slices.Clone(settings.MutedPeers)}, nil
+}
+
+func (s *chatService) SaveSpeech(ctx context.Context, accountID string, settings ui.SpeechSettings) error {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeDatabase()
+	return database.SaveSpeech(ctx, accountID, store.SpeechSettings{AutoRead: settings.AutoRead, MutedPeers: settings.MutedPeers})
+}
+
 func (s *chatService) MessageEdits(ctx context.Context, accountID, peer string, id int) ([]ui.MessageEdit, error) {
 	database, closeDatabase, err := s.open(ctx)
 	if err != nil {
