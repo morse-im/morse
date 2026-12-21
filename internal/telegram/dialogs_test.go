@@ -7,7 +7,10 @@ import (
 	"github.com/gotd/td/tg"
 )
 
-const testHello = "hello"
+const (
+	testHello     = "hello"
+	testTeamTitle = "Team"
+)
 
 func TestDialogList(t *testing.T) {
 	response := &tg.MessagesDialogs{
@@ -19,7 +22,7 @@ func TestDialogList(t *testing.T) {
 			&tg.User{ID: 1, FirstName: "Alice", Username: "alice"},
 		},
 		Chats: []tg.ChatClass{
-			&tg.Channel{ID: 2, Title: "Team", Username: "team"},
+			&tg.Channel{ID: 2, Title: testTeamTitle, Username: "team"},
 		},
 	}
 	dialogs := dialogList(response)
@@ -29,7 +32,7 @@ func TestDialogList(t *testing.T) {
 	if dialogs[0].Peer != "@alice" || dialogs[0].Title != "Alice" || dialogs[0].Unread != 2 {
 		t.Fatalf("user dialog = %#v", dialogs[0])
 	}
-	if dialogs[1].Peer != "@team" || dialogs[1].Title != "Team" || dialogs[1].Kind != "channel" {
+	if dialogs[1].Peer != "@team" || dialogs[1].Title != testTeamTitle || dialogs[1].Kind != "channel" {
 		t.Fatalf("channel dialog = %#v", dialogs[1])
 	}
 }

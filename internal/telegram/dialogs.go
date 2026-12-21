@@ -15,20 +15,24 @@ import (
 // Dialog is one Telegram dialog with a peer reference usable by the CLI and
 // the local UI. Peer is empty when the current resolver cannot address it.
 type Dialog struct {
-	Cursor string
-	ID     int64
-	Peer   string
-	Title  string
-	Kind   string
-	Unread int
+	Cursor         string
+	ID             int64
+	Peer           string
+	Title          string
+	Kind           string
+	Unread         int
+	ReadInboxMaxID int
 }
 
 // Message is one Telegram message in a conversation.
 type Message struct {
-	ID   int
-	Out  bool
-	Text string
-	Date time.Time
+	Media    MediaInfo
+	Document string
+	ID       int
+	Out      bool
+	Author   string
+	Text     string
+	Date     time.Time
 }
 
 // Dialogs returns recent dialogs for an authenticated account.
@@ -95,11 +99,12 @@ func (hashes peerHashes) dialogs(response tg.MessagesDialogsClass) []Dialog {
 		}
 		key := dialogPeerKey(dialog.Peer)
 		result = append(result, Dialog{
-			ID:     key.id,
-			Peer:   peers[key].ref,
-			Title:  peers[key].title,
-			Kind:   key.kind,
-			Unread: dialog.UnreadCount,
+			ID:             key.id,
+			Peer:           peers[key].ref,
+			Title:          peers[key].title,
+			Kind:           key.kind,
+			Unread:         dialog.UnreadCount,
+			ReadInboxMaxID: dialog.ReadInboxMaxID,
 		})
 	}
 	if len(result) > 0 {
@@ -152,7 +157,13 @@ func historyPage(ctx context.Context, req tg.MessagesGetHistoryRequest, get getH
 		if err != nil {
 			return nil, fmt.Errorf("telegram: get history: %w", err)
 		}
-		items := messageList(response)
+		batch, ok := response.AsModified()
+		if !ok {
+			return messageListItems(page), nil
+		}
+		items := batch.GetMessages()
+		page.Users = append(page.Users, batch.GetUsers()...)
+		page.Chats = append(page.Chats, batch.GetChats()...)
 		previous := req.OffsetID
 		appendHistoryBatch(page, &req, items)
 		if len(page.Messages) == req.Limit || len(items) < req.Limit || req.OffsetID == previous {
@@ -180,7 +191,12 @@ func appendHistoryBatch(page *tg.MessagesMessages, req *tg.MessagesGetHistoryReq
 }
 
 func messageListItems(response tg.MessagesMessagesClass) []Message {
-	items := messageList(response)
+	batch, ok := response.AsModified()
+	if !ok {
+		return nil
+	}
+	items := batch.GetMessages()
+	authors := historyAuthors(batch)
 	messages := make([]Message, 0, len(items))
 	for _, item := range slices.Backward(items) {
 		message, ok := item.(*tg.Message)
@@ -188,8 +204,10 @@ func messageListItems(response tg.MessagesMessagesClass) []Message {
 			continue
 		}
 		messages = append(messages, Message{
-			ID:   message.ID,
-			Out:  message.Out,
+			ID:     message.ID,
+			Out:    message.Out,
+			Author: authors.name(message),
+			Media:  mediaInfo(message.Media), Document: DownloadName(message),
 			Text: message.Message,
 			Date: time.Unix(int64(message.Date), 0),
 		})
