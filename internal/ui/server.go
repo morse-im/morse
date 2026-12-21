@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -45,11 +46,13 @@ type Chat struct {
 
 // Message is one message shown in a conversation.
 type Message struct {
-	ID   int
-	Out  bool
-	Text string
-	Date string
-	Day  string
+	Author, Attachment  string
+	Downloadable, Voice bool
+	ID                  int
+	Out                 bool
+	Text                string
+	Date                string
+	Day                 string
 }
 
 // AccountRemover removes a local account and its session metadata.
@@ -75,6 +78,7 @@ type Config struct {
 	Accounts []Account
 	Chats    ChatService
 	Remover  AccountRemover
+	Reader   ReadAloud
 }
 
 // New returns the handler used by tests and by callers that do not need a
@@ -89,6 +93,14 @@ func NewWithConfig(cfg Config) http.Handler {
 	cfg.Accounts = slices.Clone(cfg.Accounts)
 	reg := &accountRegistry{cfg: cfg, streams: make(map[*accountStream]struct{})}
 	mux := http.NewServeMux()
+	registerReadAloud(mux, cfg.Reader)
+	registerUploads(mux, reg)
+	mux.HandleFunc("GET /chats/audio", reg.audio)
+	mux.HandleFunc("POST /chats/download", reg.downloadMessage)
+	mux.HandleFunc("POST /chats/voice", reg.sendVoiceNote)
+	mux.HandleFunc("POST /chats/mark-read", func(w http.ResponseWriter, r *http.Request) { markRead(w, r, reg.snapshot()) })
+	mux.HandleFunc("GET /chats/bot-commands", func(w http.ResponseWriter, r *http.Request) { botCommands(w, r, reg.snapshot()) })
+	mux.HandleFunc("POST /chats/options", func(w http.ResponseWriter, r *http.Request) { dialogOptions(w, r, reg.snapshot()) })
 	mux.HandleFunc("GET /{$}", home)
 	mux.HandleFunc("GET /healthz", health)
 	mux.HandleFunc("GET /accounts", func(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +120,10 @@ func NewWithConfig(cfg Config) http.Handler {
 	mux.HandleFunc("POST /chats/send", func(w http.ResponseWriter, r *http.Request) {
 		sendChatMessage(w, r, reg.snapshot())
 	})
+	mux.HandleFunc("POST /chats/action", reg.messageAction)
+	mux.HandleFunc("GET /chats/draft", reg.draft)
+	mux.HandleFunc("POST /chats/draft", reg.draft)
+	mux.HandleFunc("POST /chats/search", func(w http.ResponseWriter, r *http.Request) { searchMessages(w, r, reg.snapshot()) })
 	mux.HandleFunc("GET /chats/events", reg.events)
 	mux.HandleFunc("GET /demo/live", livePage)
 	mux.HandleFunc("GET /demo/events", liveEvents)
@@ -132,6 +148,21 @@ func tokensEqual(left, right string) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		http.Error(w, "Could not encode response.", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(append(data, '\n'))
+}
+
+func validCSRF(r *http.Request, token string) bool {
+	return r.Method == http.MethodGet || r.Method == http.MethodHead ||
+		tokensEqual(r.Header.Get("X-Morse-Csrf"), token) || tokensEqual(r.FormValue("csrf"), token)
 }
 
 func requireSession(token string, next http.Handler) http.Handler {
@@ -167,7 +198,7 @@ func requireSession(token string, next http.Handler) http.Handler {
 			http.Error(w, "open the URL printed by the server", http.StatusUnauthorized)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && !tokensEqual(r.FormValue("csrf"), token) {
+		if !validCSRF(r, token) {
 			http.Error(w, "invalid CSRF token", http.StatusForbidden)
 			return
 		}
@@ -486,9 +517,9 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 	view.Messages = make([]templates.Message, 0, len(messages))
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
-			ID:       item.ID,
-			Out:      item.Out,
-			Text:     item.Text,
+			ID:   item.ID,
+			Out:  item.Out,
+			Text: item.Text, Author: item.Author, Attachment: item.Attachment, Downloadable: item.Downloadable, AudioURL: audioURL(item, active, peer),
 			Date:     item.Date,
 			Day:      item.Day,
 			ReplyURL: replyURL(peer, item.ID),
@@ -594,7 +625,7 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 		writeMu.Lock()
 		defer writeMu.Unlock()
 		if !closed && r.Context().Err() == nil {
-			writeChatEvent(ctx, w, flusher, message, peer)
+			writeChatEvent(ctx, w, flusher, message, active, peer)
 		}
 	})
 	writeMu.Lock()
@@ -606,12 +637,13 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 	}
 }
 
-func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message, peer string) {
+func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message, account, peer string) {
 	var body bytes.Buffer
 	err := templates.MessageItem(templates.Message{
-		ID:       message.ID,
-		Out:      message.Out,
-		Text:     message.Text,
+		ID:   message.ID,
+		Out:  message.Out,
+		Text: message.Text, Author: message.Author, Attachment: message.Attachment, Downloadable: message.Downloadable,
+		AudioURL: audioURL(message, account, peer),
 		Date:     message.Date,
 		Day:      message.Day,
 		ReplyURL: replyURL(peer, message.ID),
@@ -760,7 +792,7 @@ func securityHeaders(next http.Handler) http.Handler {
 			http.Error(w, "invalid host", http.StatusMisdirectedRequest)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cross-Origin-Opener-Policy", "same-origin")

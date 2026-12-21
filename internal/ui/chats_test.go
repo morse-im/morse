@@ -12,6 +12,9 @@ import (
 
 const (
 	chatAccountField = "account"
+	chatPeerField    = "peer"
+	chatTextField    = "text"
+	testGreeting     = "hello"
 	formCSRF         = "csrf"
 	testPeer         = "@team"
 	testDisplayName  = "Default"
@@ -81,7 +84,7 @@ func TestChatsPage(t *testing.T) {
 }
 
 func TestChatEventsStream(t *testing.T) {
-	service := &fakeChatService{watchMessage: &Message{ID: 9, Text: "live update", Date: "12:30"}}
+	service := &fakeChatService{watchMessage: &Message{ID: 9, Text: "live update", Voice: true, Date: "12:30"}}
 	handler := NewWithConfig(Config{
 		Token:    testToken,
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
@@ -92,14 +95,14 @@ func TestChatEventsStream(t *testing.T) {
 	if response.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
-	if !strings.Contains(string(body), "live update") || !strings.Contains(string(body), "data: ") {
+	if !strings.Contains(string(body), "data-audio-url") || !strings.Contains(string(body), "live update") || !strings.Contains(string(body), "data: ") {
 		t.Fatalf("stream body = %q", body)
 	}
 }
 
 func TestWriteChatEvent(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	writeChatEvent(context.Background(), recorder, recorder, Message{ID: 9, Text: "live", Date: "12:30"}, testPeer)
+	writeChatEvent(context.Background(), recorder, recorder, Message{ID: 9, Text: "live", Date: "12:30"}, "smoke", testPeer)
 	body := recorder.Body.String()
 	if !strings.Contains(body, "data: ") || !strings.Contains(body, "live") || !strings.Contains(body, "received") {
 		t.Fatalf("event body = %q", body)
@@ -109,7 +112,7 @@ func TestWriteChatEvent(t *testing.T) {
 func TestConversationPage(t *testing.T) {
 	service := &fakeChatService{
 		dialogs:  []Chat{{Peer: testPeer, Title: testChatTitle}},
-		messages: []Message{{ID: 7, Text: "hello", Date: "10:00"}},
+		messages: []Message{{ID: 7, Text: testGreeting, Date: "10:00"}},
 	}
 	handler := NewWithConfig(Config{
 		Token:    testToken,
@@ -121,7 +124,7 @@ func TestConversationPage(t *testing.T) {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusOK)
 	}
 	body, _ := io.ReadAll(response.Body)
-	for _, want := range []string{"Conversation with ", testChatTitle, "hello", `name="text"`, "data-stream=", "role=\"log\"", "reply-to=7"} {
+	for _, want := range []string{"Conversation with ", testChatTitle, testGreeting, `name="text"`, "data-stream=", "role=\"log\"", "reply-to=7"} {
 		if !strings.Contains(string(body), want) {
 			t.Errorf("conversation page does not contain %q", want)
 		}
@@ -155,7 +158,7 @@ func TestSendChatMessage(t *testing.T) {
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 		Chats:    service,
 	})
-	form := url.Values{chatAccountField: {testAccountID}, "peer": {testPeer}, "text": {"hello there"}, formCSRF: {testToken}}
+	form := url.Values{chatAccountField: {testAccountID}, chatPeerField: {testPeer}, chatTextField: {"hello there"}, formCSRF: {testToken}}
 	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
@@ -176,7 +179,7 @@ func TestSendChatReply(t *testing.T) {
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 		Chats:    service,
 	})
-	form := url.Values{chatAccountField: {testAccountID}, "peer": {testPeer}, "text": {"replying"}, "reply-to": {"7"}, formCSRF: {testToken}}
+	form := url.Values{chatAccountField: {testAccountID}, chatPeerField: {testPeer}, chatTextField: {"replying"}, "reply-to": {"7"}, formCSRF: {testToken}}
 	request := loopbackRequest(http.MethodPost, "/chats/send", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})
@@ -223,6 +226,17 @@ func TestConversationFragment(t *testing.T) {
 		body := response.Body.String()
 		if tc.status == http.StatusOK && (!strings.Contains(body, `id="chat-messages"`) || strings.Contains(body, "<html")) {
 			t.Error("empty conversation needs an independent message target")
+		}
+	}
+}
+
+func TestHistoryAttachments(t *testing.T) {
+	service := &fakeChatService{messages: []Message{{ID: 42, Author: "Group author", Attachment: "voice, 4 seconds", Downloadable: true, Voice: true}}}
+	handler := NewWithConfig(Config{Token: testToken, Accounts: []Account{{ID: testAccountID}}, Chats: service})
+	res := withSession(t, handler, "/chats?peer=%40team")
+	for _, want := range []string{"Group author", "voice, 4 seconds", "data-download", "data-audio-url"} {
+		if !strings.Contains(res.Body.String(), want) {
+			t.Errorf("missing %q", want)
 		}
 	}
 }

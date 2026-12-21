@@ -70,7 +70,7 @@ func TestAccountSelectionRequiresCSRF(t *testing.T) {
 		Token:    testToken,
 		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
 	})
-	form := url.Values{"account": {testAccountID}}
+	form := url.Values{chatAccountField: {testAccountID}}
 	request := loopbackRequest(http.MethodPost, "/accounts/select", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.AddCookie(&http.Cookie{Name: sessionCookie, Value: testToken})

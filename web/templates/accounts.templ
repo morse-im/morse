@@ -57,10 +57,12 @@ templ accountsContent(accounts []Account, active, csrf string) {
 					</li>
 				}
 			</ul>
+		</section>
 
-			if active != "" {
-				<h2>Remove local account</h2>
-				<p>
+		if active != "" {
+			<section aria-labelledby="remove-heading">
+				<h2 id="remove-heading">Remove local account</h2>
+				<p id="remove-warning">
 					Forgetting <strong>{ active }</strong> deletes its encrypted session, account details,
 					and local chat history from this archive. It does not revoke the login on Telegram's servers.
 				</p>
@@ -68,13 +70,13 @@ templ accountsContent(accounts []Account, active, csrf string) {
 					<input type="hidden" name="csrf" value={ csrf }/>
 					<input type="hidden" name="account" value={ active }/>
 					<label>
-						<input type="checkbox" name="confirm" value="yes" required/>
+						<input type="checkbox" name="confirm" value="yes" required aria-describedby="remove-warning"/>
 						I understand that this removes the local session and chat history.
 					</label>
-					<button type="submit">Forget this account locally</button>
+					<button type="submit">Forget { active } locally</button>
 				</form>
-			}
-		</section>
+			</section>
+		}
 	}
 
 	<p><a href="/">Back to home</a></p>

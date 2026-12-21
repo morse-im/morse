@@ -16,12 +16,14 @@ type Chat struct {
 
 // Message is one rendered conversation message.
 type Message struct {
-	ID       int
-	Out      bool
-	Text     string
-	Date     string
-	Day      string
-	ReplyURL string
+	Author, Attachment, AudioURL string
+	Downloadable                 bool
+	ID                           int
+	Out                          bool
+	Text                         string
+	Date                         string
+	Day                          string
+	ReplyURL                     string
 }
 
 // ChatsView carries all data for the chat list and optional conversation.
@@ -48,7 +50,50 @@ templ Chats(view ChatsView) {
 
 templ chatsContent(view ChatsView) {
 	<script src="/static/dates.js" defer></script>
+	<script src="/static/drafts.js" defer></script>
+	<script src="/static/search.js" defer></script>
 	<script src="/static/chats.js" defer></script>
+	<script src="/static/actions.js" defer></script>
+	<script src="/static/shortcuts.js" defer></script>
+	<script src="/static/readaloud.js" defer></script>
+	<script src="/static/playback.js" defer></script>
+	<script src="/static/download.js" defer></script>
+	<script src="/static/markread.js" defer></script>
+	<script src="/static/dialog-options.js" defer></script>
+	<script src="/static/botcommands.js" defer></script>
+	<script src="/static/voicenote.js" defer></script>
+	<script src="/static/upload.js" defer></script>
+	<template id="message-actions">
+		<dialog aria-labelledby="action-heading" aria-describedby="action-preview">
+			<h2 id="action-heading">Message actions</h2>
+			<p id="action-preview" dir="auto"></p>
+			<div id="choices">
+				<button type="button" data-action="edit">Edit</button>
+				<button type="button" data-action="forward">Forward</button>
+				<button type="button" data-action="react">React</button>
+				<button type="button" data-action="delete">Delete</button>
+			</div>
+			<form action="/chats/action" method="post" hidden>
+				<label hidden>Message text<textarea name="text" rows="4" required></textarea></label>
+				<label hidden>Destination chat<select name="target" required><option value="">Choose a chat</option></select></label>
+				<label hidden>
+					Reaction
+					<select name="emoji">
+						<option value="👍">👍 Like</option>
+						<option value="❤">❤ Love</option>
+						<option value="🔥">🔥 Fire</option>
+						<option value="🎉">🎉 Celebrate</option>
+						<option value="">Remove my reaction</option>
+					</select>
+				</label>
+				<label hidden><input type="checkbox" name="revoke" value="true"/> Delete for everyone</label>
+				<button type="submit"></button>
+			</form>
+			<button type="button" id="cancel-action">Cancel</button>
+			<div role="status"></div>
+			<div role="alert" id="action-error"></div>
+		</dialog>
+	</template>
 	<h1 class="visually-hidden">MORSE chats</h1>
 	<div id="workspace" data-account={ view.Active }>
 		<section id="dialogs" aria-label="Recent chats">
@@ -102,6 +147,7 @@ templ Conversation(view ChatsView) {
 				<a id="back" href="/chats">Chats</a>
 				<h2 id="conversation-heading" tabindex="-1"><span class="visually-hidden">Conversation with </span><span id="chat-title">{ view.PeerTitle }</span></h2>
 				<span id="connection" role="status"></span>
+				<details id="chat-tools"><summary>Chat tools</summary><div id="chat-tools-list"><morse-read-aloud></morse-read-aloud></div></details>
 			</header>
 			<div id="history" tabindex="0" role="region" aria-label="Message history">
 				if view.NewerURL!="" {
@@ -144,7 +190,7 @@ templ Conversation(view ChatsView) {
 					<textarea id="message-text" name="text" rows="2" required placeholder="Write a message" aria-describedby="keys"></textarea>
 					<button type="submit">Send message</button>
 				</div>
-				<small id="keys" hidden>Ctrl+Enter sends · Shift+Enter adds a line · Escape cancels a reply or returns to chats · Alt+↑ reads the latest message</small>
+				<small id="keys" hidden>Ctrl+Enter sends · Shift+Enter adds a line · Escape cancels a reply or returns to chats · Alt+↑ reads the latest message · Shift+F10 opens message actions</small>
 			</form>
 		}
 	</section>
@@ -161,6 +207,18 @@ templ messageItem(message Message, firstOfDay bool) {
 				<message-day><time datetime={ message.Day }>{ day.Format("Monday, 2 January 2006") }</time></message-day>
 			</h3>
 		}
+		if message.Author!="" {
+			<strong class="message-author" dir="auto">{ message.Author }</strong>
+		}
+		if message.Attachment!="" {
+			<p class="attachment" dir="auto">{ message.Attachment }</p>
+		}
+		if message.Downloadable {
+			<button type="button" data-download="true">Download</button>
+		}
+		if message.AudioURL!="" {
+			<div data-audio-url={ message.AudioURL }></div>
+		}
 		<p class="message-text" dir="auto">{ message.Text }</p>
 		<p class="meta">
 			if message.Out {
@@ -174,6 +232,8 @@ templ messageItem(message Message, firstOfDay bool) {
 				<span class="message-time">{ message.Date }</span>
 			}
 			<a class="reply" href={ message.ReplyURL } aria-label={ "Reply to message " + strconv.Itoa(message.ID) }>Reply</a>
+			<button type="button" class="message-actions" tabindex="-1" aria-haspopup="dialog" aria-label={ "Actions for message " + strconv.Itoa(message.ID) }>Actions</button>
+			<span class="my-reaction"></span>
 		</p>
 	</li>
 }
