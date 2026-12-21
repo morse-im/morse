@@ -449,17 +449,28 @@ func chatsPage(w http.ResponseWriter, r *http.Request, cfg Config, message strin
 		return
 	}
 	view.Chats, view.Cursor = chatRows(dialogs)
-	peer := strings.TrimSpace(r.URL.Query().Get("peer"))
+	query := r.URL.Query()
+	peer := strings.TrimSpace(query.Get("peer"))
 	if peer != "" {
-		before, _ := strconv.Atoi(r.URL.Query().Get("before"))
+		before, _ := strconv.Atoi(query.Get("before"))
 		if before < 0 {
 			before = 0
 		}
-		replyTo, _ := strconv.Atoi(r.URL.Query().Get("reply-to"))
+		replyTo, _ := strconv.Atoi(query.Get("reply-to"))
 		if replyTo < 0 {
 			replyTo = 0
 		}
-		loadConversation(r.Context(), &view, cfg, active, peer, before, replyTo, dialogs)
+		if query.Get("topics") == "1" {
+			loadTopics(r.Context(), &view, cfg, active, peer)
+			renderHTML(r.Context(), w, templates.Chats(view))
+			return
+		}
+		topicID, ok := parseTopicID(query.Get("topic"))
+		if !ok {
+			http.Error(w, "invalid topic", http.StatusBadRequest)
+			return
+		}
+		loadConversation(r.Context(), &view, cfg, active, peer, before, replyTo, topicID, dialogs)
 	}
 	renderHTML(r.Context(), w, templates.Chats(view))
 }
@@ -532,8 +543,13 @@ func conversationFragment(w http.ResponseWriter, r *http.Request, cfg Config) {
 		}
 		before = int(id)
 	}
+	topicID, ok := parseTopicID(query.Get("topic"))
+	if !ok {
+		http.Error(w, "invalid topic", http.StatusBadRequest)
+		return
+	}
 	view := templates.ChatsView{Active: active, CSRF: cfg.Token}
-	loadConversation(r.Context(), &view, cfg, active, peer, before, 0, nil)
+	loadConversation(r.Context(), &view, cfg, active, peer, before, 0, topicID, nil)
 	if view.Error != "" {
 		http.Error(w, view.Error, http.StatusBadGateway)
 		return
@@ -541,7 +557,7 @@ func conversationFragment(w http.ResponseWriter, r *http.Request, cfg Config) {
 	renderHTML(r.Context(), w, templates.Conversation(view))
 }
 
-func finishSend(w http.ResponseWriter, r *http.Request, cfg Config, peer string, err error) {
+func finishSend(w http.ResponseWriter, r *http.Request, cfg Config, peer string, topicID int, err error) {
 	const failure = "Message was not sent. Check the network and the account session."
 	if r.Header.Get("X-Morse-Chat") == "inline" {
 		if err != nil {
@@ -555,61 +571,137 @@ func finishSend(w http.ResponseWriter, r *http.Request, cfg Config, peer string,
 		chatsPage(w, r, cfg, failure)
 		return
 	}
-	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer), http.StatusSeeOther)
+	target := "/chats?peer=" + url.QueryEscape(peer)
+	if topicID > 0 {
+		target += "&topic=" + strconv.Itoa(topicID)
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }
 
-func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before, replyTo int, dialogs []Chat) {
-	view.Peer = peer
-	view.PeerTitle = peer
-	for _, dialog := range dialogs {
-		if dialog.Peer == peer {
-			view.PeerTitle = dialog.Title
-			break
-		}
+func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string, before, replyTo, topicID int, dialogs []Chat) {
+	setConversationHeading(view, peer, dialogs)
+	topicService, hasTopics := cfg.Chats.(TopicService)
+	if !applyTopicContext(ctx, view, topicService, hasTopics, active, peer, topicID) {
+		return
 	}
-	var messages []Message
-	var err error
-	if before > 0 {
-		messages, err = cfg.Chats.HistoryBefore(ctx, active, peer, historyBatch+1, before)
-	} else {
-		messages, err = cfg.Chats.History(ctx, active, peer, historyBatch+1)
-	}
+	messages, err := conversationMessages(ctx, cfg, active, peer, before, topicID, topicService)
 	if err != nil {
 		view.Error = "Could not load this conversation. Check the peer and the account session."
 		return
 	}
 	if len(messages) > historyBatch {
 		messages = messages[len(messages)-historyBatch:]
-		view.OlderURL = fmt.Sprintf("/chats?peer=%s&before=%d", url.QueryEscape(peer), messages[0].ID)
+		setOlderURL(view, peer, topicID, messages[0].ID)
 	}
 	if replyTo > 0 {
 		view.ReplyTo = strconv.Itoa(replyTo)
 	}
-	view.Messages = make([]templates.Message, 0, len(messages))
+	view.Messages = conversationTemplates(messages, active, peer, topicID)
+	setConversationLinks(view, active, peer, before, topicID)
+	applyConversationSpeech(ctx, view, cfg, active, peer)
+}
+
+func setConversationHeading(view *templates.ChatsView, peer string, dialogs []Chat) {
+	view.Peer = peer
+	view.PeerTitle = peer
+	for _, dialog := range dialogs {
+		if dialog.Peer == peer {
+			view.PeerTitle = dialog.Title
+			return
+		}
+	}
+}
+
+func applyTopicContext(ctx context.Context, view *templates.ChatsView, service TopicService, hasTopics bool, active, peer string, topicID int) bool {
+	if topicID > 0 {
+		if !hasTopics {
+			view.Error = "Forum topics are unavailable."
+			return false
+		}
+		view.TopicID = topicID
+		view.TopicTitle = "Topic #" + strconv.Itoa(topicID)
+		rows, err := service.Topics(ctx, active, peer, historyBatch)
+		if err == nil {
+			view.TopicTitle = topicLabel(rows, topicID, view.TopicTitle)
+		}
+	}
+	if hasTopics {
+		view.TopicsURL = "/chats?peer=" + url.QueryEscape(peer) + "&topics=1"
+	}
+	return true
+}
+
+func topicLabel(rows []Topic, topicID int, fallback string) string {
+	for _, row := range rows {
+		if row.ID == topicID {
+			return row.Title
+		}
+	}
+	return fallback
+}
+
+func conversationMessages(ctx context.Context, cfg Config, active, peer string, before, topicID int, service TopicService) ([]Message, error) {
+	switch {
+	case topicID > 0:
+		return service.TopicHistory(ctx, active, peer, topicID, historyBatch+1, before)
+	case before > 0:
+		return cfg.Chats.HistoryBefore(ctx, active, peer, historyBatch+1, before)
+	default:
+		return cfg.Chats.History(ctx, active, peer, historyBatch+1)
+	}
+}
+
+func setOlderURL(view *templates.ChatsView, peer string, topicID, firstID int) {
+	view.OlderURL = fmt.Sprintf("/chats?peer=%s&before=%d", url.QueryEscape(peer), firstID)
+	if topicID > 0 {
+		view.OlderURL += "&topic=" + strconv.Itoa(topicID)
+	}
+}
+
+func conversationTemplates(messages []Message, active, peer string, topicID int) []templates.Message {
+	items := make([]templates.Message, 0, len(messages))
 	for _, item := range messages {
-		view.Messages = append(view.Messages, templates.Message{
+		items = append(items, templates.Message{
 			ID:      item.ID,
 			Out:     item.Out,
 			Deleted: item.Deleted,
 			Text:    item.Text, Author: item.Author, Attachment: item.Attachment, Downloadable: item.Downloadable, AudioURL: audioURL(item, active, peer),
 			Date:     item.Date,
 			Day:      item.Day,
-			ReplyURL: replyURL(peer, item.ID),
+			ReplyURL: replyURLForTopic(peer, topicID, item.ID),
 		})
 	}
+	return items
+}
 
-	if before > 0 {
+func setConversationLinks(view *templates.ChatsView, active, peer string, before, topicID int) {
+	switch {
+	case before > 0:
 		view.NewerURL = "/chats?peer=" + url.QueryEscape(peer)
-	} else {
+		if topicID > 0 {
+			view.NewerURL += "&topic=" + strconv.Itoa(topicID)
+		}
+	case topicID == 0:
 		view.SSEURL = "/chats/events?peer=" + url.QueryEscape(peer) + "&account=" + url.QueryEscape(active)
 	}
+}
+
+func applyConversationSpeech(ctx context.Context, view *templates.ChatsView, cfg Config, active, peer string) {
 	settings, speechOK := speechSettingsFor(ctx, cfg, active)
 	view.CanSpeech = speechOK
 	view.AutoReadMuted = speechOK && slices.Contains(settings.MutedPeers, peer)
 }
 
 func replyURL(peer string, messageID int) string {
-	return "/chats?peer=" + url.QueryEscape(peer) + "&reply-to=" + strconv.Itoa(messageID) + "#message-text"
+	return replyURLForTopic(peer, 0, messageID)
+}
+
+func replyURLForTopic(peer string, topicID, messageID int) string {
+	target := "/chats?peer=" + url.QueryEscape(peer) + "&reply-to=" + strconv.Itoa(messageID)
+	if topicID > 0 {
+		target += "&topic=" + strconv.Itoa(topicID)
+	}
+	return target + "#message-text"
 }
 
 func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
@@ -640,10 +732,15 @@ func sendChatMessage(w http.ResponseWriter, r *http.Request, cfg Config) {
 		http.Error(w, "message is longer than 4096 characters", http.StatusBadRequest)
 		return
 	}
-	dispatchText(w, r, cfg, active, peer, text)
+	topicID, ok := parseTopicID(r.FormValue("topic"))
+	if !ok {
+		http.Error(w, "invalid topic", http.StatusBadRequest)
+		return
+	}
+	dispatchText(w, r, cfg, active, peer, text, topicID)
 }
 
-func dispatchText(w http.ResponseWriter, r *http.Request, cfg Config, active, peer, text string) {
+func dispatchText(w http.ResponseWriter, r *http.Request, cfg Config, active, peer, text string, topicID int) {
 	raw := r.FormValue("reply-to")
 	id, err := strconv.ParseInt(raw, 10, 32)
 	if raw != "" && (err != nil || id <= 0) {
@@ -651,12 +748,20 @@ func dispatchText(w http.ResponseWriter, r *http.Request, cfg Config, active, pe
 		return
 	}
 	replyTo := int(id)
-	if replyTo > 0 {
+	switch {
+	case replyTo > 0:
 		err = cfg.Chats.Reply(r.Context(), active, peer, text, replyTo)
-	} else {
+	case topicID > 0:
+		service, ok := cfg.Chats.(TopicService)
+		if !ok {
+			http.Error(w, "forum topics are unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		err = service.SendTopic(r.Context(), active, peer, text, topicID)
+	default:
 		err = cfg.Chats.Send(r.Context(), active, peer, text)
 	}
-	finishSend(w, r, cfg, peer, err)
+	finishSend(w, r, cfg, peer, topicID, err)
 }
 
 func chatStreamTarget(w http.ResponseWriter, r *http.Request, cfg Config) (string, string, bool) {

@@ -14,6 +14,16 @@ type Chat struct {
 	Unread int
 }
 
+// Topic is one forum topic entry in the workspace.
+type Topic struct {
+	ID     int
+	Title  string
+	Href   string
+	Unread int
+	Closed bool
+	Pinned bool
+}
+
 // Message is one rendered conversation message.
 type Message struct {
 	Author, Attachment, AudioURL string
@@ -36,6 +46,11 @@ type ChatsView struct {
 	Cursor           string
 	Peer             string
 	PeerTitle        string
+	TopicsVisible    bool
+	TopicsURL        string
+	Topics           []Topic
+	TopicID          int
+	TopicTitle       string
 	Messages         []Message
 	SSEURL           string
 	GhostMode        bool
@@ -156,6 +171,12 @@ templ Conversation(view ChatsView) {
 				<a id="back" href="/chats">Chats</a>
 				<h2 id="conversation-heading" tabindex="-1"><span class="visually-hidden">Conversation with </span><span id="chat-title">{ view.PeerTitle }</span></h2>
 				<span id="connection" role="status"></span>
+				if view.TopicID > 0 {
+					<p id="topic-context">Topic: <strong>{ view.TopicTitle }</strong></p>
+				}
+				if view.TopicsURL != "" {
+					<a id="forum-topics-link" href={ view.TopicsURL }>Forum topics</a>
+				}
 				<details id="chat-tools"><summary>Chat tools</summary><div id="chat-tools-list"><morse-read-aloud></morse-read-aloud>
 				if view.CanSpeech {
 					<form method="post" action="/chats/auto-read" class="auto-read">
@@ -171,6 +192,34 @@ templ Conversation(view ChatsView) {
 				}
 			</div></details>
 			</header>
+			if view.TopicsVisible {
+				<nav id="forum-topics" aria-labelledby="topics-heading">
+					<h3 id="topics-heading">Forum topics</h3>
+					if len(view.Topics)==0 {
+						<p>No forum topics available.</p>
+					} else {
+						<ul class="topic-list">
+							for _, topic := range view.Topics {
+								<li>
+									<a href={ topic.Href }>
+										<strong>{ topic.Title }</strong>
+										if topic.Unread>0 {
+											<span class="badge">{ topic.Unread } unread</span>
+										}
+										if topic.Pinned {
+											<span class="visually-hidden"> pinned</span>
+										}
+										if topic.Closed {
+											<span class="visually-hidden"> closed</span>
+										}
+									</a>
+								</li>
+							}
+						</ul>
+					}
+					<p><a href={ replyCancelURL(view.Peer, 0) }>Back to messages</a></p>
+				</nav>
+			} else {
 			<div id="history" tabindex="0" role="region" aria-label="Message history">
 				if view.NewerURL!="" {
 					<a href={ view.NewerURL }>Back to latest messages</a>
@@ -201,12 +250,15 @@ templ Conversation(view ChatsView) {
 				<button type="button" id="latest" hidden>Jump to latest</button>
 				<div id="reply-context" hidden?={ view.ReplyTo=="" }>
 					<span id="reply-label">Replying to message { view.ReplyTo }</span>
-					<a id="cancel" href={ "/chats?peer=" + url.QueryEscape(view.Peer) }>Cancel reply</a>
+					<a id="cancel" href={ replyCancelURL(view.Peer, view.TopicID) }>Cancel reply</a>
 				</div>
 				<input type="hidden" name="csrf" value={ view.CSRF }/>
 				<input type="hidden" name="account" value={ view.Active }/>
 				<input type="hidden" name="peer" value={ view.Peer }/>
 				<input type="hidden" name="reply-to" value={ view.ReplyTo }/>
+				if view.TopicID > 0 {
+					<input type="hidden" name="topic" value={ strconv.Itoa(view.TopicID) }/>
+				}
 				<div class="compose">
 					<label for="message-text">Message</label>
 					<textarea id="message-text" name="text" rows="2" required placeholder="Write a message" aria-describedby="keys"></textarea>
@@ -214,6 +266,7 @@ templ Conversation(view ChatsView) {
 				</div>
 				<small id="keys" hidden>Ctrl+Enter sends · Shift+Enter adds a line · Escape cancels a reply or returns to chats · Alt+↑ reads the latest message · Shift+F10 opens message actions</small>
 			</form>
+			}
 		}
 	</section>
 }
@@ -265,4 +318,12 @@ templ messageItem(message Message, firstOfDay bool) {
 			}
 		</p>
 	</li>
+}
+
+func replyCancelURL(peer string, topicID int) string {
+	target := "/chats?peer=" + url.QueryEscape(peer)
+	if topicID > 0 {
+		target += "&topic=" + strconv.Itoa(topicID)
+	}
+	return target
 }

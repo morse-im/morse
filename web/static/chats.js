@@ -17,9 +17,10 @@
   let panel = document.querySelector('#conversation');
   let stream, opening;
 
-  async function conversation(peer, before, signal) {
+  async function conversation(peer, before, signal, topic) {
     const query = new URLSearchParams({account, peer});
     if (before) query.set('before', before);
+    if (topic) query.set('topic', topic);
     const response = await fetch('/chats/conversation?' + query, {signal});
     if (!response.ok) throw new Error('Conversation unavailable');
     const result = parse(await response.text()).querySelector('#conversation');
@@ -154,8 +155,12 @@
     const list = find('#chat-messages');
     const live = find('#chat-live');
     let older = find('#older');
-    const saved = positions.get(peer);
-    positions.delete(peer);
+    const form = find('form[action="/chats/send"]');
+    const topicField = form?.elements.namedItem('topic');
+    const topic = topicField ? topicField.value : '';
+    const positionKey = peer + (topic ? '|' + topic : '');
+    const saved = positions.get(positionKey);
+    positions.delete(positionKey);
     if (saved && list.firstElementChild) {
       const first = list.firstElementChild.dataset.id;
       const overlap = saved.rows.findIndex(row => row.dataset.id === first);
@@ -167,7 +172,6 @@
       }
     }
     const latest = find('#latest');
-    const form = find('form[action="/chats/send"]');
     const field = find('#message-text');
     const reply = form.elements.namedItem('reply-to');
     const notice = find('#chat-status');
@@ -176,13 +180,13 @@
     const bottom = () => { history.scrollTop = history.scrollHeight; latest.hidden = true; };
     remember = () => {
       if (!history.clientHeight) return;
-      positions.delete(peer);
+      positions.delete(positionKey);
       if (nearEnd()) return;
       const top = history.getBoundingClientRect().top;
       const rows = [...list.children];
       const anchor = rows.find(row => row.getBoundingClientRect().bottom > top);
       if (!anchor) return;
-      positions.set(peer, {
+      positions.set(positionKey, {
         id: anchor.dataset.id, offset: anchor.getBoundingClientRect().top - top,
         rows: rows.map(row => row.cloneNode(true)), older: older?.isConnected ? older.cloneNode(true) : null
       });
@@ -231,7 +235,7 @@
       notice.textContent = 'Loading earlier messages…';
       try {
         const before = new URL(older.href).searchParams.get('before');
-        const batch = await conversation(peer, before);
+        const batch = await conversation(peer, before, undefined, topic);
         if (!view.isConnected) return;
         const rows = [...batch.querySelectorAll('#chat-messages li')].filter(row => !ids.has(row.dataset.id));
         const anchor = list.firstElementChild;
@@ -323,7 +327,7 @@
       let before;
       try {
         do {
-          const batch = await conversation(peer, before, signal);
+          const batch = await conversation(peer, before, signal, topic);
           if (signal.aborted || !view.isConnected) return;
           const rows = [...batch.querySelectorAll('#chat-messages li')];
           groups.push(rows.filter(row => +row.dataset.id > since));

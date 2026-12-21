@@ -7,13 +7,21 @@ import (
 	"github.com/morse-im/morse/internal/ui"
 )
 
-func (s *chatService) Topics(ctx context.Context, accountID, peer string, limit int) ([]telegram.Topic, error) {
+func (s *chatService) Topics(ctx context.Context, accountID, peer string, limit int) ([]ui.Topic, error) {
 	database, release, err := s.open(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	return telegram.Topics(ctx, s.config(database, accountID), peer, limit)
+	rows, err := telegram.Topics(ctx, s.config(database, accountID), peer, limit)
+	if err != nil {
+		return nil, err
+	}
+	topics := make([]ui.Topic, 0, len(rows))
+	for _, row := range rows {
+		topics = append(topics, ui.Topic{ID: row.ID, Title: row.Title, Unread: row.Unread, Closed: row.Closed, Pinned: row.Pinned, Hidden: row.Hidden})
+	}
+	return topics, nil
 }
 
 func (s *chatService) TopicHistory(ctx context.Context, accountID, peer string, topicID, limit, beforeID int) ([]ui.Message, error) {
