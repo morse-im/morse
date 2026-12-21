@@ -39,9 +39,15 @@ when voices can be listed, read and set. Screen-reader backends usually own rate
 selection; the chat tools then explain that instead of showing inert controls. Braille output uses
 Prism's screen-reader output path and the screen reader's braille settings, not a separate control.
 
-Each read interrupts the previous utterance. Automatic reading and Prism-side queue management
-remain planned. The `morse speech` command is also available for reading text from the command
-line and accepts `-rate` and `-volume`.
+Accounts can enable **Read incoming messages aloud with Prism** per account. While a conversation
+live stream is open, new incoming text messages are read through Prism unless that chat is
+paused with **Pause auto-read in this chat** in Chat tools; the same control resumes it. The
+preference is stored encrypted in the account's settings. Always-on background auto-read,
+advanced per-chat rules and "read from here" remain planned.
+
+Each read interrupts the previous utterance. Prism-side queue management remains planned. The
+`morse speech` command is also available for reading text from the command line and accepts
+`-rate` and `-volume`.
 
 ## Why embedding
 

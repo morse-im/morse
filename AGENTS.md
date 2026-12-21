@@ -11,6 +11,7 @@ constraints change.
   downloads, voice notes and Prism read-aloud exist. Phase 0 is not signed off. The exact
   blockers are in `docs/PHASE0.md`.
 - Per-account Ghost Mode covers read-receipt refusal, silent sends and hidden upload progress.
+  Per-account speech settings cover Prism auto-read in open live streams with per-chat pause.
   Deleted messages are preserved locally under anti-recall, and earlier text versions are
   recorded and listed as edit history. Notifications, bot keyboards/Mini Apps, Business
   features, the rest of Ghost Mode, deleted-chat/media anti-recall, retention policies,

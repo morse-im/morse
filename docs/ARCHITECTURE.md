@@ -205,7 +205,10 @@ plus braille); standalone TTS backends use `prism_backend_speak`.
 
 The chat controls cover manual reading, stopping, and backend-advertised pause/resume, rate,
 volume and voice settings (`GET /chats/read-aloud` reports capabilities; unsupported controls
-are hidden). Speech queue management and automatic reading rules remain planned. Voice notes
+are hidden). Per-account auto-read preferences live under `speech:<accountID>` in encrypted
+settings and include muted peers; new incoming text in an open live stream is spoken through
+Prism unless the account disabled auto-read or the chat is paused. Speech queue management,
+always-on background auto-read and richer rules remain planned. Voice notes
 are recorded through the browser microphone, encoded to Ogg/Opus by the local server and played
 back through authenticated download URLs. The voice-note controls list audio input devices with
 a labelled selector, remember the chosen device in browser storage, apply it as a getUserMedia

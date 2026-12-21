@@ -277,3 +277,11 @@ the commit history and tests carry the details.
   remember the selected device and apply it as a getUserMedia deviceId constraint; unavailable
   saved devices produce an explicit announced error.
 - Updated BACKLOG, ARCHITECTURE, PHASE3 and the Edge voice-note fixture to check the selector.
+
+## 2026-12-22 — Per-account Prism auto-read with per-chat pause
+
+- Added encrypted speech preferences (`speech:<accountID>`) with auto-read and muted peers,
+  an accounts-page Speech and reading form, and Pause/Resume auto-read controls in Chat tools.
+- Incoming live-stream text messages are read aloud through Prism when auto-read is on for
+  the account and the chat is not paused; outgoing, deleted, blank or muted messages are
+  skipped. Added store, handler and adapter tests; documented limits.

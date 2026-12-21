@@ -17,9 +17,10 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
   gap recovery and live Telegram verification remain open.
 - Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
-  controls, recorded voice notes and Ogg/Opus playback, and microphone device selection.
-  Prism queue management, auto-read rules, per-chat overrides and CPU measurements remain
-  open.
+  controls, recorded voice notes and Ogg/Opus playback, microphone device selection, and
+  per-account auto-read of incoming live messages with a per-chat pause/resume override.
+  Prism queue management, advanced auto-read/per-chat rules, "read from here", always-on
+  background auto-read and CPU measurements remain open.
 - Phase 5 includes encrypted dialog and text archives with offline fallback, per-account Ghost
   Mode for read-receipt refusal, silent sends and hidden upload progress, and anti-recall
   preservation of deleted messages and edit history. Deleted chats/media/bot-message retention,
@@ -93,7 +94,10 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Prism pause/resume, rate, volume and voice controls, gated by backend capabilities;
       braille output follows the screen reader.
 - [ ] Prism speech queue and automatic queue management.
-- [ ] Auto-read rules, per-chat overrides and “read from here”.
+- [x] Per-account Prism auto-read for incoming messages in open chat live streams, with a
+      per-chat pause/resume override in Chat tools.
+- [ ] Advanced auto-read rules, per-chat keyword rules and "read from here".
+- [ ] Always-on auto-read for chats without an open live stream.
 - [x] Microphone permission/error states.
 - [x] Microphone device selection in the voice-note controls, remembered per browser.
 - [ ] CPU/latency measurements on a low-end machine.
