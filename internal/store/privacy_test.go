@@ -31,10 +31,12 @@ func TestPrivacySettings(t *testing.T) {
 	if err != nil || other.GhostMode {
 		t.Fatalf("other account = %+v, %v", other, err)
 	}
-	if _, err = db.Privacy(ctx, "bad/id"); err == nil {
+	_, err = db.Privacy(ctx, "bad/id")
+	if err == nil {
 		t.Fatal("accepted invalid account id")
 	}
-	if err = db.SavePrivacy(ctx, "work", PrivacySettings{}); err != nil {
+	err = db.SavePrivacy(ctx, "work", PrivacySettings{})
+	if err != nil {
 		t.Fatal(err)
 	}
 	settings, err = db.Privacy(ctx, "work")

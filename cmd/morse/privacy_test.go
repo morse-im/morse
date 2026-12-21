@@ -9,6 +9,8 @@ import (
 	"github.com/morse-im/morse/internal/ui"
 )
 
+const localAccountID = "local"
+
 func TestGhostModePreference(t *testing.T) {
 	ctx := t.Context()
 	svc := &chatService{dbPath: filepath.Join(t.TempDir(), "privacy.db")}
@@ -17,7 +19,7 @@ func TestGhostModePreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.UpsertAccount(ctx, store.Account{ID: "local", DisplayName: "Local"})
+	err = db.UpsertAccount(ctx, store.Account{ID: localAccountID, DisplayName: "Local"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,19 +28,19 @@ func TestGhostModePreference(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Close()
-	prefs, err := svc.Privacy(ctx, "local")
+	prefs, err := svc.Privacy(ctx, localAccountID)
 	if err != nil || prefs.GhostMode {
 		t.Fatalf("default privacy = %+v, %v", prefs, err)
 	}
-	err = svc.SavePrivacy(ctx, "local", ui.PrivacySettings{GhostMode: true})
+	err = svc.SavePrivacy(ctx, localAccountID, ui.PrivacySettings{GhostMode: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefs, err = svc.Privacy(ctx, "local")
+	prefs, err = svc.Privacy(ctx, localAccountID)
 	if err != nil || !prefs.GhostMode {
 		t.Fatalf("saved privacy = %+v, %v", prefs, err)
 	}
-	err = svc.MarkRead(ctx, "local", "@team")
+	err = svc.MarkRead(ctx, localAccountID, "@team")
 	if !errors.Is(err, ui.ErrGhostMode) {
 		t.Fatalf("mark read error = %v, want ErrGhostMode", err)
 	}

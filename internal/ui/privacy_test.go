@@ -10,6 +10,12 @@ import (
 	"testing"
 )
 
+const (
+	privacyPath  = "/accounts/privacy"
+	ghostField   = "ghost-mode"
+	accountsPath = "/accounts"
+)
+
 type fakePrivacy struct {
 	values map[string]PrivacySettings
 	err    error
@@ -40,49 +46,49 @@ func TestPrivacySettingsSave(t *testing.T) {
 		Accounts: []Account{{ID: "a", DisplayName: "Alice"}, {ID: "b", DisplayName: "Bob"}},
 		Privacy:  privacy,
 	})
-	page := withSession(t, handler, "/accounts").Body.String()
+	page := withSession(t, handler, accountsPath).Body.String()
 	if !strings.Contains(page, `action="/accounts/privacy"`) || !strings.Contains(page, `name="ghost-mode"`) {
 		t.Fatal("accounts page missing privacy form")
 	}
-	response := accountPost(handler, "/accounts/privacy", url.Values{chatAccountField: {"a"}, "ghost-mode": {"yes"}})
+	response := accountPost(handler, privacyPath, url.Values{chatAccountField: {"a"}, ghostField: {"yes"}})
 	if response.Code != http.StatusSeeOther || !privacy.values["a"].GhostMode {
 		t.Fatalf("save status = %d, values = %+v", response.Code, privacy.values)
 	}
 	if privacy.values["b"].GhostMode {
 		t.Fatal("privacy setting leaked to another account")
 	}
-	page = withSession(t, handler, "/accounts").Body.String()
+	page = withSession(t, handler, accountsPath).Body.String()
 	if !strings.Contains(page, "checked") {
 		t.Fatal("saved Ghost Mode is not reflected in the form")
 	}
-	form := url.Values{chatAccountField: {"b"}, "ghost-mode": {"yes"}}
-	if rec := accountRequest(handler, http.MethodPost, "/accounts/privacy", "b", form); rec.Code != http.StatusSeeOther || !privacy.values["b"].GhostMode {
+	form := url.Values{chatAccountField: {"b"}, ghostField: {"yes"}}
+	if rec := accountRequest(handler, http.MethodPost, privacyPath, "b", form); rec.Code != http.StatusSeeOther || !privacy.values["b"].GhostMode {
 		t.Fatalf("second account save status = %d, values = %+v", rec.Code, privacy.values)
 	}
 	clearForm := url.Values{chatAccountField: {"b"}}
-	if rec := accountRequest(handler, http.MethodPost, "/accounts/privacy", "b", clearForm); rec.Code != http.StatusSeeOther || privacy.values["b"].GhostMode {
+	if rec := accountRequest(handler, http.MethodPost, privacyPath, "b", clearForm); rec.Code != http.StatusSeeOther || privacy.values["b"].GhostMode {
 		t.Fatalf("clear status = %d, values = %+v", rec.Code, privacy.values)
 	}
 }
 
 func TestPrivacySettingsValidation(t *testing.T) {
 	unavailable := NewWithConfig(Config{Token: testToken, Accounts: []Account{{ID: testAccountID}}})
-	if got := accountPost(unavailable, "/accounts/privacy", url.Values{chatAccountField: {testAccountID}}).Code; got != http.StatusServiceUnavailable {
+	if got := accountPost(unavailable, privacyPath, url.Values{chatAccountField: {testAccountID}}).Code; got != http.StatusServiceUnavailable {
 		t.Fatalf("unavailable status = %d", got)
 	}
 	failing := NewWithConfig(Config{
 		Token: testToken, Accounts: []Account{{ID: testAccountID}}, Privacy: &fakePrivacy{err: errors.New("boom")},
 	})
-	if got := withSession(t, failing, "/accounts").Code; got != http.StatusInternalServerError {
+	if got := withSession(t, failing, accountsPath).Code; got != http.StatusInternalServerError {
 		t.Fatalf("load failure status = %d", got)
 	}
-	if got := accountPost(failing, "/accounts/privacy", url.Values{chatAccountField: {testAccountID}}).Code; got != http.StatusInternalServerError {
+	if got := accountPost(failing, privacyPath, url.Values{chatAccountField: {testAccountID}}).Code; got != http.StatusInternalServerError {
 		t.Fatalf("save failure status = %d", got)
 	}
 	stale := NewWithConfig(Config{
 		Token: testToken, Accounts: []Account{{ID: testAccountID}, {ID: otherID}}, Privacy: &fakePrivacy{},
 	})
-	if got := accountPost(stale, "/accounts/privacy", url.Values{chatAccountField: {otherID}}).Code; got != http.StatusConflict {
+	if got := accountPost(stale, privacyPath, url.Values{chatAccountField: {otherID}}).Code; got != http.StatusConflict {
 		t.Fatalf("stale account status = %d", got)
 	}
 }
