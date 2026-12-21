@@ -43,10 +43,11 @@ type ChatRecord struct {
 
 // MessageRecord is a locally archived message.
 type MessageRecord struct {
-	ID   int
-	Out  bool
-	Text string
-	Date time.Time
+	ID      int
+	Out     bool
+	Text    string
+	Date    time.Time
+	Deleted bool
 }
 
 // SaveChats stores or updates archived dialogs without deleting dialogs that
