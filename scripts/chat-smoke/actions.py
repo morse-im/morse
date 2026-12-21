@@ -1,6 +1,7 @@
 """Run python scripts/chat-smoke/actions.py with Playwright and Chromium or Edge."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -64,12 +65,14 @@ def smoke(page, base):
     expect(row).to_contain_text('Revised')
     choose('Delete')
     dialog.get_by_role('button', name='Confirm deletion').press('Enter')
-    expect(row).to_contain_text('Team message 123')
+    expect(row).to_contain_text('Deleted message preserved locally')
+    expect(row).to_contain_text('Revised')
     expect(row).to_be_focused()
     expect(editor).to_have_value('Keep this draft')
-    row.get_by_role('button', name='Actions for message 123').click()
+    expect(row.get_by_role('button', name=re.compile('Actions for message'))).to_have_count(0)
+    incoming = page.locator(ROWS).filter(has_text='Team message 123')
+    incoming.get_by_role('button', name='Actions for message 123').click()
     expect(dialog.get_by_role('button', name='Edit')).to_have_count(0)
-    page.keyboard.press('Escape')
     page.keyboard.press('Escape')
     page.get_by_role('link', name='Other', exact=True).press('Enter')
     expect(row).to_contain_text('Revised')

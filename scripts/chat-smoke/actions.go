@@ -35,7 +35,7 @@ func (c *chats) Delete(_ context.Context, _, peer string, id int, _ bool) error 
 	if err != nil {
 		return err
 	}
-	c.rows[peer] = slices.Delete(c.rows[peer], index, index+1)
+	c.rows[peer][index].Deleted = true
 	return nil
 }
 
