@@ -23,6 +23,7 @@ func pinned() ui.Chat { return ui.Chat{Peer: team, Title: "Team"} }
 
 type chats struct {
 	notes    map[string]map[int][]byte
+	edits    map[string]map[int][]ui.MessageEdit
 	drafts   map[[2]string]ui.Draft
 	mu       sync.Mutex
 	next     map[string]int

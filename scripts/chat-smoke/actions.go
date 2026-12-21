@@ -24,8 +24,24 @@ func (c *chats) Edit(_ context.Context, _, peer string, id int, text string) err
 	if err != nil {
 		return err
 	}
-	c.rows[peer][index].Text = text
+	old := c.rows[peer][index].Text
+	if old != text {
+		if c.edits == nil {
+			c.edits = make(map[string]map[int][]ui.MessageEdit)
+		}
+		if c.edits[peer] == nil {
+			c.edits[peer] = make(map[int][]ui.MessageEdit)
+		}
+		c.edits[peer][id] = append(c.edits[peer][id], ui.MessageEdit{Text: old, Date: "12:00"})
+		c.rows[peer][index].Text = text
+	}
 	return nil
+}
+
+func (c *chats) MessageEdits(_ context.Context, _, peer string, id int) ([]ui.MessageEdit, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.edits[peer][id]), nil
 }
 
 func (c *chats) Delete(_ context.Context, _, peer string, id int, _ bool) error {
