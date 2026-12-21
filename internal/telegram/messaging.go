@@ -11,13 +11,28 @@ import (
 	"github.com/gotd/td/tg"
 )
 
+// SendOptions controls optional delivery behavior for outgoing messages.
+type SendOptions struct {
+	Silent bool
+}
+
 // SendText sends one text message to a dialog reference, username or self.
 func SendText(ctx context.Context, cfg Config, peer, text string) error {
-	return SendReply(ctx, cfg, peer, text, 0)
+	return SendReplyOptions(ctx, cfg, peer, text, 0, SendOptions{})
+}
+
+// SendTextOptions sends one text message with optional delivery behavior.
+func SendTextOptions(ctx context.Context, cfg Config, peer, text string, options SendOptions) error {
+	return SendReplyOptions(ctx, cfg, peer, text, 0, options)
 }
 
 // SendReply sends one text message, optionally replying to an earlier message.
 func SendReply(ctx context.Context, cfg Config, peer, text string, replyToID int) error {
+	return SendReplyOptions(ctx, cfg, peer, text, replyToID, SendOptions{})
+}
+
+// SendReplyOptions sends one text message with optional reply and delivery behavior.
+func SendReplyOptions(ctx context.Context, cfg Config, peer, text string, replyToID int, options SendOptions) error {
 	peer = strings.TrimSpace(peer)
 	if peer == "" {
 		return errors.New("telegram: peer is required")
@@ -41,6 +56,7 @@ func SendReply(ctx context.Context, cfg Config, peer, text string, replyToID int
 			Peer:     input,
 			Message:  text,
 			RandomID: messageID,
+			Silent:   options.Silent,
 		}
 		if replyToID > 0 {
 			request.ReplyTo = &tg.InputReplyToMessage{ReplyToMsgID: replyToID}
