@@ -139,7 +139,7 @@ The login flow supports phone number, login code and 2FA password entirely from 
 login, if added, is an additional option and never the only path.
 
 **Current:** one encrypted `data/morse.db` holds `settings`, `sessions`, `accounts`,
-`archived_chats`, `archived_messages` and `drafts` tables. `accounts` stores the local registry
+`archived_chats`, `archived_messages`, `drafts` and `deleted_messages` tables. `accounts` stores the local registry
 (user ID, display name, username, timestamps); sessions are keyed by validated account IDs.
 The desktop service opens one shared archive. A lazy pool keeps one gotd connection per active
 account. Each subscriber receives a bounded queue. Overflow disconnects the slow subscriber so
@@ -167,11 +167,13 @@ media metadata, notifications, folders, scheduled messages, business settings an
 read/ghost state. The `accounts` registry already exists; per-account archives and media
 directories do not.
 
-Archived dialogs and text messages, drafts and peer mappings are stored today. Per-account
-Ghost Mode currently refuses read receipts, sets Telegram's silent flag for sent messages and
-topic replies, and hides upload progress values in the upload control; MORSE does not send
-online, typing or story-view updates. Retention
-controls, media auto-download, anti-recall and edit history remain product requirements still
+Archived dialogs and text messages, drafts and peer mappings are stored today. Removing a
+cached message copies it to `deleted_messages` before active history forgets it; history reads
+merge those preserved copies back as read-only rows marked "Deleted message preserved
+locally". Per-account Ghost Mode refuses read receipts, sets Telegram's silent flag for sent
+messages and topic replies, and hides upload progress values in the upload control; MORSE
+does not send online, typing or story-view updates. Retention controls, media auto-download,
+deleted-chat/media/bot-message anti-recall and edit history remain product requirements still
 to implement.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity

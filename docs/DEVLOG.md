@@ -251,3 +251,13 @@ the commit history and tests carry the details.
   subset and remaining privacy work in BACKLOG, ARCHITECTURE, README and PHASE5.
 - Ghost Mode now also hides upload progress values in the workspace upload control while keeping
   the status and Cancel reachable.
+
+## 2026-12-22 — Preserve deleted messages locally
+
+- Added store migration 7 with encrypted `deleted_messages`; removing a cached message moves
+  it to the deleted archive, and history merges preserved rows back into online pages and the
+  offline fallback with a clear local marker.
+- Deleted rows show the original text and hide reply, action, download and audio controls; the
+  message-action dialog transforms a deleted row in place and keeps focus.
+- Added store, service merge and handler tests; updated the Edge action scenario, BACKLOG,
+  PHASE5, ARCHITECTURE, README and AGENTS.

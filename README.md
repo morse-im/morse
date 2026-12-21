@@ -42,8 +42,9 @@ Telegram client:
   story views and "send without sound". Per-account read-receipt refusal, silent sending and
   hidden upload-progress values are implemented; online/typing/story updates are not sent by
   MORSE yet, and the remaining switches are planned.
-- **Anti-recall** — keep locally deleted messages, deleted chats, disappearing media and bot
-  messages.
+- **Anti-recall** - keep locally deleted messages, deleted chats, disappearing media and bot
+  messages. Deleted messages are preserved in the encrypted archive and shown with a local
+  marker; the remaining retention features are planned.
 - **Edit history** — preserve every version of an edited message.
 - **Local archive** — text and metadata kept indefinitely; media cached on demand.
 - **Notification center** — native notifications, per-chat rules, Telegram sounds, grouping and

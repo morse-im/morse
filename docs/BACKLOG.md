@@ -19,9 +19,10 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
   controls, recorded voice notes and Ogg/Opus playback. Prism queue management, device
   selection, auto-read rules and CPU measurements remain open.
-- Phase 5 includes encrypted dialog and text archives with offline fallback, plus per-account
-  Ghost Mode for read-receipt refusal and silent sends. Anti-recall, edit history,
-  upload-progress hiding and media retention remain open.
+- Phase 5 includes encrypted dialog and text archives with offline fallback, per-account Ghost
+  Mode for read-receipt refusal, silent sends and hidden upload progress, and anti-recall
+  preservation of deleted messages. Edit history, deleted chats/media/bot-message retention,
+  overrides and the privacy review remain open.
 - Phase 6 includes bot command insertion. Phase 7 has not started. Phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
@@ -105,7 +106,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
       any future feature adding them must check Ghost Mode first.
 - [x] Ghost Mode hides upload progress values; the upload control only reports that sending
       is in progress and withholds percentages.
-- [ ] Anti-recall: deleted messages, deleted chats, disappearing media and bot messages.
+- [x] Anti-recall: deleted messages move into an encrypted archive and appear in history as
+      "Deleted message preserved locally" with the original text and no reply/action controls.
+- [ ] Deleted chats, disappearing media and bot messages.
 - [ ] Edit history and archive retention.
 - [ ] Per-chat overrides and clear warnings about what Telegram still sees.
 - [x] Store, request-mapping, handler and adapter tests for the Ghost Mode subset.
