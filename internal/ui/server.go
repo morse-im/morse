@@ -104,6 +104,7 @@ func NewWithConfig(cfg Config) http.Handler {
 	registerReadAloud(mux, cfg.Reader)
 	registerUploads(mux, reg)
 	mux.HandleFunc("GET /chats/audio", reg.audio)
+	mux.HandleFunc("GET /chats/edits", func(w http.ResponseWriter, r *http.Request) { messageEdits(w, r, reg.snapshot()) })
 	mux.HandleFunc("POST /chats/download", reg.downloadMessage)
 	mux.HandleFunc("POST /chats/voice", reg.sendVoiceNote)
 	mux.HandleFunc("POST /chats/mark-read", func(w http.ResponseWriter, r *http.Request) { markRead(w, r, reg.snapshot()) })

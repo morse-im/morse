@@ -90,6 +90,11 @@ templ chatsContent(view ChatsView) {
 				<label hidden><input type="checkbox" name="revoke" value="true"/> Delete for everyone</label>
 				<button type="submit"></button>
 			</form>
+			<button type="button" id="show-edits">Show edit history</button>
+			<div id="edit-history" hidden>
+				<h3 id="edits-heading">Previous versions (oldest first)</h3>
+				<ol id="edit-list" aria-labelledby="edits-heading"></ol>
+			</div>
 			<button type="button" id="cancel-action">Cancel</button>
 			<div role="status"></div>
 			<div role="alert" id="action-error"></div>

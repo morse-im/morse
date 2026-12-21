@@ -36,6 +36,9 @@
     const form = find('form');
     const submit = find('[type=submit]');
     const cancel = find('#cancel-action');
+    const editsButton = find('#show-edits');
+    const historySection = find('#edit-history');
+    const editList = find('#edit-list');
     const error = find('[role=alert]');
     const status = find('[role=status]');
     const choices = find('#choices');
@@ -50,6 +53,42 @@
     find('#action-preview').textContent = text.textContent;
     find('[data-action=edit]').hidden = row.dataset.out !== 'true';
     cancel.onclick = () => dialog.close();
+    editsButton.onclick = async () => {
+      error.textContent = '';
+      status.textContent = 'Loading edit history...';
+      historySection.hidden = true;
+      editList.replaceChildren();
+      const composer = view.querySelector('#message-text').form;
+      const query = new URLSearchParams({
+        account: composer.elements.namedItem('account').value,
+        peer: composer.elements.namedItem('peer').value,
+        id: row.dataset.id
+      });
+      try {
+        const response = await fetch('/chats/edits?' + query);
+        if (!response.ok) throw new Error('Edit history unavailable');
+        const edits = await response.json();
+        if (!row.isConnected) return;
+        if (!Array.isArray(edits) || edits.length === 0) {
+          status.textContent = 'No earlier versions are saved locally for this message.';
+          return;
+        }
+        for (const [index, edit] of edits.entries()) {
+          const item = document.createElement('li');
+          const prefix = document.createElement('span');
+          prefix.className = 'visually-hidden';
+          prefix.textContent = 'Earlier version ' + (index + 1) + ' of ' + edits.length + ': ';
+          const when = document.createElement('time');
+          when.textContent = edit.date;
+          item.append(prefix, edit.text, ' ', when);
+          editList.append(item);
+        }
+        historySection.hidden = false;
+        status.textContent = edits.length + (edits.length === 1 ? ' earlier version loaded.' : ' earlier versions loaded.');
+      } catch {
+        status.textContent = 'Could not load edit history.';
+      }
+    };
     dialog.onclose = () => dialog.remove();
     choices.onclick = event => {
       action = event.target.dataset.action;

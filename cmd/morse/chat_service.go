@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -104,6 +105,26 @@ func (s *chatService) SignOut(ctx context.Context, accountID string) error {
 		s.pool.Restore(accountID)
 	}
 	return err
+}
+
+func (s *chatService) MessageEdits(ctx context.Context, accountID, peer string, id int) ([]ui.MessageEdit, error) {
+	database, closeDatabase, err := s.open(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer closeDatabase()
+	rows, err := database.MessageEdits(ctx, accountID, strings.TrimSpace(peer), id, 100)
+	if err != nil {
+		return nil, err
+	}
+	edits := make([]ui.MessageEdit, 0, len(rows))
+	for _, row := range rows {
+		edits = append(edits, ui.MessageEdit{
+			Text: row.Text,
+			Date: row.RecordedAt.Local().Format("2006-01-02 15:04"), //nolint:gosmopolitan // user-facing local time.
+		})
+	}
+	return edits, nil
 }
 
 func (s *chatService) Privacy(ctx context.Context, accountID string) (ui.PrivacySettings, error) {
