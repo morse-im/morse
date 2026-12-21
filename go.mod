@@ -12,8 +12,8 @@ require (
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
-	gosqlite.org v0.14.0
-	gosqlite.org/vfs/crypto v0.14.0
+	gosqlite.org v0.15.0
+	gosqlite.org/vfs/crypto v0.15.0
 )
 
 require (
@@ -60,7 +60,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0-rc.3 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/exp v0.0.0-20261214193729-c46b427933ef // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
