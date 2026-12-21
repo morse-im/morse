@@ -44,7 +44,7 @@
     if (panel.dataset.peer === peer) {
       status.textContent = '';
       workspace.classList.add('reading');
-      panel.querySelector('textarea').focus();
+      panel.querySelector('#message-text').focus();
       return;
     }
     status.textContent = 'Opening chat…';
@@ -58,7 +58,7 @@
       panel = next;
       status.textContent = '';
       activate(next);
-      next.querySelector('textarea').focus();
+      next.querySelector('#message-text').focus();
     } catch {
       if (!signal.aborted) status.textContent = 'Could not open chat. Check your connection and account.';
     }
@@ -167,8 +167,8 @@
       }
     }
     const latest = find('#latest');
-    const form = find('form');
-    const field = find('textarea');
+    const form = find('form[action="/chats/send"]');
+    const field = find('#message-text');
     const reply = form.elements.namedItem('reply-to');
     const notice = find('#chat-status');
     const ids = new Set([...list.children].map(row => row.dataset.id));
@@ -209,15 +209,17 @@
       field.setAttribute('aria-describedby', id ? 'reply-label keys' : 'keys');
     }
     setReply(draft.id, draft.label);
+    window.morseDrafts.attach(draft,form,setReply,notice);
     find('#keys').hidden = false;
     find('#back').onclick = event => { event.preventDefault(); showList(); };
-    find('#cancel').onclick = event => { event.preventDefault(); setReply('', ''); field.focus(); };
+    find('#cancel').onclick = event => { event.preventDefault(); setReply('', ''); window.morseDrafts.save(draft); field.focus(); };
     list.onclick = event => {
       const link = event.target.closest('.reply');
       if (!link) return;
       event.preventDefault();
       const row = link.closest('li');
       setReply(row.dataset.id, 'Replying to: ' + row.querySelector('.message-text').textContent.slice(0, 100));
+      window.morseDrafts.save(draft);
       field.focus();
     };
 
@@ -256,7 +258,13 @@
     };
     latest.onclick = () => { bottom(); focusRow(list.lastElementChild); };
     view.onkeydown = event => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.defaultPrevented || event.target.closest('dialog')) return;
+      if (event.key === 'Escape' && find('#chat-tools')?.open) {
+        find('#chat-tools').open = false;
+        find('#chat-tools summary').focus();
+        event.preventDefault();
+        return;
+      }
       const row = event.target.closest('li');
       if (event.key === 'Escape') {
         if (reply.value) find('#cancel').click();
@@ -281,29 +289,58 @@
       event.preventDefault();
     };
 
-    function append(row) {
+    function append(row, announce = true) {
       if (!view.isConnected || !row || ids.has(row.dataset.id)) return;
       prepareRow(row);
-      const follow = nearEnd();
+      const follow = announce && nearEnd();
       ids.add(row.dataset.id);
       let previous = list.lastElementChild;
       while (previous && +previous.dataset.id > +row.dataset.id) previous = previous.previousElementSibling;
       if (previous) previous.after(row);
       else list.prepend(row);
-      if (row.dataset.out === 'false') {
+      if (announce && row.dataset.out === 'false') {
         const entry = document.createElement('p');
-        entry.textContent = find('#chat-title').textContent + ', ' + row.querySelector('.message-time').textContent + ' ' + row.querySelector('.message-text').textContent;
+        entry.textContent = find('#chat-title').textContent + ', ' + [...row.querySelectorAll('.message-author,.attachment,.message-text,.message-time')].map(node => node.textContent).join(' ');
         live.append(entry);
         if (live.childElementCount > 10) live.firstElementChild.remove();
       }
       if (follow) bottom();
       else latest.hidden = false;
     }
+    // Only a complete refresh can close a gap, even if live updates resume first.
+    let boundary;
+    let refreshRequest;
+    function markGap() {
+      boundary ??= Number(list.lastElementChild?.dataset.id || 0);
+      refreshRequest?.abort();
+    }
     async function refresh() {
+      markGap();
+      const since = boundary;
+      refreshRequest = new AbortController();
+      const {signal} = refreshRequest;
+      const groups = [];
+      let before;
       try {
-        const batch = await conversation(peer);
-        batch.querySelectorAll('#chat-messages li').forEach(append);
+        do {
+          const batch = await conversation(peer, before, signal);
+          if (signal.aborted || !view.isConnected) return;
+          const rows = [...batch.querySelectorAll('#chat-messages li')];
+          groups.push(rows.filter(row => +row.dataset.id > since));
+          const first = rows[0]?.dataset.id;
+          if (!first || +first <= since || !batch.querySelector('#older')) break;
+          if (before && +first >= +before) throw new Error('Repeated history cursor');
+          before = first;
+        } while (true);
+        const additions = groups.reverse().flat().filter(row => !ids.has(row.dataset.id));
+        const follow = nearEnd();
+        for (const row of additions) append(row, false);
+        if (follow) bottom();
+        const incoming = additions.filter(row => row.dataset.out === 'false');
+        if (incoming.length) notice.textContent = incoming.length + ' incoming messages recovered';
+        boundary = undefined;
       } catch {
+        if (signal.aborted) return;
         notice.textContent = 'Could not refresh recent messages.';
       }
     }
@@ -318,8 +355,9 @@
         if (response.status !== 204) throw new Error('Send failed');
         if (draft.text === data.get('text')) draft.text = '';
         if (draft.id === data.get('reply-to')) { draft.id = ''; draft.label = ''; }
+        window.morseDrafts.save(draft);
         if (panel.dataset.peer === peer) {
-          panel.querySelector('textarea').value = draft.text;
+          panel.querySelector('#message-text').value = draft.text;
           panel.dispatchEvent(new CustomEvent('sent'));
         }
       } catch {
@@ -335,15 +373,35 @@
       if (form.contains(document.activeElement)) bottom();
       refresh();
     });
+    window.bindChatSearch?.(view, account, async id => {
+      const origin = document.activeElement;
+      while (view.isConnected && older?.isConnected && +list.firstElementChild?.dataset.id > id) {
+        const first = list.firstElementChild;
+        await earlier();
+        if (document.activeElement !== origin || first === list.firstElementChild) return;
+      }
+      const row = list.querySelector('[data-id="' + id + '"]');
+      if (row) focusRow(row);
+      else notice.textContent = 'Message no longer available.';
+    });
     const anchor = saved && [...list.children].find(row => row.dataset.id === saved.id);
     if (anchor) {
       history.scrollTop += anchor.getBoundingClientRect().top - history.getBoundingClientRect().top - saved.offset;
       latest.hidden = nearEnd();
-    } else bottom();
+    } else {
+      bottom();
+      // Deferred composer controls can shrink the history before its first paint.
+      requestAnimationFrame(() => { if (view.isConnected && !history.contains(document.activeElement)) bottom(); });
+    }
     if (live.dataset.stream) {
       stream = new EventSource(live.dataset.stream);
-      stream.onmessage = event => append(parse(event.data).querySelector('li[data-id]'));
-      stream.onerror = () => { find('#connection').textContent = 'Reconnecting…'; };
+      stream.onmessage = event => {
+        append(parse(event.data).querySelector('li[data-id]'));
+      };
+      stream.onerror = () => {
+        markGap();
+        find('#connection').textContent = 'Reconnecting…';
+      };
       stream.onopen = () => {
         if (find('#connection').textContent) refresh();
         find('#connection').textContent = '';

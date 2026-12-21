@@ -1,0 +1,105 @@
+(() => {
+  const workspace = document.querySelector('#workspace');
+  const template = document.querySelector('#message-actions');
+  if (!workspace || !template) return;
+  workspace.classList.add('has-actions');
+
+  workspace.addEventListener('keydown', event => {
+    const row = event.target.closest('#chat-messages li[data-id]');
+    if (!row || event.isComposing || event.defaultPrevented) return;
+    if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
+    event.preventDefault();
+    openActions(row);
+  });
+  workspace.addEventListener('click', event => {
+    const button = event.target.closest('.message-actions');
+    if (button) openActions(button.closest('li'));
+  });
+
+  function openActions(row) {
+    const view = row.closest('#conversation');
+    const text = row.querySelector('.message-text');
+    const dialog = template.content.querySelector('dialog').cloneNode(true);
+    const find = selector => dialog.querySelector(selector);
+    const form = find('form');
+    const submit = find('[type=submit]');
+    const cancel = find('#cancel-action');
+    const error = find('[role=alert]');
+    const status = find('[role=status]');
+    const choices = find('#choices');
+    const fields = form.elements;
+    const actions = {
+      edit: [fields.text, 'Save changes', 'Message edited'],
+      forward: [fields.target, 'Forward message', 'Message forwarded'],
+      react: [fields.emoji, 'Send reaction', 'Reaction updated'],
+      delete: [fields.revoke, 'Confirm deletion', 'Message deleted']
+    };
+    let action;
+    find('#action-preview').textContent = text.textContent;
+    find('[data-action=edit]').hidden = row.dataset.out !== 'true';
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    choices.onclick = event => {
+      action = event.target.dataset.action;
+      if (!action) return;
+      const [field, label] = actions[action];
+      if (action === 'edit') field.value = text.textContent;
+      if (action === 'forward') {
+        for (const link of workspace.querySelectorAll('.chat-list a')) {
+          const peer = new URL(link.href).searchParams.get('peer');
+          if (peer && peer !== view.dataset.peer) field.add(new Option(link.querySelector('strong').textContent, peer));
+        }
+      }
+      for (const input of form.querySelectorAll('[name]')) input.disabled = input !== field;
+      field.labels[0].hidden = false;
+      find('#action-heading').textContent = action === 'delete' ? 'Delete this message?' : event.target.textContent + ' message';
+      submit.textContent = label;
+      choices.hidden = true;
+      form.hidden = false;
+      (action === 'delete' ? cancel : field).focus();
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      const data = new URLSearchParams(new FormData(form));
+      const composer = view.querySelector('#message-text').form;
+      for (const key of ['csrf', 'account', 'peer']) data.set(key, composer.elements.namedItem(key).value);
+      data.set('id', row.dataset.id);
+      data.set('action', action);
+      const [field, , success] = actions[action];
+      error.textContent = '';
+      status.textContent = 'Working…';
+      field.disabled = submit.disabled = true;
+      try {
+        const response = await fetch(form.action, {method: 'POST', body: data});
+        if (response.status !== 204) throw new Error('Action failed');
+      } catch {
+        field.disabled = submit.disabled = false;
+        status.textContent = '';
+        error.textContent = 'Action failed. Check the chat before retrying.';
+        if (dialog.open) field.focus();
+        else view.querySelector('#chat-status').textContent = error.textContent;
+        return;
+      }
+      if (!row.isConnected) return;
+      const restore = dialog.open || row.contains(document.activeElement);
+      dialog.close();
+      if (action === 'edit') text.textContent = data.get('text');
+      if (action === 'react') {
+        const emoji = data.get('emoji');
+        row.querySelector('.my-reaction').textContent = emoji ? 'Your reaction: ' + emoji : '';
+      }
+      if (action === 'delete') {
+        const next = row.nextElementSibling;
+        const fallback = next || row.previousElementSibling || view.querySelector('#message-text');
+        if (composer.elements.namedItem('reply-to').value === row.dataset.id) view.querySelector('#cancel').click();
+        row.remove();
+        next?.querySelector('message-day')?.update(next);
+        if (restore) fallback.focus();
+      }
+      view.querySelector('#chat-status').textContent = success;
+    };
+    workspace.append(dialog);
+    dialog.showModal();
+  }
+})();
