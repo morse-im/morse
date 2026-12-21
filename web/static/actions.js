@@ -6,7 +6,7 @@
 
   workspace.addEventListener('keydown', event => {
     const row = event.target.closest('#chat-messages li[data-id]');
-    if (!row || event.isComposing || event.defaultPrevented) return;
+    if (!row || row.dataset.deleted === 'true' || event.isComposing || event.defaultPrevented) return;
     if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return;
     event.preventDefault();
     openActions(row);
@@ -16,7 +16,19 @@
     if (button) openActions(button.closest('li'));
   });
 
+  function preserveDeleted(row) {
+    if (row.dataset.deleted === 'true') return;
+    row.dataset.deleted = 'true';
+    const note = document.createElement('p');
+    note.className = 'deleted-note';
+    note.setAttribute('role', 'note');
+    note.textContent = 'Deleted message preserved locally';
+    row.querySelector('.message-text')?.before(note);
+    for (const node of row.querySelectorAll('.attachment, .reply, .message-actions, .my-reaction, [data-download], [data-audio-url]')) node.remove();
+  }
+
   function openActions(row) {
+    if (row.dataset.deleted === 'true') return;
     const view = row.closest('#conversation');
     const text = row.querySelector('.message-text');
     const dialog = template.content.querySelector('dialog').cloneNode(true);
@@ -32,7 +44,7 @@
       edit: [fields.text, 'Save changes', 'Message edited'],
       forward: [fields.target, 'Forward message', 'Message forwarded'],
       react: [fields.emoji, 'Send reaction', 'Reaction updated'],
-      delete: [fields.revoke, 'Confirm deletion', 'Message deleted']
+      delete: [fields.revoke, 'Confirm deletion', 'Message deleted for everyone; preserved locally']
     };
     let action;
     find('#action-preview').textContent = text.textContent;
@@ -90,12 +102,9 @@
         row.querySelector('.my-reaction').textContent = emoji ? 'Your reaction: ' + emoji : '';
       }
       if (action === 'delete') {
-        const next = row.nextElementSibling;
-        const fallback = next || row.previousElementSibling || view.querySelector('#message-text');
         if (composer.elements.namedItem('reply-to').value === row.dataset.id) view.querySelector('#cancel').click();
-        row.remove();
-        next?.querySelector('message-day')?.update(next);
-        if (restore) fallback.focus();
+        preserveDeleted(row);
+        if (restore) row.focus();
       }
       view.querySelector('#chat-status').textContent = success;
     };

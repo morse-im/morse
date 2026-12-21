@@ -47,6 +47,7 @@ type Chat struct {
 // Message is one message shown in a conversation.
 type Message struct {
 	Author, Attachment  string
+	Deleted             bool
 	Downloadable, Voice bool
 	ID                  int
 	Out                 bool
@@ -573,9 +574,10 @@ func loadConversation(ctx context.Context, view *templates.ChatsView, cfg Config
 	view.Messages = make([]templates.Message, 0, len(messages))
 	for _, item := range messages {
 		view.Messages = append(view.Messages, templates.Message{
-			ID:   item.ID,
-			Out:  item.Out,
-			Text: item.Text, Author: item.Author, Attachment: item.Attachment, Downloadable: item.Downloadable, AudioURL: audioURL(item, active, peer),
+			ID:      item.ID,
+			Out:     item.Out,
+			Deleted: item.Deleted,
+			Text:    item.Text, Author: item.Author, Attachment: item.Attachment, Downloadable: item.Downloadable, AudioURL: audioURL(item, active, peer),
 			Date:     item.Date,
 			Day:      item.Day,
 			ReplyURL: replyURL(peer, item.ID),
@@ -696,9 +698,10 @@ func chatEvents(w http.ResponseWriter, r *http.Request, cfg Config) {
 func writeChatEvent(ctx context.Context, w io.Writer, flusher http.Flusher, message Message, account, peer string) {
 	var body bytes.Buffer
 	err := templates.MessageItem(templates.Message{
-		ID:   message.ID,
-		Out:  message.Out,
-		Text: message.Text, Author: message.Author, Attachment: message.Attachment, Downloadable: message.Downloadable,
+		ID:      message.ID,
+		Out:     message.Out,
+		Deleted: message.Deleted,
+		Text:    message.Text, Author: message.Author, Attachment: message.Attachment, Downloadable: message.Downloadable,
 		AudioURL: audioURL(message, account, peer),
 		Date:     message.Date,
 		Day:      message.Day,

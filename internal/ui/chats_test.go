@@ -240,3 +240,19 @@ func TestHistoryAttachments(t *testing.T) {
 		}
 	}
 }
+
+func TestDeletedMessagePreserved(t *testing.T) {
+	service := &fakeChatService{messages: []Message{{ID: 42, Text: "kept text", Deleted: true}}}
+	handler := NewWithConfig(Config{
+		Token:    testToken,
+		Accounts: []Account{{ID: testAccountID, DisplayName: testDisplayName}},
+		Chats:    service,
+	})
+	body := withSession(t, handler, "/chats?peer=%40team").Body.String()
+	if !strings.Contains(body, "Deleted message preserved locally") || !strings.Contains(body, "kept text") {
+		t.Fatal("deleted message marker or text missing")
+	}
+	if strings.Contains(body, `aria-label="Actions for message 42"`) || strings.Contains(body, `aria-label="Reply to message 42"`) {
+		t.Fatal("deleted message still exposes actions or reply")
+	}
+}

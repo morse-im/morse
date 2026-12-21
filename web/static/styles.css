@@ -235,3 +235,4 @@ main:has(#workspace) { max-width: none; padding: 0; }
 morse-read-aloud .speech-settings { display: grid; gap: .4rem; }
 morse-read-aloud .speech-settings label { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
 morse-read-aloud .speech-settings input[type="range"] { flex: 1; }
+#chat-messages .deleted-note { margin: .25rem 0 0; color: var(--muted); font-style: italic; }

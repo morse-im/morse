@@ -17,7 +17,7 @@ type Chat struct {
 // Message is one rendered conversation message.
 type Message struct {
 	Author, Attachment, AudioURL string
-	Downloadable                 bool
+	Deleted, Downloadable         bool
 	ID                           int
 	Out                          bool
 	Text                         string
@@ -211,14 +211,19 @@ templ messageItem(message Message, firstOfDay bool) {
 		if message.Author!="" {
 			<strong class="message-author" dir="auto">{ message.Author }</strong>
 		}
-		if message.Attachment!="" {
-			<p class="attachment" dir="auto">{ message.Attachment }</p>
+		if message.Deleted {
+			<p class="deleted-note" role="note">Deleted message preserved locally</p>
 		}
-		if message.Downloadable {
-			<button type="button" data-download="true">Download</button>
-		}
-		if message.AudioURL!="" {
-			<div data-audio-url={ message.AudioURL }></div>
+		if !message.Deleted {
+			if message.Attachment!="" {
+				<p class="attachment" dir="auto">{ message.Attachment }</p>
+			}
+			if message.Downloadable {
+				<button type="button" data-download="true">Download</button>
+			}
+			if message.AudioURL!="" {
+				<div data-audio-url={ message.AudioURL }></div>
+			}
 		}
 		<p class="message-text" dir="auto">{ message.Text }</p>
 		<p class="meta">
@@ -232,9 +237,11 @@ templ messageItem(message Message, firstOfDay bool) {
 			} else {
 				<span class="message-time">{ message.Date }</span>
 			}
-			<a class="reply" href={ message.ReplyURL } aria-label={ "Reply to message " + strconv.Itoa(message.ID) }>Reply</a>
-			<button type="button" class="message-actions" tabindex="-1" aria-haspopup="dialog" aria-label={ "Actions for message " + strconv.Itoa(message.ID) }>Actions</button>
-			<span class="my-reaction"></span>
+			if !message.Deleted {
+				<a class="reply" href={ message.ReplyURL } aria-label={ "Reply to message " + strconv.Itoa(message.ID) }>Reply</a>
+				<button type="button" class="message-actions" tabindex="-1" aria-haspopup="dialog" aria-label={ "Actions for message " + strconv.Itoa(message.ID) }>Actions</button>
+				<span class="my-reaction"></span>
+			}
 		</p>
 	</li>
 }

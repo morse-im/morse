@@ -1,8 +1,10 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -201,13 +203,30 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 	}
 	messages, err := telegram.MessagesBefore(ctx, s.config(database, accountID), peer, limit, beforeID)
 	if err != nil {
-		archived, archiveErr := database.ArchivedMessagesBefore(ctx, accountID, peer, limit, beforeID)
-		if archiveErr != nil || len(archived) == 0 {
-			return nil, err
-		}
-		return archivedUIMessages(archived), nil
+		return archivedHistory(ctx, database, accountID, peer, limit, beforeID, err)
 	}
 	_ = database.SaveMessages(ctx, accountID, peer, messageRecords(messages))
+	result := liveUIMessages(messages)
+	deleted, deletedErr := database.DeletedMessagesBefore(ctx, accountID, peer, limit, beforeID)
+	if deletedErr == nil {
+		result = mergeDeletedMessages(result, deleted, beforeID)
+	}
+	return result, nil
+}
+
+func archivedHistory(ctx context.Context, database *store.Store, accountID, peer string, limit, beforeID int, remoteErr error) ([]ui.Message, error) {
+	archived, err := database.ArchivedMessagesBefore(ctx, accountID, peer, limit, beforeID)
+	if err != nil {
+		return nil, remoteErr
+	}
+	deleted, err := database.DeletedMessagesBefore(ctx, accountID, peer, limit, beforeID)
+	if err != nil || (len(archived) == 0 && len(deleted) == 0) {
+		return nil, remoteErr
+	}
+	return mergeDeletedMessages(archivedUIMessages(archived), deleted, beforeID), nil
+}
+
+func liveUIMessages(messages []telegram.Message) []ui.Message {
 	result := make([]ui.Message, 0, len(messages))
 	for _, message := range messages {
 		result = append(result, ui.Message{
@@ -218,7 +237,40 @@ func (s *chatService) history(ctx context.Context, database *store.Store, accoun
 			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
 		})
 	}
-	return result, nil
+	return result
+}
+
+func mergeDeletedMessages(messages []ui.Message, deleted []store.MessageRecord, beforeID int) []ui.Message {
+	if len(deleted) == 0 {
+		return messages
+	}
+	seen := make(map[int]bool, len(messages))
+	minID := 0
+	if len(messages) > 0 {
+		minID = messages[0].ID
+	}
+	for _, message := range messages {
+		seen[message.ID] = true
+	}
+	for _, row := range deleted {
+		if !includeDeletedMessage(row, seen, minID, beforeID) {
+			continue
+		}
+		messages = append(messages, archivedUIMessage(row))
+		seen[row.ID] = true
+	}
+	slices.SortFunc(messages, func(a, b ui.Message) int { return cmp.Compare(a.ID, b.ID) })
+	return messages
+}
+
+func includeDeletedMessage(row store.MessageRecord, seen map[int]bool, minID, beforeID int) bool {
+	if !row.Deleted || seen[row.ID] {
+		return false
+	}
+	if minID > 0 && row.ID < minID {
+		return false
+	}
+	return beforeID == 0 || row.ID < beforeID
 }
 
 func chatRecords(dialogs []telegram.Dialog) []store.ChatRecord {
@@ -259,13 +311,17 @@ func messageRecords(messages []telegram.Message) []store.MessageRecord {
 func archivedUIMessages(messages []store.MessageRecord) []ui.Message {
 	result := make([]ui.Message, 0, len(messages))
 	for _, message := range messages {
-		result = append(result, ui.Message{
-			ID: message.ID, Out: message.Out, Text: message.Text,
-			Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
-			Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
-		})
+		result = append(result, archivedUIMessage(message))
 	}
 	return result
+}
+
+func archivedUIMessage(message store.MessageRecord) ui.Message {
+	return ui.Message{
+		ID: message.ID, Out: message.Out, Text: message.Text, Deleted: message.Deleted,
+		Day:  message.Date.Local().Format(time.DateOnly), //nolint:gosmopolitan // local calendar day.
+		Date: message.Date.Local().Format("15:04"),       //nolint:gosmopolitan // user-facing local time.
+	}
 }
 
 func (s *chatService) open(ctx context.Context) (*store.Store, func(), error) {
