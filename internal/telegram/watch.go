@@ -36,15 +36,22 @@ func updateMessages(update tg.UpdatesClass) []*tg.Message {
 	case *tg.UpdatesCombined:
 		return collectMessages(value.Updates)
 	case *tg.UpdateShortMessage:
-		return []*tg.Message{{
-			ID: value.ID, Out: value.Out, Message: value.Message, Date: value.Date,
-			PeerID: &tg.PeerUser{UserID: value.UserID},
-		}}
+		peer := &tg.PeerUser{UserID: value.UserID}
+		msg := &tg.Message{ID: value.ID, PeerID: peer, Message: value.Message, Date: value.Date}
+		msg.SetOut(value.Out)
+		// For outgoing messages UserID identifies the recipient. The self ID is absent.
+		if !value.Out {
+			msg.SetFromID(peer)
+		}
+		return []*tg.Message{msg}
 	case *tg.UpdateShortChatMessage:
-		return []*tg.Message{{
-			ID: value.ID, Out: value.Out, Message: value.Message, Date: value.Date,
+		msg := &tg.Message{
+			ID: value.ID, Message: value.Message, Date: value.Date,
 			PeerID: &tg.PeerChat{ChatID: value.ChatID},
-		}}
+		}
+		msg.SetOut(value.Out)
+		msg.SetFromID(&tg.PeerUser{UserID: value.FromID})
+		return []*tg.Message{msg}
 	default:
 		return nil
 	}

@@ -30,11 +30,64 @@ func TestUpdateMessages(t *testing.T) {
 	}
 }
 
+func TestShortMessages(t *testing.T) {
+	const date = 1_735_689_600
+	user := peerKey{kind: peerKindUser, id: 5_000_000_001}
+	chat := peerKey{kind: "chat", id: 6_000_000_002}
+	for _, tc := range []struct {
+		name         string
+		update       tg.UpdatesClass
+		peer, sender peerKey
+		out          bool
+	}{
+		{
+			name:   "incoming",
+			update: &tg.UpdateShortMessage{ID: 42, UserID: user.id, Message: testHello, Date: date},
+			peer:   user, sender: user,
+		},
+		{
+			name:   "outgoing",
+			update: &tg.UpdateShortMessage{ID: 42, UserID: user.id, Message: testHello, Date: date, Out: true},
+			peer:   user, out: true,
+		},
+		{
+			name:   "group",
+			update: &tg.UpdateShortChatMessage{ID: 42, ChatID: chat.id, FromID: user.id, Message: testHello, Date: date},
+			peer:   chat, sender: user,
+		},
+		{
+			name: "outgoing group",
+			update: &tg.UpdateShortChatMessage{
+				ID: 42, ChatID: chat.id, FromID: user.id, Message: testHello, Date: date, Out: true,
+			},
+			peer: chat, sender: user, out: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			messages := updateMessages(tc.update)
+			if len(messages) != 1 {
+				t.Fatalf("got %d messages, want 1", len(messages))
+			}
+			msg := messages[0]
+			if msg.ID != 42 || msg.Message != testHello || msg.Out != tc.out || messageDate(msg.Date).Unix() != date {
+				t.Fatalf("message = %#v", msg)
+			}
+			if got := dialogPeerKey(msg.PeerID); got != tc.peer {
+				t.Errorf("peer = %v, want %v", got, tc.peer)
+			}
+			from, _ := msg.GetFromID()
+			if got := dialogPeerKey(from); got != tc.sender {
+				t.Errorf("sender = %v, want %v", got, tc.sender)
+			}
+		})
+	}
+}
+
 func TestInputPeerKey(t *testing.T) {
-	if got := inputPeerKey(&tg.InputPeerUser{UserID: 9}, 1); got != (peerKey{kind: "user", id: 9}) {
+	if got := inputPeerKey(&tg.InputPeerUser{UserID: 9}, 1); got != (peerKey{kind: peerKindUser, id: 9}) {
 		t.Fatalf("user key = %#v", got)
 	}
-	if got := inputPeerKey(&tg.InputPeerSelf{}, 1); got != (peerKey{kind: "user", id: 1}) {
+	if got := inputPeerKey(&tg.InputPeerSelf{}, 1); got != (peerKey{kind: peerKindUser, id: 1}) {
 		t.Fatalf("self key = %#v", got)
 	}
 }

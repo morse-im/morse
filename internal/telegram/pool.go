@@ -18,6 +18,7 @@ type Pool struct {
 }
 
 type connection struct {
+	removed   bool // Protected by Pool.mu until the writer finishes.
 	cancel    context.CancelFunc
 	ready     chan struct{}
 	done      chan struct{}
@@ -34,32 +35,45 @@ type connection struct {
 // Close cancels all account operations and waits for the session writers.
 func (p *Pool) Close() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.closed = true
+	clients := make([]*connection, 0, len(p.clients))
 	for _, c := range p.clients {
 		if c != nil {
-			c.cancel()
+			clients = append(clients, c)
 		}
 	}
-	for _, c := range p.clients {
-		if c != nil {
-			<-c.done
-		}
+	p.mu.Unlock()
+	for _, c := range clients {
+		c.cancel()
+	}
+	for _, c := range clients {
+		<-c.done
 	}
 }
 
 // Forget blocks new work before the account session is removed.
 func (p *Pool) Forget(id string) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.clients == nil {
 		p.clients = make(map[string]*connection)
 	}
-	if c := p.clients[id]; c != nil {
-		c.cancel()
-		<-c.done
+	c := p.clients[id]
+	if c == nil {
+		p.clients[id] = nil
+		p.mu.Unlock()
+		return
 	}
-	p.clients[id] = nil
+	// Keep the writer visible to Close and concurrent Forget calls.
+	c.removed = true
+	p.mu.Unlock()
+	c.cancel()
+	<-c.done
+
+	p.mu.Lock()
+	if p.clients[id] == c {
+		p.clients[id] = nil
+	}
+	p.mu.Unlock()
 }
 
 // Restore allows a retry after a failed archive transaction.
@@ -81,7 +95,7 @@ func (p *Pool) acquire(parent context.Context, cfg Config) (*connection, error) 
 		p.clients = make(map[string]*connection)
 	}
 	if c, exists := p.clients[cfg.AccountID]; exists {
-		if c == nil {
+		if c == nil || c.removed {
 			return nil, errors.New("telegram: account removed")
 		}
 		select {
@@ -90,6 +104,10 @@ func (p *Pool) acquire(parent context.Context, cfg Config) (*connection, error) 
 			return c, nil
 		}
 	}
+	return p.startLocked(parent, cfg), nil
+}
+
+func (p *Pool) startLocked(parent context.Context, cfg Config) *connection {
 	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
 	c := &connection{cancel: cancel, ready: make(chan struct{}), done: make(chan struct{}), listeners: make(map[chan Message]peerKey)}
 	p.clients[cfg.AccountID] = c
@@ -105,7 +123,7 @@ func (p *Pool) acquire(parent context.Context, cfg Config) (*connection, error) 
 			c.err = context.Canceled
 		}
 	}()
-	return c, nil
+	return c
 }
 
 func connectAccount(ctx context.Context, cfg Config, c *connection) error {
@@ -174,7 +192,7 @@ func (c *connection) publish(_ context.Context, update tg.UpdatesClass) error {
 				continue
 			}
 			select {
-			case ch <- Message{ID: row.ID, Out: row.Out, Text: row.Message, Date: messageDate(row.Date)}:
+			case ch <- Message{ID: row.ID, Media: mediaInfo(row.Media), Document: DownloadName(row), Out: row.Out, Text: row.Message, Date: messageDate(row.Date)}:
 			default:
 				// A stalled browser must not block updates for other conversations.
 				delete(c.listeners, ch)
