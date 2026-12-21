@@ -16,6 +16,7 @@ const (
 	speechPath   = "/accounts/speech"
 	autoReadKey  = "auto-read"
 	autoReadPath = "/chats/auto-read"
+	actionField  = "action"
 )
 
 type fakeSpeech struct {
@@ -127,7 +128,7 @@ func TestChatAutoReadOverride(t *testing.T) {
 	if !strings.Contains(page, "Pause auto-read in this chat") {
 		t.Fatal("chat tools missing pause auto-read button")
 	}
-	form := url.Values{chatAccountField: {"a"}, chatPeerField: {testPeer}, "action": {"pause"}}
+	form := url.Values{chatAccountField: {"a"}, chatPeerField: {testPeer}, actionField: {"pause"}}
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusSeeOther || !slices.Equal(speech.get("a").MutedPeers, []string{testPeer}) {
 		t.Fatalf("pause status = %d, %+v", rec.Code, speech.get("a"))
 	}
@@ -135,15 +136,15 @@ func TestChatAutoReadOverride(t *testing.T) {
 	if !strings.Contains(page, "Resume auto-read in this chat") {
 		t.Fatal("chat tools missing resume auto-read button")
 	}
-	form.Set("action", "resume")
+	form.Set(actionField, "resume")
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusSeeOther || len(speech.get("a").MutedPeers) != 0 {
 		t.Fatalf("resume status = %d, %+v", rec.Code, speech.get("a"))
 	}
-	form.Set("action", "bogus")
+	form.Set(actionField, "bogus")
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid action status = %d", rec.Code)
 	}
-	form.Set("action", "pause")
+	form.Set(actionField, "pause")
 	form.Set(chatPeerField, " ")
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusBadRequest {
 		t.Fatalf("blank peer status = %d", rec.Code)

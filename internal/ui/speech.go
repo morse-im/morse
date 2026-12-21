@@ -62,20 +62,43 @@ func (reg *accountRegistry) saveSpeech(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/accounts", http.StatusSeeOther)
 }
 
-func (reg *accountRegistry) setChatAutoRead(w http.ResponseWriter, r *http.Request) {
-	cfg := reg.snapshot()
+func chatAutoReadTarget(w http.ResponseWriter, r *http.Request, cfg Config) (string, string, bool) {
 	if cfg.Speech == nil {
 		http.Error(w, "speech settings are unavailable", http.StatusServiceUnavailable)
-		return
+		return "", "", false
 	}
 	active := activeAccount(r, cfg.Accounts)
 	peer := strings.TrimSpace(r.PostFormValue("peer"))
 	if active == "" || peer == "" {
 		http.Error(w, "account and peer are required", http.StatusBadRequest)
-		return
+		return "", "", false
 	}
 	if r.PostFormValue("account") != active {
 		http.Error(w, "Account changed. Reopen chats.", http.StatusConflict)
+		return "", "", false
+	}
+	return active, peer, true
+}
+
+func applyAutoReadAction(settings *SpeechSettings, action, peer string) bool {
+	switch action {
+	case "pause":
+		if !slices.Contains(settings.MutedPeers, peer) {
+			settings.MutedPeers = append(settings.MutedPeers, peer)
+		}
+		return true
+	case "resume":
+		settings.MutedPeers = slices.DeleteFunc(slices.Clone(settings.MutedPeers), func(item string) bool { return item == peer })
+		return true
+	default:
+		return false
+	}
+}
+
+func (reg *accountRegistry) setChatAutoRead(w http.ResponseWriter, r *http.Request) {
+	cfg := reg.snapshot()
+	active, peer, ok := chatAutoReadTarget(w, r, cfg)
+	if !ok {
 		return
 	}
 	settings, err := cfg.Speech.Speech(r.Context(), active)
@@ -83,14 +106,7 @@ func (reg *accountRegistry) setChatAutoRead(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "could not load speech settings", http.StatusInternalServerError)
 		return
 	}
-	switch r.PostFormValue("action") {
-	case "pause":
-		if !slices.Contains(settings.MutedPeers, peer) {
-			settings.MutedPeers = append(settings.MutedPeers, peer)
-		}
-	case "resume":
-		settings.MutedPeers = slices.DeleteFunc(slices.Clone(settings.MutedPeers), func(item string) bool { return item == peer })
-	default:
+	if !applyAutoReadAction(&settings, r.PostFormValue("action"), peer) {
 		http.Error(w, "unknown auto-read action", http.StatusBadRequest)
 		return
 	}
@@ -102,16 +118,24 @@ func (reg *accountRegistry) setChatAutoRead(w http.ResponseWriter, r *http.Reque
 	http.Redirect(w, r, "/chats?peer="+url.QueryEscape(peer)+"#message-text", http.StatusSeeOther)
 }
 
+func autoReadAllowed(cfg Config, message Message) bool {
+	return cfg.Reader != nil && cfg.Speech != nil && !message.Out && !message.Deleted && strings.TrimSpace(message.Text) != ""
+}
+
+func autoReadText(ctx context.Context, cfg Config, account, peer string, message Message) (string, bool) {
+	if !autoReadAllowed(cfg, message) {
+		return "", false
+	}
+	settings, err := cfg.Speech.Speech(ctx, account)
+	if err != nil || !settings.AutoRead || slices.Contains(settings.MutedPeers, peer) {
+		return "", false
+	}
+	return strings.TrimSpace(message.Text), true
+}
+
 func autoReadMessage(ctx context.Context, cfg Config, account, peer string, message Message) {
-	if cfg.Reader == nil || cfg.Speech == nil || message.Out || message.Deleted {
-		return
-	}
-	text := strings.TrimSpace(message.Text)
-	if text == "" {
-		return
-	}
-	settings, ok := speechSettingsFor(ctx, cfg, account)
-	if !ok || !settings.AutoRead || slices.Contains(settings.MutedPeers, peer) {
+	text, ok := autoReadText(ctx, cfg, account, peer, message)
+	if !ok {
 		return
 	}
 	go func() { _ = cfg.Reader.Read(text) }()
