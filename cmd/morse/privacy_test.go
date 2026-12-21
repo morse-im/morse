@@ -9,7 +9,10 @@ import (
 	"github.com/morse-im/morse/internal/ui"
 )
 
-const localAccountID = "local"
+const (
+	localAccountID   = "local"
+	localDisplayName = "Local"
+)
 
 func TestGhostModePreference(t *testing.T) {
 	ctx := t.Context()
@@ -19,7 +22,7 @@ func TestGhostModePreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.UpsertAccount(ctx, store.Account{ID: localAccountID, DisplayName: "Local"})
+	err = db.UpsertAccount(ctx, store.Account{ID: localAccountID, DisplayName: localDisplayName})
 	if err != nil {
 		t.Fatal(err)
 	}

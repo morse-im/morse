@@ -49,7 +49,6 @@ func recordArchivedEdit(ctx context.Context, tx *sql.Tx, accountID, peer string,
 	return nil
 }
 
-// MessageEdits returns earlier versions of one cached message, oldest first.
 func validateMessageEditQuery(accountID, peer string, id, limit int) error {
 	err := validateAccountID(accountID)
 	if err != nil {
@@ -67,6 +66,7 @@ func validateMessageEditQuery(accountID, peer string, id, limit int) error {
 	return nil
 }
 
+// MessageEdits returns earlier versions of one cached message, oldest first.
 func (s *Store) MessageEdits(ctx context.Context, accountID, peer string, id, limit int) ([]MessageEdit, error) {
 	err := validateMessageEditQuery(accountID, peer, id, limit)
 	if err != nil {

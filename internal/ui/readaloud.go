@@ -12,6 +12,8 @@ import (
 const (
 	speechUnavailable         = "Speech unavailable"
 	speechControlsUnavailable = "Speech controls unavailable"
+	actionPause               = "pause"
+	actionResume              = "resume"
 )
 
 // ReadAloud controls explicit requests to speak a chat message locally.
@@ -111,7 +113,7 @@ func readSpeechText(w http.ResponseWriter, r *http.Request, reader ReadAloud) {
 
 func setSpeechControl(w http.ResponseWriter, r *http.Request, reader ReadAloud, action string) {
 	switch action {
-	case "pause", "resume", "rate", "volume", "voice":
+	case actionPause, actionResume, "rate", "volume", "voice":
 	default:
 		http.Error(w, "Unknown speech command", http.StatusBadRequest)
 		return
@@ -122,9 +124,9 @@ func setSpeechControl(w http.ResponseWriter, r *http.Request, reader ReadAloud, 
 		return
 	}
 	switch action {
-	case "pause":
+	case actionPause:
 		speechResult(w, controller.Pause())
-	case "resume":
+	case actionResume:
 		speechResult(w, controller.Resume())
 	case "rate":
 		setSpeechRate(w, r, controller)

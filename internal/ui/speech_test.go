@@ -80,11 +80,10 @@ func TestSpeechSettingsForm(t *testing.T) {
 	if !strings.Contains(withSession(t, handler, accountsPath).Body.String(), "checked") {
 		t.Fatal("saved AutoRead is not reflected in the form")
 	}
-	form := url.Values{chatAccountField: {testAccountID}}
 	if rec := accountRequest(handler, http.MethodPost, speechPath, "b", url.Values{chatAccountField: {"b"}, autoReadKey: {confirmed}}); rec.Code != http.StatusSeeOther || !speech.get("b").AutoRead {
 		t.Fatalf("second account save = %d, %+v", rec.Code, speech.get("b"))
 	}
-	form = url.Values{chatAccountField: {"b"}}
+	form := url.Values{chatAccountField: {"b"}}
 	if rec := accountRequest(handler, http.MethodPost, speechPath, "b", form); rec.Code != http.StatusSeeOther || speech.get("b").AutoRead {
 		t.Fatalf("clear = %d, %+v", rec.Code, speech.get("b"))
 	}
@@ -128,7 +127,7 @@ func TestChatAutoReadOverride(t *testing.T) {
 	if !strings.Contains(page, "Pause auto-read in this chat") {
 		t.Fatal("chat tools missing pause auto-read button")
 	}
-	form := url.Values{chatAccountField: {"a"}, chatPeerField: {testPeer}, actionField: {"pause"}}
+	form := url.Values{chatAccountField: {"a"}, chatPeerField: {testPeer}, actionField: {actionPause}}
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusSeeOther || !slices.Equal(speech.get("a").MutedPeers, []string{testPeer}) {
 		t.Fatalf("pause status = %d, %+v", rec.Code, speech.get("a"))
 	}
@@ -136,7 +135,7 @@ func TestChatAutoReadOverride(t *testing.T) {
 	if !strings.Contains(page, "Resume auto-read in this chat") {
 		t.Fatal("chat tools missing resume auto-read button")
 	}
-	form.Set(actionField, "resume")
+	form.Set(actionField, actionResume)
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusSeeOther || len(speech.get("a").MutedPeers) != 0 {
 		t.Fatalf("resume status = %d, %+v", rec.Code, speech.get("a"))
 	}
@@ -144,7 +143,7 @@ func TestChatAutoReadOverride(t *testing.T) {
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusBadRequest {
 		t.Fatalf("invalid action status = %d", rec.Code)
 	}
-	form.Set(actionField, "pause")
+	form.Set(actionField, actionPause)
 	form.Set(chatPeerField, " ")
 	if rec := accountRequest(handler, http.MethodPost, autoReadPath, "a", form); rec.Code != http.StatusBadRequest {
 		t.Fatalf("blank peer status = %d", rec.Code)

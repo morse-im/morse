@@ -17,7 +17,7 @@ func TestSpeechPreference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.UpsertAccount(ctx, store.Account{ID: localAccountID, DisplayName: "Local"})
+	err = db.UpsertAccount(ctx, store.Account{ID: localAccountID, DisplayName: localDisplayName})
 	if err != nil {
 		t.Fatal(err)
 	}

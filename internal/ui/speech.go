@@ -53,7 +53,7 @@ func (reg *accountRegistry) saveSpeech(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "could not load speech settings", http.StatusInternalServerError)
 		return
 	}
-	settings.AutoRead = r.PostFormValue("auto-read") == "yes"
+	settings.AutoRead = r.PostFormValue("auto-read") == formYes
 	err = cfg.Speech.SaveSpeech(r.Context(), active, settings)
 	if err != nil {
 		http.Error(w, "could not save speech settings", http.StatusInternalServerError)
@@ -82,12 +82,12 @@ func chatAutoReadTarget(w http.ResponseWriter, r *http.Request, cfg Config) (str
 
 func applyAutoReadAction(settings *SpeechSettings, action, peer string) bool {
 	switch action {
-	case "pause":
+	case actionPause:
 		if !slices.Contains(settings.MutedPeers, peer) {
 			settings.MutedPeers = append(settings.MutedPeers, peer)
 		}
 		return true
-	case "resume":
+	case actionResume:
 		settings.MutedPeers = slices.DeleteFunc(slices.Clone(settings.MutedPeers), func(item string) bool { return item == peer })
 		return true
 	default:

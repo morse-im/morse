@@ -7,7 +7,10 @@ import (
 	"time"
 )
 
-const testTeamPeer = "@team"
+const (
+	testTeamPeer     = "@team"
+	otherArchivePeer = "@other"
+)
 
 func TestArchiveRoundTrip(t *testing.T) {
 	ctx := context.Background()
@@ -20,7 +23,7 @@ func TestArchiveRoundTrip(t *testing.T) {
 	now := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	err = database.SaveChats(ctx, "acct-1", []ChatRecord{
 		{Peer: testTeamPeer, Title: "Team", Kind: "channel", Unread: 2, UpdatedAt: now},
-		{Peer: "@other", Title: "Other", Kind: "user", UpdatedAt: now.Add(-time.Hour)},
+		{Peer: otherArchivePeer, Title: "Other", Kind: "user", UpdatedAt: now.Add(-time.Hour)},
 	})
 	if err != nil {
 		t.Fatal(err)

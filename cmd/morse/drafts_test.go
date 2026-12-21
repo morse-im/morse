@@ -16,7 +16,7 @@ func TestOfflineDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.UpsertAccount(ctx, store.Account{ID: "local", DisplayName: "Local"})
+	err = db.UpsertAccount(ctx, store.Account{ID: "local", DisplayName: localDisplayName})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -354,7 +354,7 @@ func accountActionTarget(w http.ResponseWriter, r *http.Request, cfg Config, ava
 		http.Error(w, "Account changed. Reopen accounts.", http.StatusConflict)
 		return "", false
 	}
-	if r.PostFormValue("confirm") != "yes" {
+	if r.PostFormValue("confirm") != formYes {
 		http.Error(w, "confirmation is required", http.StatusBadRequest)
 		return "", false
 	}

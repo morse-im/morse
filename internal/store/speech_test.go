@@ -17,12 +17,12 @@ func TestSpeechSettings(t *testing.T) {
 	if err != nil || settings.AutoRead || len(settings.MutedPeers) != 0 {
 		t.Fatalf("defaults = %+v, %v", settings, err)
 	}
-	err = db.SaveSpeech(ctx, "work", SpeechSettings{AutoRead: true, MutedPeers: []string{" @team ", "@other", "@team"}})
+	err = db.SaveSpeech(ctx, "work", SpeechSettings{AutoRead: true, MutedPeers: []string{" @team ", otherArchivePeer, "@team"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	settings, err = db.Speech(ctx, "work")
-	if err != nil || !settings.AutoRead || !slices.Equal(settings.MutedPeers, []string{"@other", "@team"}) {
+	if err != nil || !settings.AutoRead || !slices.Equal(settings.MutedPeers, []string{otherArchivePeer, "@team"}) {
 		t.Fatalf("saved = %+v, %v", settings, err)
 	}
 	other, err := db.Speech(ctx, "personal")

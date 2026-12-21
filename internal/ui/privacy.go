@@ -9,6 +9,8 @@ import (
 // ErrGhostMode is returned when Ghost Mode blocks a server-side side effect.
 var ErrGhostMode = errors.New("ui: Ghost Mode hides read receipts")
 
+const formYes = "yes"
+
 // PrivacySettings are per-account Ghost Mode preferences.
 type PrivacySettings struct {
 	GhostMode bool
@@ -37,7 +39,7 @@ func (reg *accountRegistry) savePrivacy(w http.ResponseWriter, r *http.Request) 
 		http.Error(w, "Account changed. Reopen accounts.", http.StatusConflict)
 		return
 	}
-	settings := PrivacySettings{GhostMode: r.PostFormValue("ghost-mode") == "yes"}
+	settings := PrivacySettings{GhostMode: r.PostFormValue("ghost-mode") == formYes}
 	err := cfg.Privacy.SavePrivacy(r.Context(), active, settings)
 	if err != nil {
 		http.Error(w, "could not save privacy settings", http.StatusInternalServerError)
