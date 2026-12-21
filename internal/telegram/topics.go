@@ -63,11 +63,16 @@ func TopicHistory(ctx context.Context, cfg Config, peer string, topicID, limit, 
 
 // SendTopic posts to the topic root. General (ID 1) has no root to reply to.
 func SendTopic(ctx context.Context, cfg Config, peer, text string, topicID int) error {
+	return SendTopicOptions(ctx, cfg, peer, text, topicID, SendOptions{})
+}
+
+// SendTopicOptions posts to the topic root with optional delivery behavior.
+func SendTopicOptions(ctx context.Context, cfg Config, peer, text string, topicID int, options SendOptions) error {
 	if topicID < 1 || topicID > math.MaxInt32 {
 		return errors.New("telegram: invalid topic id")
 	}
 	if topicID == 1 {
-		return SendText(ctx, cfg, peer, text)
+		return SendTextOptions(ctx, cfg, peer, text, options)
 	}
-	return SendReply(ctx, cfg, peer, text, topicID)
+	return SendReplyOptions(ctx, cfg, peer, text, topicID, options)
 }
