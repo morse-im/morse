@@ -15,7 +15,7 @@ func TestRejectsNewerSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = database.db.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES (6, datetime('now'))")
+	_, err = database.db.ExecContext(ctx, "INSERT INTO schema_migrations(version, applied_at) VALUES (7, datetime('now'))")
 	if err != nil {
 		t.Fatal(err)
 	}

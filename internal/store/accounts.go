@@ -103,7 +103,7 @@ func (s *Store) ListAccounts(ctx context.Context) ([]Account, error) {
 	return accounts, nil
 }
 
-// RemoveAccount atomically deletes local metadata, session, history and peer settings.
+// RemoveAccount atomically deletes local metadata, session, history, drafts and peer settings.
 // It does not revoke the Telegram session on the server.
 func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
 	err := validateAccountID(accountID)
@@ -140,6 +140,7 @@ func (s *Store) RemoveAccount(ctx context.Context, accountID string) error {
 func deleteAccountData(ctx context.Context, tx *sql.Tx, accountID string) error {
 	for _, query := range []string{
 		"DELETE FROM sessions WHERE account_id = ?",
+		"DELETE FROM drafts WHERE account_id = ?",
 		"DELETE FROM archived_messages WHERE account_id = ?",
 		"DELETE FROM archived_chats WHERE account_id = ?",
 		"DELETE FROM settings WHERE instr(key, 'telegram.peer:' || ? || ':') = 1",
