@@ -4,6 +4,7 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 from smoke import ROOT
+from accessibility import audit
 
 
 def verify(page, base):
@@ -22,6 +23,7 @@ def verify(page, base):
     }''')
     stop.press('Enter')
     expect(page.locator('audio[aria-label="Voice note preview"]')).to_be_visible()
+    issues = audit(page, "voice note preview")
     with page.expect_response('**/chats/voice') as sent:
         page.get_by_text('Send voice note', exact=True).click()
     assert sent.value.status == 204, sent.value.status
@@ -35,6 +37,9 @@ def verify(page, base):
     expect(microphone).to_be_visible()
     expect(microphone).to_be_enabled()
     expect(microphone.locator('option')).not_to_have_count(0)
+    issues.extend(audit(page, "voice note sent"))
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 if __name__ == '__main__':

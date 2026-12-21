@@ -7,6 +7,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from accessibility import audit
+
 SCRIPT = Path(__file__).resolve().parents[2] / 'web/static/playback.js'
 
 
@@ -17,7 +19,7 @@ def smoke(page):
         audio.writeframes(bytes(48000 * 2 * 12))
     url = 'data:audio/wav;base64,' + base64.b64encode(buffer.getvalue()).decode()
     page.set_default_timeout(4000)
-    page.set_content('<ol id="chat-messages"><li>Text</li><li data-audio-url="' + url + '"></li></ol>')
+    page.set_content('<html lang="en"><head><title>Voice playback</title></head><body><main aria-label="Voice playback"><h1>Voice playback</h1><ol id="chat-messages"><li>Text</li><li data-audio-url="' + url + '"></li></ol></main></body></html>')
     page.evaluate('''() => {
         document.querySelector('ol').onkeydown = event => {
             if (event.key === 'ArrowDown') event.preventDefault();
@@ -45,6 +47,9 @@ def smoke(page):
     page.locator('ol').evaluate('list => list.append(list.lastElementChild.cloneNode(false))')
     expect(player).to_have_count(2)
     expect(player.last).to_have_js_property('paused', True)
+    issues = audit(page, "voice playback")
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 if __name__ == '__main__':

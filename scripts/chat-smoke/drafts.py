@@ -6,6 +6,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from accessibility import audit
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -14,6 +16,7 @@ def drafts(page, base):
     page.set_default_navigation_timeout(30000)
     editor = page.locator("#message-text")
     reply = page.locator('[name="reply-to"]')
+    issues = []
     url = base + "/chats?peer=%40team"
     page.goto(url)
     editor.press("Alt+ArrowUp")
@@ -31,6 +34,7 @@ def drafts(page, base):
     expect(editor).to_have_value(text)
     expect(reply).to_have_value("123")
     expect(page.locator("#reply-context")).to_be_visible()
+    issues.extend(audit(page, "draft with reply target"))
     page.route("**/chats/send", lambda route: route.fulfill(status=502), times=1)
     editor.press("Control+Enter")
     expect(page.locator("#chat-status")).to_contain_text("Send not confirmed")
@@ -44,6 +48,8 @@ def drafts(page, base):
     assert loaded.value.json() == {"text": "", "replyTo": 0}
     expect(editor).to_have_value("")
     expect(reply).to_have_value("")
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 def main():

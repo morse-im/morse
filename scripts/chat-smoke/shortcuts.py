@@ -7,6 +7,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 from smoke import ROOT
+from accessibility import audit
 
 
 def shortcuts(page, base):
@@ -18,6 +19,7 @@ def shortcuts(page, base):
     expect(help_button).to_be_visible()
     help_button.click()
     expect(close).to_be_focused()
+    issues = audit(page, "keyboard shortcuts dialog")
     for key in ("F1", "Ctrl+Enter", "Shift+Enter", "Escape", "Home"):
         expect(dialog).to_contain_text(key)
     close.click()
@@ -41,6 +43,9 @@ def shortcuts(page, base):
     expect(page.locator("#reply-context")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator("#reply-context")).to_be_hidden()
+    issues.extend(audit(page, "conversation after shortcuts"))
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 def main():
