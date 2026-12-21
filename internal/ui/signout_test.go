@@ -75,8 +75,8 @@ func TestAccountLabels(t *testing.T) {
 	handler := NewWithConfig(Config{
 		Token: testToken,
 		Accounts: []Account{
-			{ID: "a", DisplayName: "Alice"},
-			{ID: "b", DisplayName: "Bob"},
+			{ID: "a", DisplayName: aliceName},
+			{ID: "b", DisplayName: bobName},
 		},
 	})
 	request := loopbackRequest(http.MethodGet, "/chats", nil)

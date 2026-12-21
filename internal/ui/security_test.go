@@ -13,6 +13,8 @@ const (
 	testToken     = "secret"
 	testAccountID = "default"
 	testNoStore   = "no-store"
+	aliceName     = "Alice"
+	bobName       = "Bob"
 )
 
 func loopbackRequest(method, path string, body io.Reader) *http.Request {

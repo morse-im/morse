@@ -43,7 +43,7 @@ func TestPrivacySettingsSave(t *testing.T) {
 	privacy := &fakePrivacy{}
 	handler := NewWithConfig(Config{
 		Token:    testToken,
-		Accounts: []Account{{ID: "a", DisplayName: "Alice"}, {ID: "b", DisplayName: "Bob"}},
+		Accounts: []Account{{ID: "a", DisplayName: aliceName}, {ID: "b", DisplayName: bobName}},
 		Privacy:  privacy,
 	})
 	page := withSession(t, handler, accountsPath).Body.String()

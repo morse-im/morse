@@ -60,7 +60,7 @@ func TestAccountIsolation(t *testing.T) {
 	}}
 	handler := NewWithConfig(Config{
 		Token:    testToken,
-		Accounts: []Account{{ID: "a", DisplayName: "Alice"}, {ID: "b", DisplayName: "Bob"}},
+		Accounts: []Account{{ID: "a", DisplayName: aliceName}, {ID: "b", DisplayName: bobName}},
 		Chats:    chats,
 	})
 	for account, titles := range map[string][2]string{
