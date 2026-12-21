@@ -9,10 +9,37 @@ import (
 )
 
 // EditArchivedMessage updates only an existing cached message, preserving its date and direction.
+// Earlier text is recorded in the edit history.
 func (s *Store) EditArchivedMessage(ctx context.Context, account, peer string, id int, text string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE archived_messages SET text = ? WHERE account_id = ? AND peer = ? AND message_id = ?", text, account, peer, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("store: edit archived message: %w", err)
+		return fmt.Errorf("store: begin edit archived message: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var previous string
+	err = tx.QueryRowContext(ctx, `
+		SELECT text FROM archived_messages
+		WHERE account_id = ? AND peer = ? AND message_id = ?
+	`, account, peer, id).Scan(&previous)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("store: read archived message to edit: %w", err)
+	}
+	if previous != text {
+		err = recordArchivedEdit(ctx, tx, account, peer, id, previous)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE archived_messages SET text = ? WHERE account_id = ? AND peer = ? AND message_id = ?", text, account, peer, id)
+		if err != nil {
+			return fmt.Errorf("store: edit archived message: %w", err)
+		}
+	}
+	err = tx.Commit()
+	if err != nil {
+		return fmt.Errorf("store: commit edited archived message: %w", err)
 	}
 	return nil
 }

@@ -258,8 +258,8 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("store: read migration state: %w", err)
 	}
-	if version > 7 {
-		return fmt.Errorf("store: database schema version %d is newer than supported version 7", version)
+	if version > 8 {
+		return fmt.Errorf("store: database schema version %d is newer than supported version 8", version)
 	}
 
 	if version < 1 {
@@ -310,7 +310,13 @@ func (s *Store) migrate(ctx context.Context) error {
 		}
 	}
 	if version < 7 {
-		return s.applyMigration(ctx, 7, deletedSchema)
+		err = s.applyMigration(ctx, 7, deletedSchema)
+		if err != nil {
+			return err
+		}
+	}
+	if version < 8 {
+		return s.applyMigration(ctx, 8, editsSchema)
 	}
 	return nil
 }

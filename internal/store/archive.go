@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -144,6 +145,20 @@ func (s *Store) SaveMessages(ctx context.Context, accountID, peer string, messag
 		out := 0
 		if message.Out {
 			out = 1
+		}
+		var previous string
+		err = tx.QueryRowContext(ctx, `
+			SELECT text FROM archived_messages
+			WHERE account_id = ? AND peer = ? AND message_id = ?
+		`, accountID, peer, message.ID).Scan(&previous)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("store: read archived message %d: %w", message.ID, err)
+		}
+		if err == nil && previous != message.Text {
+			err = recordArchivedEdit(ctx, tx, accountID, peer, message.ID, previous)
+			if err != nil {
+				return err
+			}
 		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO archived_messages (account_id, peer, message_id, out, text, date)
