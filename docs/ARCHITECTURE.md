@@ -168,8 +168,9 @@ read/ghost state. The `accounts` registry already exists; per-account archives a
 directories do not.
 
 Archived dialogs and text messages, drafts and peer mappings are stored today. Per-account
-Ghost Mode currently refuses read receipts and sets Telegram's silent flag for sent messages
-and topic replies; MORSE does not send online, typing or story-view updates. Retention
+Ghost Mode currently refuses read receipts, sets Telegram's silent flag for sent messages and
+topic replies, and hides upload progress values in the upload control; MORSE does not send
+online, typing or story-view updates. Retention
 controls, media auto-download, anti-recall and edit history remain product requirements still
 to implement.
 

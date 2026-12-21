@@ -39,8 +39,9 @@ The 1.0 scope also includes the privacy and preservation features people expect 
 Telegram client:
 
 - **Ghost Mode** - control read receipts, online status, typing indicators, upload progress,
-  story views and "send without sound". Per-account read-receipt refusal and silent sending
-  are implemented; the other switches and upload-progress hiding are planned.
+  story views and "send without sound". Per-account read-receipt refusal, silent sending and
+  hidden upload-progress values are implemented; online/typing/story updates are not sent by
+  MORSE yet, and the remaining switches are planned.
 - **Anti-recall** — keep locally deleted messages, deleted chats, disappearing media and bot
   messages.
 - **Edit history** — preserve every version of an edited message.

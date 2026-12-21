@@ -103,7 +103,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Ghost Mode send without sound: sent messages and topic replies use Telegram's silent flag.
 - [x] Online status, typing indicators and story views are never sent by MORSE in this build;
       any future feature adding them must check Ghost Mode first.
-- [ ] Ghost Mode upload progress hiding.
+- [x] Ghost Mode hides upload progress values; the upload control only reports that sending
+      is in progress and withholds percentages.
 - [ ] Anti-recall: deleted messages, deleted chats, disappearing media and bot messages.
 - [ ] Edit history and archive retention.
 - [ ] Per-chat overrides and clear warnings about what Telegram still sees.

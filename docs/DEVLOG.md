@@ -249,3 +249,5 @@ the commit history and tests carry the details.
   typing and story-view updates are not sent by this build at all.
 - Added store, Telegram request, handler, mark-read and chat-service tests; documented the
   subset and remaining privacy work in BACKLOG, ARCHITECTURE, README and PHASE5.
+- Ghost Mode now also hides upload progress values in the workspace upload control while keeping
+  the status and Cancel reachable.

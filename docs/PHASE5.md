@@ -1,7 +1,8 @@
 # Phase 5 — privacy and preservation status
 
-Last checked: 2026-12-22. Ghost Mode read-receipt suppression and silent sending are
-implemented as a per-account preference. Anti-recall and edit history remain open.
+Last checked: 2026-12-22. Ghost Mode read-receipt suppression, silent sending and hidden
+upload-progress values are implemented as a per-account preference. Anti-recall and edit
+history remain open.
 
 ## Implemented
 
@@ -15,6 +16,8 @@ implemented as a per-account preference. Anti-recall and edit history remain ope
   `messages.sendMessage` request.
 - With Ghost Mode on, **Mark chat as read** is refused with HTTP 409 and an explanation from
   the local server; no read-history request is sent and the chat tool announces the refusal.
+- With Ghost Mode on, the chat upload control hides the progress bar and percentages and only
+  announces that the document is uploading or being sent; the Cancel control remains available.
 - MORSE never sends online-status, typing or story-view updates in this build, so there is
   nothing to hide there yet; a future feature adding them must check Ghost Mode first.
 - Tests cover store round-trip/isolation/validation, silent send request mapping and replies,
@@ -22,7 +25,6 @@ implemented as a per-account preference. Anti-recall and edit history remain ope
 
 ## Remaining
 
-- Hide upload progress in Ghost Mode.
 - Anti-recall: deleted messages, deleted chats, disappearing media and bot messages.
 - Edit history and archive retention policies.
 - Per-chat overrides and clear warnings about what Telegram still sees.
