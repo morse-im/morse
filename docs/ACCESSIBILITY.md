@@ -123,7 +123,9 @@ Automated checks (current):
 - `scripts/chat-smoke/accessibility.py` runs keyboard-only smoke checks and optional axe-core
   (set `AXE_CORE` to a local `axe.min.js`) across desktop and narrow list/conversation states;
 - `scripts/chat-smoke/smoke.py`, `actions.py`, `drafts.py`, `shortcuts.py`, `accounts.py`,
-  `playback.py` and `voice.py` exercise flows in Edge/Chromium;
+  `playback.py` and `voice.py` exercise flows in Edge/Chromium; `actions.py` also audits the
+  edit dialog, edit-history list and preserved deleted message with axe-core when `AXE_CORE`
+  is set;
 - HTML validation and heading-order checks for all other screens remain planned;
 - no accessibility regressions in component tests.
 

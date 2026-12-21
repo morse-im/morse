@@ -285,3 +285,5 @@ the commit history and tests carry the details.
 - Incoming live-stream text messages are read aloud through Prism when auto-read is on for
   the account and the chat is not paused; outgoing, deleted, blank or muted messages are
   skipped. Added store, handler and adapter tests; documented limits.
+- The message-action browser scenario now runs axe-core audits on the edit dialog, edit history
+  list and preserved deleted message; all passed with AXE_CORE set.

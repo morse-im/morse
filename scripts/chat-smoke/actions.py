@@ -7,6 +7,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from accessibility import audit
+
 ROOT = Path(__file__).resolve().parents[2]
 ROWS = "#chat-messages li[data-id]"
 
@@ -15,6 +17,7 @@ def smoke(page, base):
     page.set_default_timeout(4000)
     page.goto(base + '/chats', wait_until='domcontentloaded', timeout=30000)
     documents = []
+    issues = []
     page.on('framenavigated', lambda frame: documents.append(frame.url))
     page.get_by_role('link', name='Team', exact=True).press('Enter')
     editor = page.locator('#message-text')
@@ -31,6 +34,7 @@ def smoke(page, base):
         dialog.get_by_role('button', name=action, exact=True).press('Enter')
 
     choose('Edit')
+    issues.extend(audit(page, 'edit dialog'))
     field = dialog.get_by_label('Message text')
     expect(field).to_be_focused()
     expect(field).to_have_value('Original')
@@ -50,6 +54,7 @@ def smoke(page, base):
     expect(dialog.locator('#edit-list li')).to_have_count(1)
     expect(dialog.locator('#edit-list')).to_contain_text('Original')
     expect(dialog.get_by_role('status')).to_contain_text('1 earlier version loaded.')
+    issues.extend(audit(page, 'edit history dialog'))
     page.keyboard.press('Escape')
     expect(row).to_be_focused()
     choose('React')
@@ -77,6 +82,7 @@ def smoke(page, base):
     expect(row).to_contain_text('Revised')
     expect(row).to_be_focused()
     expect(editor).to_have_value('Keep this draft')
+    issues.extend(audit(page, 'preserved deleted message'))
     expect(row.get_by_role('button', name=re.compile('Actions for message'))).to_have_count(0)
     incoming = page.locator(ROWS).filter(has_text='Team message 123')
     incoming.get_by_role('button', name='Actions for message 123').click()
@@ -85,6 +91,8 @@ def smoke(page, base):
     page.get_by_role('link', name='Other', exact=True).press('Enter')
     expect(row).to_contain_text('Revised')
     assert not documents, documents
+    if issues:
+        raise SystemExit("\n".join(issues))
 
 
 def main():
