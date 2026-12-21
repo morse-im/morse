@@ -11,9 +11,10 @@ constraints change.
   downloads, voice notes and Prism read-aloud exist. Phase 0 is not signed off. The exact
   blockers are in `docs/PHASE0.md`.
 - Per-account Ghost Mode covers read-receipt refusal, silent sends and hidden upload progress.
-  Deleted messages are preserved locally under anti-recall. Notifications, bot keyboards/Mini
-  Apps, Business features, the rest of Ghost Mode, deleted-chat/media anti-recall, edit
-  history, packaging and mobile are not implemented yet.
+  Deleted messages are preserved locally under anti-recall, and earlier text versions are
+  recorded and listed as edit history. Notifications, bot keyboards/Mini Apps, Business
+  features, the rest of Ghost Mode, deleted-chat/media anti-recall, retention policies,
+  packaging and mobile are not implemented yet.
 - Read `README.md`, `docs/PHASE0.md`, `docs/PLAN.md`, `docs/BACKLOG.md`, `docs/ARCHITECTURE.md`,
   `docs/ACCESSIBILITY.md`, `docs/CI.md`, `docs/MANUAL-TESTS.md`, `docs/PRISM.md`,
   `docs/DEVLOG.md` and `NOTICE.md` before large changes.

@@ -1,8 +1,9 @@
 # Phase 5 — privacy and preservation status
 
 Last checked: 2026-12-22. Ghost Mode read-receipt suppression, silent sending, hidden
-upload-progress values and anti-recall preservation of deleted messages are implemented.
-Deleted chats, disappearing media, bot messages and edit history remain open.
+upload-progress values, anti-recall preservation of deleted messages and edit history are
+implemented. Deleted chats, disappearing media, bot messages and retention policies remain
+open.
 
 ## Implemented
 
@@ -27,13 +28,20 @@ Deleted chats, disappearing media, bot messages and edit history remain open.
   fallback. The workspace renders a note "Deleted message preserved locally", keeps the
   original text, and hides reply, action, download and audio controls. Deleting in the browser
   transforms the row in place and keeps keyboard focus.
+- Store migration 8 adds `message_edits`. Updating cached text through history refresh or
+  `EditArchivedMessage` records the previous text encrypted when it changes; `MessageEdits`
+  returns revisions oldest first with validation.
+- `GET /chats/edits` serves archived revisions for the active account and peer as JSON.
+  The message-actions dialog offers **Show edit history**, listing earlier versions with
+  an accessible ordered list and status message, or explaining that none are saved.
 - Tests cover store round-trip/isolation/ordering/limits, archive migration version, service
-  merge boundaries, handler markup, and the Edge message-action fixture.
+  merge boundaries, handler markup, handler validation, and the Edge message-action fixture
+  including edit history.
 
 ## Remaining
 
 - Anti-recall: deleted chats, disappearing media and bot messages.
-- Edit history and archive retention policies.
+- Archive retention policies and limits.
 - Per-chat overrides and clear warnings about what Telegram still sees.
 - Remaining mode tests and the privacy review.
 - Live Telegram verification of silent delivery and read-receipt refusal remains manual and

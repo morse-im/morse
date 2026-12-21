@@ -139,7 +139,7 @@ The login flow supports phone number, login code and 2FA password entirely from 
 login, if added, is an additional option and never the only path.
 
 **Current:** one encrypted `data/morse.db` holds `settings`, `sessions`, `accounts`,
-`archived_chats`, `archived_messages`, `drafts` and `deleted_messages` tables. `accounts` stores the local registry
+`archived_chats`, `archived_messages`, `drafts`, `deleted_messages` and `message_edits` tables. `accounts` stores the local registry
 (user ID, display name, username, timestamps); sessions are keyed by validated account IDs.
 The desktop service opens one shared archive. A lazy pool keeps one gotd connection per active
 account. Each subscriber receives a bounded queue. Overflow disconnects the slow subscriber so
@@ -170,11 +170,13 @@ directories do not.
 Archived dialogs and text messages, drafts and peer mappings are stored today. Removing a
 cached message copies it to `deleted_messages` before active history forgets it; history reads
 merge those preserved copies back as read-only rows marked "Deleted message preserved
-locally". Per-account Ghost Mode refuses read receipts, sets Telegram's silent flag for sent
-messages and topic replies, and hides upload progress values in the upload control; MORSE
-does not send online, typing or story-view updates. Retention controls, media auto-download,
-deleted-chat/media/bot-message anti-recall and edit history remain product requirements still
-to implement.
+locally". When a cached message changes text through refresh or a local edit, the previous text
+is recorded in `message_edits` and served by `/chats/edits` to the message-actions dialog.
+Per-account Ghost Mode refuses read receipts, sets Telegram's silent flag for sent messages
+and topic replies, and hides upload progress values in the upload control; MORSE does not
+send online, typing or story-view updates. Retention controls, media auto-download,
+deleted-chat/media/bot-message anti-recall and archive retention policies remain product
+requirements still to implement.
 
 The encryption VFS provides confidentiality at rest, not authenticated encryption. Integrity
 relies on SQLite and the operating system's disk integrity. Before 1.0, credentials and session

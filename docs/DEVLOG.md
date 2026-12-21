@@ -261,3 +261,12 @@ the commit history and tests carry the details.
   message-action dialog transforms a deleted row in place and keeps focus.
 - Added store, service merge and handler tests; updated the Edge action scenario, BACKLOG,
   PHASE5, ARCHITECTURE, README and AGENTS.
+
+## 2026-12-22 — Record and show message edit history
+
+- Store migration 8 adds encrypted `message_edits`; refresh updates and local edits append
+  the previous text when it changes, and `MessageEdits` returns revisions oldest first.
+- `GET /chats/edits` serves revisions; the message-actions dialog shows them in an ordered
+  list with accessible version labels and status, or explains there are none.
+- Added store, handler and Edge fixture coverage; updated BACKLOG, PHASE5, ARCHITECTURE,
+  README and AGENTS.

@@ -21,8 +21,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   selection, auto-read rules and CPU measurements remain open.
 - Phase 5 includes encrypted dialog and text archives with offline fallback, per-account Ghost
   Mode for read-receipt refusal, silent sends and hidden upload progress, and anti-recall
-  preservation of deleted messages. Edit history, deleted chats/media/bot-message retention,
-  overrides and the privacy review remain open.
+  preservation of deleted messages and edit history. Deleted chats/media/bot-message retention,
+  retention policies, overrides and the privacy review remain open.
 - Phase 6 includes bot command insertion. Phase 7 has not started. Phases 8–9 are deferred.
 
 ## Phase 0 — feasibility blockers
@@ -109,7 +109,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Anti-recall: deleted messages move into an encrypted archive and appear in history as
       "Deleted message preserved locally" with the original text and no reply/action controls.
 - [ ] Deleted chats, disappearing media and bot messages.
-- [ ] Edit history and archive retention.
+- [x] Edit history: previous text versions are recorded encrypted on edits and shown in the
+      message-actions dialog from archived revisions.
+- [ ] Archive retention policies and limits.
 - [ ] Per-chat overrides and clear warnings about what Telegram still sees.
 - [x] Store, request-mapping, handler and adapter tests for the Ghost Mode subset.
 - [ ] Remaining mode tests and the privacy review.

@@ -45,7 +45,9 @@ Telegram client:
 - **Anti-recall** - keep locally deleted messages, deleted chats, disappearing media and bot
   messages. Deleted messages are preserved in the encrypted archive and shown with a local
   marker; the remaining retention features are planned.
-- **Edit history** — preserve every version of an edited message.
+- **Edit history** — preserve every version of an edited message. Earlier versions are recorded
+  in the encrypted archive and listed in the message-actions dialog; retention policies are
+  planned.
 - **Local archive** — text and metadata kept indefinitely; media cached on demand.
 - **Notification center** — native notifications, per-chat rules, Telegram sounds, grouping and
   optional Prism read-aloud.
