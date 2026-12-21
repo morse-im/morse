@@ -207,7 +207,9 @@ The chat controls cover manual reading, stopping, and backend-advertised pause/r
 volume and voice settings (`GET /chats/read-aloud` reports capabilities; unsupported controls
 are hidden). Speech queue management and automatic reading rules remain planned. Voice notes
 are recorded through the browser microphone, encoded to Ogg/Opus by the local server and played
-back through authenticated download URLs.
+back through authenticated download URLs. The voice-note controls list audio input devices with
+a labelled selector, remember the chosen device in browser storage, apply it as a getUserMedia
+device constraint and explain when a saved device is unavailable.
 
 ## Accessibility architecture
 

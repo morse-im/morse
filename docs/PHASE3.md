@@ -51,7 +51,9 @@ Expand **Chat tools** in the conversation header to access these controls.
 - Choose a **Document** and select **Send document**. The UI shows progress and offers
   **Cancel upload**. Check the chat before retrying if delivery is uncertain.
 - **Record voice note** captures up to one minute from the microphone, shows a preview and
-  sends the Ogg/Opus voice note. Permission and device errors are announced in the chat tools.
+  sends the Ogg/Opus voice note. A labelled **Microphone** selector lists audio inputs, remembers
+  the chosen device and applies it to capture. Permission and device errors are announced in the
+  chat tools.
   Voice messages in history and live updates play through a local authenticated audio URL.
   Received documents expose a **Download** control.
 

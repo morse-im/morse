@@ -270,3 +270,10 @@ the commit history and tests carry the details.
   list with accessible version labels and status, or explains there are none.
 - Added store, handler and Edge fixture coverage; updated BACKLOG, PHASE5, ARCHITECTURE,
   README and AGENTS.
+
+## 2026-12-22 — Microphone device selection for voice notes
+
+- The voice-note controls now enumerate audio inputs, offer a labelled Microphone selector,
+  remember the selected device and apply it as a getUserMedia deviceId constraint; unavailable
+  saved devices produce an explicit announced error.
+- Updated BACKLOG, ARCHITECTURE, PHASE3 and the Edge voice-note fixture to check the selector.
