@@ -1,7 +1,8 @@
 # Phase 3 — chats, history and sending
 
-Status: partial. The local workspace, message actions, search, drafts and media paths exist.
-Live Telegram verification, folders and forum topic navigation remain open.
+Status: partial. The local workspace, message actions, search, drafts, media and forum topic
+browsing/sending exist. Live Telegram verification, folders, topic-scoped live updates and
+search, and non-forum reply threads remain open.
 
 ## Continuous conversations
 
@@ -59,6 +60,21 @@ Expand **Chat tools** in the conversation header to access these controls.
   Voice messages in history and live updates play through a local authenticated audio URL.
   Received documents expose a **Download** control.
 
+## Forum topics
+
+When the chat service implements topics, the conversation header offers **Forum topics**.
+`/chats?peer=<peer>&topics=1` lists topics with titles, unread badge text, pinned and closed
+labels, and accessible links to each topic. Errors and unavailable topic services are shown
+as alerts; `Back to messages` returns to the conversation.
+
+`/chats?peer=<peer>&topic=<id>` shows **Topic: title** (read from the topic list when
+available, otherwise `Topic #id`), loads history through `TopicHistory`, preserves the topic
+in Older/Back links and reply links, and includes the hidden topic in the send form. New
+top-level topic messages use `SendTopic`; replies to a message use `Reply`. Redirects keep
+the topic. The peer-wide live stream is omitted in a topic view so messages from other topics
+are not mixed in; topic-scoped live updates and search remain open. Invalid topic IDs return
+400; an unsupported service returns 503 for topic sends and an announced error for views.
+
 ## Implemented
 
 - `internal/telegram/messaging.go`: `SendText` and `History`; peer references include `me`
@@ -70,16 +86,17 @@ Expand **Chat tools** in the conversation header to access these controls.
 - `internal/telegram/search.go`, `actions.go`, `dialog_options.go`, `markread.go`,
   `botcommands.go`, `download.go`, `upload.go`, `voicenote.go`, `topics.go`,
   `authors.go` and `media_info.go` back search, edit/delete/forward/react, pin/mute,
-  mark-read, bot commands, media transfers and author labels. Forum topic functions exist in
-  the backend; no topic UI is wired yet.
+  mark-read, bot commands, media transfers, author labels and forum topics.
 - `internal/ui` exposes `/chats`, `/chats/dialogs`, `/chats/conversation`, `/chats/send`,
   `/chats/events`, `/chats/draft`, `/chats/search`, `/chats/action`, `/chats/options`,
   `/chats/mark-read`, `/chats/bot-commands`, `/chats/download`, `/chats/upload/{id}`,
-  `/chats/voice`, `/chats/audio` and `/chats/read-aloud`. State-changing requests use the
-  session token and CSRF checks; account selection comes from the account cookie.
+  `/chats/voice`, `/chats/audio`, `/chats/edits`, `/chats/auto-read` and
+  `/chats/read-aloud`; forum topics use `/chats?peer=...&topics=1` and
+  `/chats?peer=...&topic=<id>`. State-changing requests use the session token and CSRF
+  checks; account selection comes from the account cookie.
 - Successful dialog and message pages are written to encrypted `archived_chats` and
-  `archived_messages` tables; drafts live in encrypted `drafts` (schema version 6); a Telegram
-  failure returns locally archived history where available.
+  `archived_messages` tables; schema version 8 adds encrypted `drafts`, `deleted_messages`
+  and `message_edits`; a Telegram failure returns locally archived history where available.
 - `cmd/morse send -peer <peer> -text-file <file>` and
   `cmd/morse history -peer <peer> -limit <n>` share the same peer rules.
 - Browser scenarios cover `smoke.py` (workspace, gap recovery, search), `accessibility.py`
@@ -90,7 +107,8 @@ Expand **Chat tools** in the conversation header to access these controls.
 
 - Durable synchronization after prolonged disconnections, update-gap recovery
   (`UpdatesTooLong`) and live edited/deleted message events.
-- Chat folders, live unread counts, thread and forum topic navigation in the UI.
+- Chat folders, live unread counts, topic-scoped live updates/search and non-forum reply
+  threads.
 - Video notes, media cache limits, offline media and full attachment serving.
 - Author names on live updates and position restoration without history overlap.
 - Accessible names, roles, announcements and screen-reader notes for every new action.
@@ -99,5 +117,7 @@ Expand **Chat tools** in the conversation header to access these controls.
 ## Evidence
 
 - `go test ./...` and `go vet ./...` pass locally; fixture scenarios drive Edge with
-  synthetic data. Screen-reader speech (NVDA/Narrator) and live Telegram behavior remain manual
-  checks; do not mark Phase 3 complete until the proof in [BACKLOG.md](BACKLOG.md) is recorded.
+  synthetic data. `internal/ui/topics_test.go` covers topic browsing, topic history and
+  paging, topic sends/replies, redirects, validation, errors and unavailable services.
+  Screen-reader speech (NVDA/Narrator) and live Telegram behavior remain manual checks; do not
+  mark Phase 3 complete until the proof in [BACKLOG.md](BACKLOG.md) is recorded.

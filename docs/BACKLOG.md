@@ -14,7 +14,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   two-account handler isolation tests exist; other per-account preferences and live two-account
   proof remain open.
 - Phase 3 includes continuous history, incoming updates, in-chat search, message actions,
-  encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
+  encrypted local drafts, uploads/downloads, voice notes, and forum topic browsing, paged
+  topic history and topic sends/replies. Topic-scoped search/live updates, folders, durable
   gap recovery and live Telegram verification remain open.
 - Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
   controls, recorded voice notes and Ogg/Opus playback, microphone device selection,
@@ -66,7 +67,7 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Continuous history, anchored scrolling and keyboard replies.
 - [x] Save draft text and reply targets locally by account and chat across reloads.
 - [x] Local day headings, continuous dialog loading and browser focus on new messages.
-- [ ] Thread and topic context.
+- [ ] Non-forum reply threads, topic-scoped search and topic-filtered live updates.
 - [x] Send text and reply to a message.
 - [x] Message action dialog for forwarding, editing, deleting and reacting.
 - [x] In-chat Telegram search with paginated results and a jump to the selected message.
@@ -74,7 +75,8 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Document upload/download controls, progress and cancellation.
 - [x] Voice note recording, playback and upload through the pure-Go Opus path.
 - [ ] Video notes and full attachment serving.
-- [ ] Forum and topic navigation (the backend exposes topics).
+- [x] Forum topic browsing, paged topic history and topic sends/replies (live Telegram
+      verification remains user-dependent).
 - [x] Receive/update loop, reconnect, gap recovery and duplicate suppression.
 - [ ] Durable synchronization after prolonged disconnections, update-gap recovery and live
       edited/deleted message events.

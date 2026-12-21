@@ -20,8 +20,9 @@ Accessibility is not a feature added at the end. It is the acceptance criterion 
 > header to mark a chat as read, change pin or mute settings, use Prism, insert bot commands
 > where available or record and send a voice note. On the Accounts page you can sign out on
 > Telegram, enable a per-account Ghost Mode that refuses read receipts and sends silently, and
-> opt into Prism auto-read of incoming live messages with a per-chat pause. Browser fixtures
-> pass locally; live Telegram verification and a manual NVDA/Narrator pass are still pending.
+> opt into Prism auto-read of incoming live messages with a per-chat pause. Forum topics are
+> browsable with paged topic history and topic sending. Browser fixtures pass locally; live
+> Telegram verification and a manual NVDA/Narrator pass are still pending.
 
 ## What MORSE aims to be
 

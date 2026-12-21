@@ -56,6 +56,11 @@ The interface is server-rendered HTML.
   **Search chat** and a **Chat tools** disclosure for marking the chat as read, pin and mute
   options, Prism, bot commands where available and document upload. Message rows open an
   action dialog for edits, forwards, reactions and deletion.
+- **Forum topics** appear through a **Forum topics** link when the chat service implements
+  `TopicService`. Browsing lists topics with unread, pinned and closed labels and links to
+  `topic=<id>`; a topic view pages through `TopicHistory`, keeps the topic in reply and paging
+  links, and sends new top-level messages with `SendTopic` (replies use `Reply`). The
+  peer-wide live stream is omitted in topic views until topic filtering exists.
 - **Search** uses Telegram for the selected account and peer. The browser pages through results
   and uses message IDs to locate matches in history. The chat title filter runs locally.
 - **SSE** streams new messages and status changes from the local server to the page.

@@ -8,8 +8,8 @@ constraints change.
 
 - Pre-alpha. Prism, encrypted SQLite and Opus/Ogg spikes pass; Wails, gotd login/chats,
   live updates, continuous chat workspace, message actions, search, drafts, uploads,
-  downloads, voice notes and Prism read-aloud exist. Phase 0 is not signed off. The exact
-  blockers are in `docs/PHASE0.md`.
+  downloads, voice notes, forum topics and Prism read-aloud exist. Phase 0 is not signed off.
+  The exact blockers are in `docs/PHASE0.md`.
 - Per-account Ghost Mode covers read-receipt refusal, silent sends and hidden upload progress.
   Per-account speech settings cover Prism auto-read in open live streams with per-chat pause.
   Deleted messages are preserved locally under anti-recall, and earlier text versions are

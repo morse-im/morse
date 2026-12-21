@@ -301,3 +301,12 @@ the commit history and tests carry the details.
   version comment, corrected dependency review to the existing v5.0.1 tag and pinned
   GoReleaser to v2.20.6.
 - Added pinning policy to docs/CI.md, ARCHITECTURE, BACKLOG and AGENTS.
+
+## 2026-12-22 — Forum topic browsing, paged topic history and topic sending
+
+- Added an optional TopicService UI boundary and desktop adapter mapping; conversation
+  headers link to a topic list, topic views page through TopicHistory, preserve the topic in
+  reply/paging links and redirects, and send new top-level messages via SendTopic with replies
+  via Reply. Topic views omit the peer-wide live stream until topic-filtered updates exist.
+- Added handler tests for navigation, paging, sends/replies, validation, errors and
+  unavailable services; updated BACKLOG, PHASE3, ARCHITECTURE, README and AGENTS.
