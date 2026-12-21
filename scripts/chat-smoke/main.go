@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/morse-im/morse/internal/ui"
+	"github.com/morse-im/morse/internal/voice"
 )
 
 const team = "@team"
@@ -20,9 +22,28 @@ const team = "@team"
 func pinned() ui.Chat { return ui.Chat{Peer: team, Title: "Team"} }
 
 type chats struct {
+	notes    map[string]map[int][]byte
+	drafts   map[[2]string]ui.Draft
 	mu       sync.Mutex
+	next     map[string]int
 	rows     map[string][]ui.Message
 	incoming chan ui.Message
+}
+
+func (c *chats) LoadDraft(_ context.Context, account, peer string) (ui.Draft, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.drafts[[2]string{account, peer}], nil
+}
+
+func (c *chats) SaveDraft(_ context.Context, account, peer string, d ui.Draft) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.drafts == nil {
+		c.drafts = make(map[[2]string]ui.Draft)
+	}
+	c.drafts[[2]string{account, peer}] = d
+	return nil
 }
 
 func (c *chats) Dialogs(context.Context, string) ([]ui.Chat, error) {
@@ -54,9 +75,9 @@ func (c *chats) HistoryBefore(_ context.Context, _, peer string, limit, beforeID
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	rows := c.rows[peer]
-	// IDs start at one and are contiguous. The cursor is exclusive.
 	if beforeID > 0 {
-		rows = rows[:min(len(rows), beforeID-1)]
+		i, _ := slices.BinarySearchFunc(rows, beforeID, func(row ui.Message, id int) int { return cmp.Compare(row.ID, id) })
+		rows = rows[:i]
 	}
 	return slices.Clone(rows[max(0, len(rows)-limit):]), nil
 }
@@ -80,16 +101,50 @@ func (c *chats) Watch(ctx context.Context, _, peer string, deliver func(context.
 		case <-ctx.Done():
 			return nil
 		case row := <-c.incoming:
+			if row.ID == 0 {
+				return nil
+			}
 			deliver(ctx, row)
 			deliver(ctx, row) // Simulate replay after reconnect.
 		}
 	}
 }
 
+func (c *chats) SendVoiceNote(_ context.Context, _, peer string, note voice.Note) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.notes == nil {
+		c.notes = make(map[string]map[int][]byte)
+	}
+	if c.notes[peer] == nil {
+		c.notes[peer] = make(map[int][]byte)
+	}
+	c.next[peer]++
+	id := c.next[peer]
+	c.notes[peer][id] = note.Ogg
+	c.rows[peer] = append(c.rows[peer], ui.Message{ID: id, Out: true, Voice: true, Downloadable: true, Attachment: "Voice note"})
+	return nil
+}
+
+func (c *chats) Download(_ context.Context, _, peer string, id int, start func(string, int64) io.Writer) error {
+	c.mu.Lock()
+	data := c.notes[peer][id]
+	c.mu.Unlock()
+	if len(data) == 0 {
+		return fmt.Errorf("unknown voice note %d", id)
+	}
+	_, err := start("note.ogg", int64(len(data))).Write(data)
+	return err
+}
+
 func (c *chats) add(peer, text string, outgoing bool) ui.Message {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	row := ui.Message{ID: len(c.rows[peer]) + 1, Text: text, Out: outgoing, Date: "12:00"}
+	if c.next == nil {
+		c.next = make(map[string]int)
+	}
+	c.next[peer]++
+	row := ui.Message{ID: c.next[peer], Text: text, Out: outgoing, Date: "12:00"}
 	c.rows[peer] = append(c.rows[peer], row)
 	return row
 }
@@ -113,6 +168,17 @@ func main() {
 	}
 	service.add("@other", "Other conversation", false)
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /fixture/gap", func(w http.ResponseWriter, r *http.Request) {
+		for range 113 {
+			service.add(team, "While offline", false)
+		}
+		select {
+		case service.incoming <- ui.Message{}:
+			w.WriteHeader(http.StatusNoContent)
+		case <-r.Context().Done():
+			return
+		}
+	})
 	mux.HandleFunc("POST /fixture/incoming", service.inject)
 	mux.Handle("/", ui.NewWithConfig(ui.Config{
 		Accounts: []ui.Account{{ID: "smoke", DisplayName: "Smoke"}}, Chats: service,

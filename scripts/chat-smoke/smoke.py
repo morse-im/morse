@@ -137,6 +137,36 @@ def smoke(page, base):
     expect(editor).to_have_value("Unsent during incoming events")
     expect(editor).to_be_focused()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    response = page.request.post(base + "/fixture/gap", timeout=5000)
+    assert response.ok
+    expect(page.locator(ROWS).last).to_have_attribute("data-id", "239", timeout=12000)
+    check_rows(page, 77, 239)
+    expect(page.get_by_role("log")).to_be_empty()
+    expect(page.locator("#chat-status")).to_contain_text("113 incoming messages recovered")
+    expect(editor).to_be_focused()
+    expect(editor).to_have_value("Unsent during incoming events")
+    # Interrupt the second history batch, then receive a live row before another outage.
+    page.route("**/chats/conversation?*before=*", lambda route: route.abort(), times=1)
+    assert page.request.post(base + "/fixture/gap").ok
+    expect(page.locator("#chat-status")).to_contain_text("Could not refresh", timeout=12000)
+    assert page.request.post(base + "/fixture/incoming").ok
+    expect(page.locator(ROWS).last).to_have_attribute("data-id", "353")
+    assert page.request.post(base + "/fixture/gap").ok
+    expect(page.locator(ROWS).last).to_have_attribute("data-id", "466", timeout=12000)
+    check_rows(page, 77, 466)
+    expect(editor).to_be_focused()
+    expect(editor).to_have_value("Unsent during incoming events")
+    page.get_by_role("button", name="Search chat").click()
+    query = page.locator("#search-text")
+    query.fill("Team message 7")
+    query.press("Enter")
+    results = page.locator('#conversation dialog ol button')
+    expect(results.first).to_be_focused()
+    page.keyboard.press("End")
+    expect(results.last).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator(f'{ROWS}[data-id="7"]')).to_be_focused()
+    expect(editor).to_have_value("Unsent during incoming events")
     assert not documents, documents
 
 

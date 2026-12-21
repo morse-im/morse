@@ -28,6 +28,7 @@ def navigate(page):
     for selector in (
         ".skip-link",
         '#dialogs a[href="/accounts"]',
+        '#dialogs button[aria-haspopup="dialog"]',
         "#enter-send",
         "#filter",
     ):
