@@ -63,7 +63,7 @@ bash scripts/check.sh
 bash scripts/check-race.sh
 ```
 
-Prerequisites: Go 1.27.4, `golangci-lint` v2.15.0, Node.js/`npx` for markdownlint, and bash.
+Prerequisites: Go 1.27.5, `golangci-lint` v2.16.0, Node.js/`npx` for markdownlint, and bash.
 The Lint job verifies `internal/speech/binaries/SHA256SUMS` and `web/static/SHA256SUMS`
 independently, and the Release workflow verifies them before building. The Release workflow also
 runs tests, vet and golangci-lint before GoReleaser, so a tag cannot publish an untested commit.
