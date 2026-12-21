@@ -207,8 +207,10 @@ The chat controls cover manual reading, stopping, and backend-advertised pause/r
 volume and voice settings (`GET /chats/read-aloud` reports capabilities; unsupported controls
 are hidden). Per-account auto-read preferences live under `speech:<accountID>` in encrypted
 settings and include muted peers; new incoming text in an open live stream is spoken through
-Prism unless the account disabled auto-read or the chat is paused. Speech queue management,
-always-on background auto-read and richer rules remain planned. Voice notes
+Prism unless the account disabled auto-read or the chat is paused. The message-actions dialog
+also sends the selected and following non-deleted loaded messages to Prism through **Read aloud
+from here**. Speech queue management, always-on background auto-read and richer keyword rules
+remain planned. Voice notes
 are recorded through the browser microphone, encoded to Ogg/Opus by the local server and played
 back through authenticated download URLs. The voice-note controls list audio input devices with
 a labelled selector, remember the chosen device in browser storage, apply it as a getUserMedia

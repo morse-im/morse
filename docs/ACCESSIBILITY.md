@@ -66,8 +66,9 @@ This is the target contract for the UI. Read-aloud is available through `morse s
 the chat controls (Alt+R / Alt+Shift+R and **Chat tools**) in both shells. Pause/resume, rate,
 volume and voice settings are shown only when the active backend advertises them; when a
 screen reader owns those settings the chat says so. Per-account auto-read of incoming live
-messages can be paused or resumed per chat from Chat tools. Queue and richer automatic rules
-remain planned.
+messages can be paused or resumed per chat from Chat tools. The message-actions dialog offers
+**Read aloud from here**, which announces that reading started through the chat status. Queue
+and richer automatic rules remain planned.
 
 - Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
 - Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.

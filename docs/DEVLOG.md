@@ -287,3 +287,10 @@ the commit history and tests carry the details.
   skipped. Added store, handler and adapter tests; documented limits.
 - The message-action browser scenario now runs axe-core audits on the edit dialog, edit history
   list and preserved deleted message; all passed with AXE_CORE set.
+
+## 2026-12-22 — Read aloud from here in the message-actions dialog
+
+- Added a Read aloud from here button that joins the selected message and following non-deleted
+  loaded messages and sends them through the existing Prism read endpoint, announcing start in
+  the chat status. Extended the fixture with a no-op reader and the Edge action scenario with
+  axe-core audits; documented the phase limits.

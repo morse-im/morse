@@ -36,7 +36,9 @@ message and Escape to close search. The recent chat filter only matches chat tit
 On a message, choose **Actions** or press Shift+F10 or the context menu key. The dialog offers
 edit, forward, react and delete. Check the destination before forwarding and review
 **Delete for everyone** before confirming deletion. Telegram permissions apply. Reactions are
-shown on the message row when available.
+shown on the message row when available. The dialog also exposes **Show edit history** for
+archived versions and **Read aloud from here** to send the selected and following loaded
+messages to Prism.
 
 ## Chat tools
 

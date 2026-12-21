@@ -42,8 +42,10 @@ Prism's screen-reader output path and the screen reader's braille settings, not 
 Accounts can enable **Read incoming messages aloud with Prism** per account. While a conversation
 live stream is open, new incoming text messages are read through Prism unless that chat is
 paused with **Pause auto-read in this chat** in Chat tools; the same control resumes it. The
-preference is stored encrypted in the account's settings. Always-on background auto-read,
-advanced per-chat rules and "read from here" remain planned.
+preference is stored encrypted in the account's settings. In the message-actions dialog,
+**Read aloud from here** sends the selected message and following non-deleted loaded messages to
+Prism in one request; the chat status announces that reading started. Always-on background
+auto-read and advanced per-chat keyword rules remain planned.
 
 Each read interrupts the previous utterance. Prism-side queue management remains planned. The
 `morse speech` command is also available for reading text from the command line and accepts

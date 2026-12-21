@@ -17,10 +17,10 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
   encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
   gap recovery and live Telegram verification remain open.
 - Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
-  controls, recorded voice notes and Ogg/Opus playback, microphone device selection, and
-  per-account auto-read of incoming live messages with a per-chat pause/resume override.
-  Prism queue management, advanced auto-read/per-chat rules, "read from here", always-on
-  background auto-read and CPU measurements remain open.
+  controls, recorded voice notes and Ogg/Opus playback, microphone device selection,
+  per-account auto-read of incoming live messages with per-chat pause/resume, and Read aloud
+  from here in the message-actions dialog. Prism queue management, advanced auto-read/per-chat
+  keyword rules, always-on background auto-read and CPU measurements remain open.
 - Phase 5 includes encrypted dialog and text archives with offline fallback, per-account Ghost
   Mode for read-receipt refusal, silent sends and hidden upload progress, and anti-recall
   preservation of deleted messages and edit history. Deleted chats/media/bot-message retention,
@@ -96,7 +96,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [ ] Prism speech queue and automatic queue management.
 - [x] Per-account Prism auto-read for incoming messages in open chat live streams, with a
       per-chat pause/resume override in Chat tools.
-- [ ] Advanced auto-read rules, per-chat keyword rules and "read from here".
+- [x] Read aloud from here in the message-actions dialog sends the selected and following
+      loaded non-deleted messages to Prism.
+- [ ] Advanced auto-read rules and per-chat keyword rules.
 - [ ] Always-on auto-read for chats without an open live stream.
 - [x] Microphone permission/error states.
 - [x] Microphone device selection in the voice-note controls, remembered per browser.
