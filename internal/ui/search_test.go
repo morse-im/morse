@@ -12,7 +12,7 @@ import (
 type searchableChats struct{ ChatService }
 
 func (searchableChats) Search(_ context.Context, account, peer, q string, limit, before int) ([]Message, error) {
-	if account != "a" || peer != "@team" || q != "needle" {
+	if account != "a" || peer != testPeer || q != "needle" {
 		return nil, context.Canceled
 	}
 	var rows []Message

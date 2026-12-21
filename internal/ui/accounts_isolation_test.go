@@ -48,10 +48,15 @@ func accountRequest(handler http.Handler, method, path, account string, form url
 	return response
 }
 
+const (
+	aliceTeamTitle = "Alice team"
+	bobTeamTitle   = "Bob team"
+)
+
 func TestAccountIsolation(t *testing.T) {
 	chats := &accountScopedChats{dialogs: map[string][]Chat{
-		"a": {{Peer: "@team", Title: "Alice team"}},
-		"b": {{Peer: "@team", Title: "Bob team"}},
+		"a": {{Peer: testPeer, Title: aliceTeamTitle}},
+		"b": {{Peer: testPeer, Title: bobTeamTitle}},
 	}}
 	handler := NewWithConfig(Config{
 		Token:    testToken,
@@ -59,8 +64,8 @@ func TestAccountIsolation(t *testing.T) {
 		Chats:    chats,
 	})
 	for account, titles := range map[string][2]string{
-		"a": {"Alice team", "Bob team"},
-		"b": {"Bob team", "Alice team"},
+		"a": {aliceTeamTitle, bobTeamTitle},
+		"b": {bobTeamTitle, aliceTeamTitle},
 	} {
 		page := accountRequest(handler, http.MethodGet, "/chats", account, nil).Body.String()
 		if !strings.Contains(page, titles[0]) || strings.Contains(page, titles[1]) {
