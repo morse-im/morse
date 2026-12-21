@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+const (
+	editFirst  = "first"
+	editSecond = "second"
+	editThird  = "third"
+)
+
 func TestMessageEditHistory(t *testing.T) {
 	ctx := t.Context()
 	db, err := Open(ctx, Config{Path: filepath.Join(t.TempDir(), "edits.db"), Key: testKey(0x59)})
@@ -14,13 +20,13 @@ func TestMessageEditHistory(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 	date := time.Unix(1900, 0).UTC()
-	for _, text := range []string{"first", "first", "second"} {
+	for _, text := range []string{editFirst, editFirst, editSecond} {
 		err = db.SaveMessages(ctx, "a", "me", []MessageRecord{{ID: 7, Text: text, Date: date}})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, text := range []string{"third", "third"} {
+	for _, text := range []string{editThird, editThird} {
 		err = db.EditArchivedMessage(ctx, "a", "me", 7, text)
 		if err != nil {
 			t.Fatal(err)
@@ -34,8 +40,8 @@ func TestMessageEditHistory(t *testing.T) {
 	if err != nil || len(edits) != 2 {
 		t.Fatalf("edits = %+v, %v", edits, err)
 	}
-	if edits[0].Revision != 1 || edits[0].Text != "first" || edits[0].RecordedAt.IsZero() ||
-		edits[1].Revision != 2 || edits[1].Text != "second" {
+	if edits[0].Revision != 1 || edits[0].Text != editFirst || edits[0].RecordedAt.IsZero() ||
+		edits[1].Revision != 2 || edits[1].Text != editSecond {
 		t.Fatalf("edits = %+v", edits)
 	}
 	other, err := db.MessageEdits(ctx, "b", "me", 7, 10)
@@ -52,11 +58,11 @@ func TestMessageEditsRetentionAndValidation(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 	date := time.Unix(1900, 0).UTC()
-	err = db.SaveMessages(ctx, "a", "me", []MessageRecord{{ID: 7, Text: "first", Date: date}})
+	err = db.SaveMessages(ctx, "a", "me", []MessageRecord{{ID: 7, Text: editFirst, Date: date}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = db.EditArchivedMessage(ctx, "a", "me", 7, "second")
+	err = db.EditArchivedMessage(ctx, "a", "me", 7, editSecond)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +71,7 @@ func TestMessageEditsRetentionAndValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	retained, err := db.MessageEdits(ctx, "a", "me", 7, 1)
-	if err != nil || len(retained) != 1 || retained[0].Text != "first" {
+	if err != nil || len(retained) != 1 || retained[0].Text != editFirst {
 		t.Fatalf("retained edits = %+v, %v", retained, err)
 	}
 	for _, tc := range []struct {
