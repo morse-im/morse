@@ -10,6 +10,6 @@ while IFS= read -r package; do
   esac
   packages+=("$package")
 done < <(go list ./...)
-go test -race -count=1 -gcflags='modernc.org/...=-d=checkptr=0 github.com/kazzmir/opus-go/...=-d=checkptr=0' "${packages[@]}"
+go test -race -count=1 -gcflags='modernc.org/...=-d=checkptr=0' -gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0' "${packages[@]}"
 go test -race -count=1 -gcflags='modernc.org/...=-d=checkptr=0' ./internal/store
 go test -race -count=1 -gcflags='github.com/kazzmir/opus-go/...=-d=checkptr=0' ./internal/voice

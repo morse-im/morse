@@ -71,6 +71,7 @@ Lint and Test run in parallel, so this is not a CI build-order guarantee. Depend
 major updates.
 The canonical local commands are `bash scripts/check.sh` and `bash scripts/check-race.sh`.
 The race script uses cgo and the same checkptr exceptions as CI: modernc SQLite and the
-transpiled Opus codec. Both patterns are passed to the main application-package run because
-voice-note tests in `internal/ui` call the Opus encoder through `internal/voice`. It is not
+transpiled Opus codec. Both exceptions are passed as separate `-gcflags` flags to the main
+application-package run because voice-note tests in `internal/ui` call the Opus encoder through
+`internal/voice`. It is not
 `go test -race ./...`, because those exclusions matter.
