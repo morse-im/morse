@@ -63,8 +63,9 @@ The target is WCAG 2.2 AA as a floor, plus the practical behavior described belo
 ## Speech output
 
 This is the target contract for the UI. Read-aloud is available through `morse speech` and
-the chat controls (Alt+R / Alt+Shift+R and **Chat tools**) in both shells; queue and automatic
-rules remain planned.
+the chat controls (Alt+R / Alt+Shift+R and **Chat tools**) in both shells. Pause/resume, rate,
+volume and voice settings are shown only when the active backend advertises them; when a
+screen reader owns those settings the chat says so. Queue and automatic rules remain planned.
 
 - Read-aloud uses Prism, which routes speech to the user's active screen reader or system TTS.
 - Prism is the only speech backend. There is no Web Speech or browser-TTS fallback.

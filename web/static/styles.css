@@ -232,3 +232,6 @@ main:has(#workspace) { max-width: none; padding: 0; }
 #chat-tools-list, morse-read-aloud { display: grid; gap: .4rem; }
 #chat-tools:not([open]) #chat-tools-list { display: none; }
 #conversation dialog form { max-height: none; }
+morse-read-aloud .speech-settings { display: grid; gap: .4rem; }
+morse-read-aloud .speech-settings label { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
+morse-read-aloud .speech-settings input[type="range"] { flex: 1; }

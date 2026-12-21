@@ -15,6 +15,18 @@ func TestCStringCopiesUntilNUL(t *testing.T) {
 	}
 }
 
+func TestEngineCapabilityHelpers(t *testing.T) {
+	all := featurePause | featureResume | featureSetRate | featureGetRate | featureSetVolume | featureGetVolume | featureSetVoice | featureGetVoice
+	engine := &Engine{features: all}
+	if !engine.CanPause() || !engine.CanResume() || !engine.CanSetRate() || !engine.CanSetVolume() || !engine.CanSetVoice() {
+		t.Fatal("all advertised capabilities should be reported")
+	}
+	partial := &Engine{features: featureSetRate | featureGetVolume}
+	if partial.CanPause() || partial.CanResume() || partial.CanSetRate() || partial.CanSetVolume() || partial.CanSetVoice() {
+		t.Fatal("partial or missing capabilities should not be reported")
+	}
+}
+
 func TestNotImplementedError(t *testing.T) {
 	api := &api{}
 	err := api.err(prismErrorNotImplemented)

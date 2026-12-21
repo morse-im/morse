@@ -191,9 +191,11 @@ to the screen reader. MORSE reads the backend feature mask and hides or disables
 the backend does not implement. Screen-reader announcements use `prism_backend_output` (speech
 plus braille); standalone TTS backends use `prism_backend_speak`.
 
-The chat controls cover manual reading and stopping. Queue management and automatic reading
-rules remain planned. Voice notes are recorded through the browser microphone, encoded to
-Ogg/Opus by the local server and played back through authenticated download URLs.
+The chat controls cover manual reading, stopping, and backend-advertised pause/resume, rate,
+volume and voice settings (`GET /chats/read-aloud` reports capabilities; unsupported controls
+are hidden). Speech queue management and automatic reading rules remain planned. Voice notes
+are recorded through the browser microphone, encoded to Ogg/Opus by the local server and played
+back through authenticated download URLs.
 
 ## Accessibility architecture
 

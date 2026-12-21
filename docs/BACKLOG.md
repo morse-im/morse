@@ -14,8 +14,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - Phase 3 includes continuous history, incoming updates, in-chat search, message actions,
   encrypted local drafts, uploads/downloads and voice notes. Forum topic UI, folders, durable
   gap recovery and live Telegram verification remain open.
-- Phase 4 includes Prism read-aloud, recorded voice notes and Ogg/Opus playback. Prism queues,
-  device selection, auto-read rules and CPU measurements remain open.
+- Phase 4 includes Prism read-aloud with backend-gated pause/resume, rate, volume and voice
+  controls, recorded voice notes and Ogg/Opus playback. Prism queue management, device
+  selection, auto-read rules and CPU measurements remain open.
 - Phase 5 includes encrypted dialog and text archives with offline fallback. Ghost Mode,
   anti-recall semantics and media retention remain open.
 - Phase 6 includes bot command insertion. Phase 7 has not started. Phases 8–9 are deferred.
@@ -79,7 +80,9 @@ what must still be verified. It is deliberately blunt: a phase is not done becau
 - [x] Flush the Opus encoder lookahead on Ogg close and test the final input samples.
 - [ ] Sync the Wails window title on every page navigation, not only the demo.
 - [x] Read the focused message with Prism and stop speech from the conversation.
-- [ ] Prism queue, pause/resume, rate, volume, voice and braille settings.
+- [x] Prism pause/resume, rate, volume and voice controls, gated by backend capabilities;
+      braille output follows the screen reader.
+- [ ] Prism speech queue and automatic queue management.
 - [ ] Auto-read rules, per-chat overrides and “read from here”.
 - [x] Microphone permission/error states.
 - [ ] Microphone device selection.

@@ -38,7 +38,7 @@ func TestBotCommandsResponse(t *testing.T) {
 		if w.Code != tc.status || strings.Contains(w.Body.String(), "context canceled") {
 			t.Fatalf("%s: %d %s", tc.query, w.Code, w.Body)
 		}
-		if tc.status == http.StatusOK && (strings.TrimSpace(w.Body.String()) != tc.body || w.Header().Get("Cache-Control") != "no-store") {
+		if tc.status == http.StatusOK && (strings.TrimSpace(w.Body.String()) != tc.body || w.Header().Get("Cache-Control") != testNoStore) {
 			t.Fatalf("%s: %s", tc.query, w.Body)
 		}
 	}

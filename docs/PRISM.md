@@ -29,10 +29,19 @@ remains usable. There is no browser speech fallback.
 In the browser or Wails, press Alt+Up from the editor to focus the latest message. Move with
 Up and Down, then press Alt+R on a message to read its text. Alt+Shift+R stops speech from
 within the conversation. The conversation header also offers **Chat tools** with **Read focused
-message aloud** and **Stop speech**. The read button uses the last message focused in that chat.
+message aloud**, **Stop speech** and the backend controls. The read button uses the last message
+focused in that chat.
 
-Each read interrupts the previous utterance. Automatic reading and queue controls remain planned.
-The `morse speech` command is also available for reading text from the command line.
+The controls endpoint (`GET /chats/read-aloud`) reports Prism capability bits and current values.
+The UI shows pause and resume only when the backend advertises them, rate only when get and set
+rate are supported, volume only when get and set volume are supported, and a voice selector only
+when voices can be listed, read and set. Screen-reader backends usually own rate, volume and voice
+selection; the chat tools then explain that instead of showing inert controls. Braille output uses
+Prism's screen-reader output path and the screen reader's braille settings, not a separate control.
+
+Each read interrupts the previous utterance. Automatic reading and Prism-side queue management
+remain planned. The `morse speech` command is also available for reading text from the command
+line and accepts `-rate` and `-volume`.
 
 ## Why embedding
 

@@ -43,7 +43,7 @@ func TestDraftEndpoint(t *testing.T) {
 	post(http.StatusNoContent)
 	res := withSession(t, handler, "/chats/draft?account=default&peer=@team")
 	var got Draft
-	if res.Code != http.StatusOK || res.Header().Get("Cache-Control") != "no-store" || json.Unmarshal(res.Body.Bytes(), &got) != nil || got != (Draft{Text: form.Get(chatTextField), ReplyTo: 9}) {
+	if res.Code != http.StatusOK || res.Header().Get("Cache-Control") != testNoStore || json.Unmarshal(res.Body.Bytes(), &got) != nil || got != (Draft{Text: form.Get(chatTextField), ReplyTo: 9}) {
 		t.Fatalf("GET = %d %s", res.Code, res.Body)
 	}
 	if withSession(t, handler, "/chats/draft?account=other&peer=@team").Code != http.StatusConflict {

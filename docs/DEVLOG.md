@@ -221,3 +221,11 @@ the commit history and tests carry the details.
   only because Go 1.27.4 contained standard-library vulnerabilities fixed in 1.27.5.
 - Documentation updated across README, AGENTS, ARCHITECTURE, PHASE0–3, ACCESSIBILITY, BACKLOG
   and the home page.
+
+## 2026-12-21 — Prism speech controls and capability gating
+
+- Added `GET /chats/read-aloud` reporting backend capabilities and current pause, rate, volume
+  and voice values, plus POST actions for pause, resume, rate, volume and voice.
+- Added Engine capability helpers; the chat tools render only controls the active backend
+  advertises, announce changes, and explain when a screen reader owns rate, volume and voice.
+- Updated PRISM, ARCHITECTURE, ACCESSIBILITY, BACKLOG and unit tests.

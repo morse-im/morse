@@ -276,6 +276,34 @@ func (e *Engine) IsSpeechEngine() bool {
 	return e.features&featureIsSpeechEngine != 0
 }
 
+// CanPause reports whether the active backend supports pausing speech.
+func (e *Engine) CanPause() bool {
+	return e.features&featurePause != 0
+}
+
+// CanResume reports whether the active backend supports resuming speech.
+func (e *Engine) CanResume() bool {
+	return e.features&featureResume != 0
+}
+
+// CanSetRate reports whether the backend supports reading and setting the speech rate.
+func (e *Engine) CanSetRate() bool {
+	const required = featureSetRate | featureGetRate
+	return e.features&required == required
+}
+
+// CanSetVolume reports whether the backend supports reading and setting the speech volume.
+func (e *Engine) CanSetVolume() bool {
+	const required = featureSetVolume | featureGetVolume
+	return e.features&required == required
+}
+
+// CanSetVoice reports whether the backend supports reading and setting the selected voice.
+func (e *Engine) CanSetVoice() bool {
+	const required = featureSetVoice | featureGetVoice
+	return e.features&required == required
+}
+
 // Voice describes one backend voice.
 type Voice struct {
 	ID       int
