@@ -8,12 +8,12 @@ require (
 	github.com/gotd/td v0.180.0
 	github.com/kazzmir/opus-go v1.7.1
 	github.com/rs/zerolog v1.35.1
-	github.com/wailsapp/wails/v3 v3.1.0
+	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
-	gosqlite.org v0.15.0
-	gosqlite.org/vfs/crypto v0.15.0
+	gosqlite.org v0.17.0
+	gosqlite.org/vfs/crypto v0.17.0
 )
 
 require (
